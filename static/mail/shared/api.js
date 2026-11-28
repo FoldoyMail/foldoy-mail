@@ -257,6 +257,8 @@ export const api = {
   verifyDomain: id => call('POST', `domains/${id}/verify`, {}),
   deleteDomain: id => call('DELETE', `domains/${id}`),
   ppOn: body => call('PUT', 'privacy-plus', body),
+  anyAppOn: (auth, code) => call('PUT', 'any-app', { auth, code }),
+  anyAppOff: (auth, code) => call('DELETE', 'any-app', { auth, code }),
   ppOff: body => call('DELETE', 'privacy-plus', body),
   ownKey: (auth, code, public_key) => call('PUT', 'key', { auth, code, public_key, own: true }),
   setRecovery: (email, auth, code) => call('PUT', 'recovery-email', { email, auth, code }),
@@ -821,6 +823,7 @@ function lookup(a) {
   if (hit && Date.now() - hit.at < 180000) return hit.p;
   const p = (async () => {
     const k = await api.keys(a);
+    if (k.readable) return { readable: true };
     const c = await pgp.checkKey(k.public_key, a);
     const base = a.replace(/\+[^@]*@/, '@');
     const matches = c.matches || (base !== a && (await pgp.checkKey(k.public_key, base)).matches);
@@ -887,6 +890,7 @@ export const mail = {
         const miss = FOLDOY.test(a) ? 'unknown' : 'plain';
         try {
           const c = await lookup(a);
+          if (c.readable) return ['plain', a];
           if (!c.matches && !isRole(a)) return [miss, a];
           const was = await pinned(a, m);
           return [
@@ -961,15 +965,16 @@ export const mail = {
       const p = env(notE);
       const mixed = k.e2e.length > 0,
         noCopy = mixed && !c.send_at;
-      const copy = noCopy
-        ? undefined
-        : pgp.rawMessage({
-            from: c.from,
-            to: p.to,
-            cc: p.cc,
-            names: c.names,
-            armored: await pgp.encryptMail({ ...parts, files }, ownPub, c.from),
-          });
+      const copy =
+        noCopy || s?.any_app?.on
+          ? undefined
+          : pgp.rawMessage({
+              from: c.from,
+              to: p.to,
+              cc: p.cc,
+              names: c.names,
+              armored: await pgp.encryptMail({ ...parts, files }, ownPub, c.from),
+            });
       const out = c.outside || parts;
       const attachment_ids = c.outside
         ? []

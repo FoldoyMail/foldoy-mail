@@ -8180,9 +8180,46 @@ function drawSettings(sec) {
           <li>Your mail stays encrypted on the server. The app decrypts it on your device with your key, which you add to the app once.</li>
           <li>Without your key, the app lists your mail but can't open it${S.me.mail_subjects_locked ? ', and each encrypted message shows the subject <b>...</b>' : ''}.</li>
           <li>Mail you send from an app counts toward the same daily limits as mail you send here.</li>
-          <li>Apple Mail, Outlook and the Gmail app can't open encrypted mail today.</li>
+          <li>Apple Mail, Outlook and the Gmail app can't open encrypted mail${S.me.any_app?.available ? '. Any mail app below lets them' : ' today'}.</li>
         </ul></div>`,
       )}
+      ${
+        S.me.any_app?.available
+          ? group(
+              'h-apps-any',
+              'Any mail app',
+              S.me.any_app.blocked === 'privacy'
+                ? '<div class="form"><p class="t">privacy+ is on. It keeps your key on your devices only, so this can\'t be turned on with it.</p></div>'
+                : S.me.any_app.blocked === 'own'
+                  ? '<div class="form"><p class="t">Your mail is encrypted to your own PGP key. Add that key to your mail app instead.</p></div>'
+                  : `<div class="form">
+          ${
+            S.me.any_app.on
+              ? `<p class="t"><b>On</b> since ${esc(new Date(S.me.any_app.since).toLocaleDateString())}. New mail stays readable on our server, so any mail app can open it.</p>`
+              : '<p class="t">Turn this on and new mail stays readable on our server, so Apple Mail, Outlook, the Gmail app and any other mail app can open it, with notifications.</p>'
+          }
+          <ul class="howto bul">
+            <li>Only new mail changes. Mail you already have stays encrypted.</li>
+            <li>While it's on, we can read new mail to you, and we must hand it over if a court orders it.</li>
+            <li>Other foldoy users send you ordinary mail instead of end-to-end encrypted mail, and your key is no longer published.</li>
+            <li>Mail that arrived while it was on stays readable if you turn it off later.</li>
+          </ul>
+          ${setMode === 'aa-on' || setMode === 'aa-off' ? '' : `<div class="a-acts">${btn(S.me.any_app.on ? 'aa-off' : 'aa-on', S.me.any_app.on ? 'Turn off' : 'Turn on', S.me.any_app.on ? 'line' : 'light')}</div>`}
+        </div>
+        ${
+          setMode === 'aa-on' || setMode === 'aa-off'
+            ? `<form class="form" id="aaf" novalidate>
+          <p class="t">${setMode === 'aa-on' ? 'New mail will stay readable on our server.' : 'New mail will be encrypted with your key again.'}</p>
+          <label class="label" for="aapw">Your login password</label><div class="field"><input id="aapw" type="password" autocomplete="current-password"></div>
+          ${S.me.two_factor ? '<label class="label" for="aac">Code from your authenticator app</label><div class="field"><input id="aac" autocomplete="one-time-code" maxlength="20" placeholder="Or a backup code"></div>' : ''}
+          ${err('aaerr')}
+          ${acts(setMode === 'aa-on' ? 'Turn on' : 'Turn off', setMode === 'aa-on' ? 'danger' : 'light')}
+        </form>`
+            : ''
+        }`,
+            )
+          : ''
+      }
       ${group(
         'h-apps-key',
         'Key file for mail apps',
@@ -8791,6 +8828,24 @@ function drawSettings(sec) {
         $('#ruerr').textContent = x.message;
         b.removeAttribute('aria-busy');
         b.textContent = 'Unlock';
+      }
+    });
+  }
+  const aaf = $('#aaf');
+  if (aaf) {
+    $('#aapw').focus();
+    onSubmit(aaf, async e => {
+      e.preventDefault();
+      try {
+        const auth = await au('aapw');
+        const code = $('#aac') ? $('#aac').value.trim() : '';
+        S.me.any_app =
+          setMode === 'aa-on' ? await api.anyAppOn(auth, code) : await api.anyAppOff(auth, code);
+        toast(S.me.any_app.on ? 'Any mail app is on' : 'Any mail app is off');
+        setMode = null;
+        showSettings();
+      } catch (x) {
+        $('#aaerr').textContent = x.message;
       }
     });
   }
