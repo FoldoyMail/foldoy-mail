@@ -640,6 +640,7 @@ async function checkNew() {
     return;
   }
   if (stale()) return;
+  if (!Array.isArray(f) || !Array.isArray(S.folders)) return;
   const was = S.folders.find(x => x.role === 'inbox') || {},
     now = f.find(x => x.role === 'inbox') || {};
   const show = () => {
