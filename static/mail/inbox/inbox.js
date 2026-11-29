@@ -8196,7 +8196,7 @@ function drawSettings(sec) {
           ${
             S.me.any_app.on
               ? `<p class="t"><b>On</b> since ${esc(new Date(S.me.any_app.since).toLocaleDateString())}. New mail stays readable on our server.</p>`
-              : '<p class="t">New mail stays readable on our server, so Apple Mail, Outlook and the Gmail app can open it, with notifications.</p>'
+              : '<p class="t">Use foldoy in Apple Mail, Outlook or the Gmail app, with notifications. New mail is stored readable instead of encrypted.</p>'
           }
           <ul class="howto bul">
             <li>Mail you already have stays encrypted.</li>
