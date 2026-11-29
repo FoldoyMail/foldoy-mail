@@ -8198,10 +8198,7 @@ function drawSettings(sec) {
               ? `<p class="t"><b>On</b> since ${esc(new Date(S.me.any_app.since).toLocaleDateString())}. New mail stays readable on our server.</p>`
               : '<p class="t">Use foldoy in Apple Mail, Outlook or the Gmail app, with notifications. New mail is stored readable instead of encrypted.</p>'
           }
-          <ul class="howto bul">
-            <li>Mail you already have stays encrypted.</li>
-            <li>We can read new mail while this is on.</li>
-          </ul>
+          <p class="t">Mail you already have stays encrypted.</p>
           ${setMode === 'aa-on' || setMode === 'aa-off' ? '' : `<div class="a-acts">${btn(S.me.any_app.on ? 'aa-off' : 'aa-on', S.me.any_app.on ? 'Turn off' : 'Turn on', S.me.any_app.on ? 'line' : 'light')}</div>`}
         </div>
         ${
