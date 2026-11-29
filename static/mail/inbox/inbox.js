@@ -8195,14 +8195,12 @@ function drawSettings(sec) {
                   : `<div class="form">
           ${
             S.me.any_app.on
-              ? `<p class="t"><b>On</b> since ${esc(new Date(S.me.any_app.since).toLocaleDateString())}. New mail stays readable on our server, so any mail app can open it.</p>`
-              : '<p class="t">Turn this on and new mail stays readable on our server, so Apple Mail, Outlook, the Gmail app and any other mail app can open it, with notifications.</p>'
+              ? `<p class="t"><b>On</b> since ${esc(new Date(S.me.any_app.since).toLocaleDateString())}. New mail stays readable on our server.</p>`
+              : '<p class="t">New mail stays readable on our server, so Apple Mail, Outlook and the Gmail app can open it, with notifications.</p>'
           }
           <ul class="howto bul">
-            <li>Only new mail changes. Mail you already have stays encrypted.</li>
-            <li>While it's on, we can read new mail to you, and we must hand it over if a court orders it.</li>
-            <li>Other foldoy users send you ordinary mail instead of end-to-end encrypted mail, and your key is no longer published.</li>
-            <li>Mail that arrived while it was on stays readable if you turn it off later.</li>
+            <li>Mail you already have stays encrypted.</li>
+            <li>We can read new mail while this is on.</li>
           </ul>
           ${setMode === 'aa-on' || setMode === 'aa-off' ? '' : `<div class="a-acts">${btn(S.me.any_app.on ? 'aa-off' : 'aa-on', S.me.any_app.on ? 'Turn off' : 'Turn on', S.me.any_app.on ? 'line' : 'light')}</div>`}
         </div>
