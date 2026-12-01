@@ -554,7 +554,7 @@ function lockedPane() {
       : s.applied
         ? [
             'Waiting for approval.',
-            'We read each request ourselves, usually within minutes. This page opens by itself once you’re approved. Your mail is kept for you.',
+            'Requests are read one by one, usually within minutes. This page opens by itself once you’re approved. Your mail is kept for you.',
             '',
           ]
         : s.rejected
