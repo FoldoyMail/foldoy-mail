@@ -8148,9 +8148,9 @@ function drawSettings(sec) {
             'h-apps-any',
             'Your mail app',
             `<ul class="kv">
-          ${row('Thunderbird', '', other ? (asking ? '' : btn('aa-off', 'Choose')) : chosen, 'Your mail stays encrypted. Thunderbird opens it with your key.')}
+          ${row(`${icon('lock', 'i appico')}<b class="appn">Thunderbird</b>`, '', other ? (asking ? '' : btn('aa-off', 'Choose')) : chosen, 'Your mail stays encrypted. Thunderbird opens it with your key.', 'appr')}
           ${row(
-            'Any mail app',
+            `${icon('mailclosed', 'i appico')}<b class="appn">Any mail app</b>`,
             '',
             other ? chosen : aa.blocked || asking ? '' : btn('aa-on', 'Choose'),
             aa.blocked === 'privacy'
@@ -8158,6 +8158,7 @@ function drawSettings(sec) {
               : aa.blocked === 'own'
                 ? 'Not with your own PGP key. Add that key to your app instead.'
                 : 'Apple Mail, Outlook or the Gmail app. New mail is stored readable instead of encrypted.',
+            'appr',
           )}
         </ul>
         ${other && !asking ? `<div class="form"><p class="t">Since ${esc(new Date(aa.since).toLocaleDateString())}. Mail you already have stays encrypted.</p></div>` : ''}
@@ -8201,6 +8202,7 @@ function drawSettings(sec) {
             ? `<div class="form">
           <p class="t"><b>The app password for ${esc(newApp.label)}.</b> It is shown once. Type it into the app as the password, with ${esc(newApp.login || h.login)} as the username.</p>
           <p class="kc">${esc(newApp.secret)}</p>
+          ${aa?.available && !other && !aa.blocked ? '<p class="t">Thunderbird also needs your key file, below. For any other app, choose Any mail app above first, or your mail shows there as encrypted files.</p>' : ''}
           <div class="acts"><button class="pill line md" type="button" data-copy="${esc(newApp.secret)}">Copy</button><button class="pill light md" type="button" data-set="app-done">I've added it</button></div>
         </div>`
             : setMode === 'app'

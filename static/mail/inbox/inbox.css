@@ -3672,6 +3672,32 @@ html[data-theme='light'] .inlinef select {
   vertical-align: -3px;
   color: var(--ink-2);
 }
+.kv li.appr .k {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  column-gap: 14px;
+  align-items: start;
+}
+.kv li.appr .k .appico {
+  grid-row: 1 / span 2;
+  width: 28px;
+  height: 28px;
+  margin: 1px 0 0;
+  vertical-align: 0;
+}
+.kv li.appr .k svg.appico {
+  padding: 5px;
+  border-radius: 8px;
+  background: var(--raise, rgba(255, 255, 255, 0.06));
+  color: var(--ink);
+}
+.kv li.appr .k .appn {
+  color: var(--ink);
+  font-weight: 500;
+}
+.kv li.appr .k small {
+  grid-column: 2;
+}
 .rule-s {
   font-weight: 400;
   color: var(--ink-2);
