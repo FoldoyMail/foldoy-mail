@@ -3532,6 +3532,20 @@ body .toast .tx {
 .adm-rows .arow .r2 {
   display: flex;
 }
+.adm-rows .al-row {
+  cursor: default;
+}
+.adm-rows .arow .al-t {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.adm-rows .arow .al-t a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .adm-rows .arow .r2 .rep {
   color: var(--ink-2);
 }
