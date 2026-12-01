@@ -10,6 +10,7 @@ import {
   picker,
   artFor,
   FREE_DOMAINS,
+  CLOSED_DOMAINS,
 } from '../shared/ui.js';
 import { cleanHtml } from '../shared/clean.js';
 import { idx } from '../shared/search-index.js';
@@ -6737,9 +6738,9 @@ function newAlias() {
   const lim = S.me.alias_limit,
     full = S.aliases.length >= lim;
   const own = S.me.address.split('@')[1];
-  const doms = [
-    ...new Set([own, ...FREE_DOMAINS, ...(S.me.plan === 'polar' ? ['veil.no'] : [])]),
-  ].map(d => ({ d, plan: '' }));
+  const doms = [...new Set([own, ...FREE_DOMAINS, ...(S.me.plan === 'polar' ? ['veil.no'] : [])])]
+    .filter(d => !CLOSED_DOMAINS.includes(d))
+    .map(d => ({ d, plan: '' }));
   pane.innerHTML = `
     <form class="in newa" id="naf" novalidate>
       <div class="tools"><button class="iconbtn back" type="button" data-act="aback" aria-label="Back to aliases">${icon('back')}</button></div>

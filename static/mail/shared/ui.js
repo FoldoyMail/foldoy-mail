@@ -170,6 +170,12 @@ export const FREE_DOMAINS = [
       .filter(Boolean),
   ]),
 ];
+export const CLOSED_DOMAINS = (
+  document.querySelector('meta[name="foldoy-closed-domains"]')?.content || ''
+)
+  .split(',')
+  .map(d => d.trim())
+  .filter(Boolean);
 export const DOMAINS = [
   ...FREE_DOMAINS.map(d => ({ d, plan: 'Free' })),
   ...['veil.no'].filter(d => !FREE_DOMAINS.includes(d)).map(d => ({ d, plan: 'Polar' })),
