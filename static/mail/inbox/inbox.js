@@ -4026,7 +4026,11 @@ function startCompose(mode, m) {
         .join('\n')}`
     : '';
   const fromAddr = m?.via_alias || me;
-  const sig = S.me.signature && mode !== 'draft' ? `\n\n-- \n${S.me.signature}` : '';
+  const sig =
+    mode === 'draft'
+      ? ''
+      : (S.me.signature ? `\n\n-- \n${S.me.signature}` : '') +
+        (S.me.footer ? `\n\n${S.me.footer}` : '');
   const c = {
     mode,
     ref: m?.id || null,
@@ -7189,7 +7193,12 @@ function drawSettings(sec) {
           <label class="label sr" for="sigin">Signature</label>
           <textarea class="sigta" id="sigin" rows="4" maxlength="2000" placeholder="Your name, or a line about you">${esc(S.me.signature || '')}</textarea>
           <div class="acts"><button class="pill ${busy ? 'line' : 'light'} md" type="submit">Save</button><span class="say" id="sigsay" aria-live="polite"></span></div>
-        </form>`,
+        </form>${
+          S.me.footer_offered
+            ? `<ul class="kv"><li class="wide"><span class="k" id="footlab">Add "Sent with foldoy" under new mail</span>
+          <span class="val"><button class="sw" type="button" role="switch" aria-checked="${S.me.footer_on !== false}" aria-labelledby="footlab" data-set="footer"></button></span></li></ul>`
+            : ''
+        }`,
       )}
       ${group(
         'h-undo',
@@ -9247,14 +9256,17 @@ document.addEventListener('click', async e => {
     if (
       t.dataset.set.startsWith('undo-') ||
       t.dataset.set === 'threads' ||
+      t.dataset.set === 'footer' ||
       t.dataset.set === 'images'
     ) {
       const p =
         t.dataset.set === 'threads'
           ? { threads: S.me.threads === false }
-          : t.dataset.set === 'images'
-            ? { images: S.me.images === false }
-            : { undo_seconds: +t.dataset.set.slice(5) };
+          : t.dataset.set === 'footer'
+            ? { footer: S.me.footer_on === false }
+            : t.dataset.set === 'images'
+              ? { images: S.me.images === false }
+              : { undo_seconds: +t.dataset.set.slice(5) };
       try {
         S.me = await api.preferences(p);
         S.key = '';
