@@ -516,6 +516,26 @@ function bannedPane(e) {
     <div class="acts"><button class="pill ghost md" type="button" data-act="logout">Log out</button></div>
   </div></div>`;
 }
+let lockTimer = 0;
+function lockWatch(on) {
+  clearInterval(lockTimer);
+  lockTimer = 0;
+  if (!on) return;
+  lockTimer = setInterval(async () => {
+    if (document.hidden) return;
+    let me;
+    try {
+      me = await api.session();
+    } catch {
+      return;
+    }
+    if (!me.sending?.hold) return location.reload();
+    if (me.sending.applied) return;
+    S.me = me;
+    lockedPane();
+  }, 20000);
+}
+
 function lockedPane() {
   setView('pending', 'pane');
   document.body.classList.add('locked');
@@ -532,7 +552,11 @@ function lockedPane() {
           '',
         ]
       : s.applied
-        ? ['Waiting for approval.', 'Log in again later; your mail is kept for you.', '']
+        ? [
+            'Waiting for approval.',
+            'We read each request ourselves, usually within minutes. This page opens by itself once you’re approved. Your mail is kept for you.',
+            '',
+          ]
         : s.rejected
           ? [
               'Your request was turned down.',
@@ -544,9 +568,9 @@ function lockedPane() {
             ]
           : s.can_apply
             ? [
-                'Ask for approval.',
-                'Spammers use VPNs and Tor, and spam harms our domains’ reputation. Explain that you’re not a spammer, or add funds to open your account now.',
-                '<button class="pill light md" type="button" data-act="askok">Request approval</button>',
+                'One more step.',
+                'You signed up over a VPN or Tor. Spammers use them too, and spam gets everyone’s mail blocked. Tell us in one sentence that you won’t send spam, or add funds to open your account now.',
+                '<button class="pill light md" type="button" data-act="askok">Continue</button>',
                 true,
               ]
             : [
@@ -554,6 +578,7 @@ function lockedPane() {
                 `Spammers use VPNs and Tor, and spam harms our domains’ reputation. Add funds to open your account now, or ask for approval from ${esc(at)}.`,
                 '',
               ];
+  lockWatch(s.hold_kind !== 'plan' && s.applied);
   const fund = s.rejected
     ? ''
     : `<a class="pill ${go ? 'line' : 'light'} md" href="/account/deposit/">Add funds</a>`;
@@ -562,7 +587,7 @@ function lockedPane() {
     <h2>${h}</h2>
     <p><b>${esc(S.me.address || '')}</b></p>
     <p>${p}</p>
-    ${note ? `<div class="asknote"><textarea id="asknote" maxlength="1000" rows="3" placeholder="${s.rejected ? 'Your answer' : 'Explain that you’re not a spammer'}" aria-label="Your explanation"></textarea></div>` : ''}
+    ${note ? `<div class="asknote"><textarea id="asknote" maxlength="1000" rows="3" placeholder="${s.rejected ? 'Your answer' : 'One sentence is enough'}" aria-label="${s.rejected ? 'Your answer' : 'Your sentence'}"></textarea></div>` : ''}
     <p class="say bad" id="askerr" aria-live="assertive"></p>
     <div class="acts">${go}${fund}<button class="pill ghost md" type="button" data-act="logout">Log out</button></div>
     <p class="lockmore"><a href="mailto:support@foldoy.com">support@foldoy.com</a><button class="linkbtn" type="button" id="lockdel">Delete account</button></p>
@@ -578,15 +603,16 @@ function lockedPane() {
   if (b)
     b.onclick = async () => {
       const why = ($('#asknote')?.value || '').trim();
-      if (why.length < 10) {
-        $('#askerr').textContent = 'Explain in a sentence that you’re not a spammer.';
+      if ([...why].reduce((n, c) => n + (c.codePointAt(0) > 0x2e7f ? 2 : 1), 0) < 10) {
+        $('#askerr').textContent = 'Write one sentence saying you won’t send spam.';
         $('#asknote')?.focus();
         return;
       }
       b.setAttribute('aria-busy', 'true');
       try {
         S.me = await api.applyToSend(why);
-        lockedPane();
+        if (S.me.sending?.hold) lockedPane();
+        else location.reload();
       } catch (x) {
         $('#askerr').textContent = x.message;
         b.removeAttribute('aria-busy');
