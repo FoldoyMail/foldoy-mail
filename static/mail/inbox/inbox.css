@@ -1018,6 +1018,24 @@ textarea::placeholder {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.ac-copy {
+  display: block;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.ac-copy:hover {
+  text-decoration: underline;
+}
 .ac-plan {
   display: flex;
   justify-content: space-between;

@@ -86,10 +86,19 @@ function meter() {
   })()}</span></div>`;
 }
 
+async function copyAddr() {
+  try {
+    await navigator.clipboard.writeText(S.me.address);
+    toast('Address copied');
+  } catch {
+    toast('Couldn’t copy. Select the address to copy it.');
+  }
+}
+
 function acctCard() {
   const me = S.me,
     name = me.display || me.address.split('@')[0];
-  return `<div class="ac-id">${avatar({ addr: me.address, name }, ' ac-av')}<span class="ac-who"><b>${esc(name)}</b><span>${esc(me.address)}</span></span></div>
+  return `<div class="ac-id">${avatar({ addr: me.address, name }, ' ac-av')}<span class="ac-who"><b>${esc(name)}</b><span><button class="ac-copy" type="button" data-act="copyaddr" title="Copy address">${esc(me.address)}</button></span></span></div>
     <div class="ac-plan"><span>${PLAN[me.plan] || ''}</span><span>Balance ${usd(me.balance_usd)}</span></div>
     ${meter()}
     <div class="ac-acts">
@@ -9617,6 +9626,7 @@ document.addEventListener('click', async e => {
   }
   if (a === 'rail') return openRail();
   if (a === 'memenu') return;
+  if (a === 'copyaddr') return copyAddr();
   if (a === 'rail-close') return closeRail();
   if (a === 'lock') {
     pgp.lockTab();
