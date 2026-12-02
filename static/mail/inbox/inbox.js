@@ -6794,13 +6794,42 @@ async function aliasAct(kind) {
   }
   showAliases(id);
 }
+function ownDomains(redraw) {
+  if (!S.me.domain_limit) return [];
+  if (S.ownDoms) return S.ownDoms;
+  if (!S.ownDomsAsk)
+    S.ownDomsAsk = api
+      .domains()
+      .then(l => {
+        S.ownDoms = (l || []).filter(d => d.status === 'active' && !d.held).map(d => d.domain);
+        S.ownDomsAsk = null;
+        redraw?.();
+      })
+      .catch(() => {
+        S.ownDomsAsk = null;
+      });
+  return null;
+}
 function newAlias() {
   const lim = S.me.alias_limit,
     full = S.aliases.length >= lim;
   const own = S.me.address.split('@')[1];
-  const doms = [...new Set([own, ...FREE_DOMAINS, ...(S.me.plan === 'polar' ? ['veil.no'] : [])])]
+  const mine =
+    ownDomains(() => {
+      if (location.hash === '#/aliases/new' && !$('#napick input')?.value) newAlias();
+    }) || [];
+  const doms = [
+    ...new Set([...mine, own, ...FREE_DOMAINS, ...(S.me.plan === 'polar' ? ['veil.no'] : [])]),
+  ]
     .filter(d => !CLOSED_DOMAINS.includes(d))
     .map(d => ({ d, plan: '' }));
+  const used = new Set(S.aliases.map(a => (a.address || '').split('@')[1]));
+  const first =
+    (S.aliasDomain && doms.find(o => o.d === S.aliasDomain)?.d) ||
+    mine.find(d => !used.has(d)) ||
+    doms[0].d;
+  const hint = d =>
+    mine.includes(d) ? 'Any name on your own domain.' : 'Leave it empty for a random name.';
   pane.innerHTML = `
     <form class="in newa" id="naf" novalidate>
       <div class="tools"><button class="iconbtn back" type="button" data-act="aback" aria-label="Back to aliases">${icon('back')}</button></div>
@@ -6818,7 +6847,7 @@ function newAlias() {
       }
       <label class="label" for="" id="nal">Name</label>
       <div id="napick"></div>
-      <p class="say">Leave it empty for a random name.</p>
+      <p class="say" id="nahint">${hint(first)}</p>
       <label class="label" for="nanote">Note <span>optional</span></label>
       <div class="field"><input id="nanote" placeholder="Only you see it" maxlength="80"></div>
       <p class="say bad" id="naerr" aria-live="assertive"></p>
@@ -6826,10 +6855,16 @@ function newAlias() {
     </form>`;
   const pk = picker($('#napick'), {
     domains: doms,
-    domain: doms[0].d,
-    placeholder: 'random',
+    domain: first,
+    placeholder: mine.includes(first) ? 'name' : 'random',
     label: 'Alias name',
+    onChange: v => {
+      $('#nahint').textContent = hint(v.domain);
+      const inp = $('#napick input');
+      if (inp) inp.placeholder = mine.includes(v.domain) ? 'name' : 'random';
+    },
   });
+  S.aliasDomain = null;
   ($('#napick input') || $('#ah')).focus({ preventScroll: true });
   onSubmit($('#naf'), async e => {
     e.preventDefault();
@@ -6894,7 +6929,8 @@ async function checkDom(id, quiet = false) {
     S.sd.doms = (S.sd.doms || []).map(x => (x.id === d.id ? d : x));
     if (d.status === 'active' && d.ready && !quiet) {
       openDom = null;
-      toast(`${d.domain} is ready. Mail to it arrives here.`);
+      S.ownDoms = null;
+      toast(`${d.domain} is ready. Add an address on it next.`);
     }
   }
   if (S.lastSec === 'domains') {
@@ -8049,9 +8085,12 @@ function drawSettings(sec) {
                   row(
                     `<b>${esc(d.domain)}</b>${d.held ? paused : ''}`,
                     d.status === 'active' && !d.held && d.ready ? '<b class="mint">Active</b>' : '',
-                    (openDom === d.id
-                      ? ''
-                      : `<button class="pill line sm" type="button" data-dom-show="${esc(d.id)}">Records</button>`) +
+                    (d.status === 'active' && !d.held && d.ready
+                      ? `<button class="pill light sm" type="button" data-dom-addr="${esc(d.domain)}">Add an address</button>`
+                      : '') +
+                      (openDom === d.id
+                        ? ''
+                        : `<button class="pill line sm" type="button" data-dom-show="${esc(d.id)}">Records</button>`) +
                       `<button class="pill line sm" type="button" data-dom-del="${esc(d.id)}">Remove</button>`,
                     sub(d),
                   ),
@@ -9163,7 +9202,7 @@ document.addEventListener('click', async e => {
     return;
   }
   const t = e.target.closest(
-    '[data-act],[data-copy],[data-set],[data-alias-act],[data-rmfile],[data-alias],[data-endsess],[data-revoke],[data-dom-show],[data-dom-close],[data-dom-check],[data-dom-del],[data-addr-del]',
+    '[data-act],[data-copy],[data-set],[data-alias-act],[data-rmfile],[data-alias],[data-endsess],[data-revoke],[data-dom-addr],[data-dom-show],[data-dom-close],[data-dom-check],[data-dom-del],[data-addr-del]',
   );
   if (!t) return;
   if (t.closest('.set section')) S.focusSec = t.closest('section').getAttribute('aria-labelledby');
@@ -9179,6 +9218,12 @@ document.addEventListener('click', async e => {
     const as = await api.aliases().catch(() => []);
     const a = as.find(x => x.address === t.dataset.alias);
     location.hash = a ? `#/aliases/${a.id}` : '#/aliases';
+    return;
+  }
+  if (t.dataset.domAddr) {
+    S.aliasDomain = t.dataset.domAddr;
+    S.ownDoms = null;
+    location.hash = '#/aliases/new';
     return;
   }
   if (t.dataset.domShow) {
@@ -9216,6 +9261,7 @@ document.addEventListener('click', async e => {
       if (t.dataset.domDel) {
         await api.deleteDomain(t.dataset.domDel);
         if (openDom === t.dataset.domDel) openDom = null;
+        S.ownDoms = null;
         toast('Domain removed.');
       } else {
         await api.deleteAddress(t.dataset.addrDel);
