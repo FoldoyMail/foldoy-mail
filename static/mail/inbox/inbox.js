@@ -223,6 +223,11 @@ const LIFTS = {
     () => S.me.domain_limit || 0,
   ],
 };
+function lifts(kind, redraw) {
+  const [get, , now] = LIFTS[kind];
+  const l = needPlans(redraw);
+  return l ? l.some(p => p.prices && get(p) > now()) : null;
+}
 function wall(kind, sentence, redraw) {
   const [get, , now] = LIFTS[kind];
   const lifted = (needPlans(redraw) || []).some(p => p.prices && get(p) > now());
@@ -651,6 +656,7 @@ const notifyOn = () =>
   recall('foldoy-notify') === '1' &&
   'Notification' in window &&
   Notification.permission === 'granted';
+const notifyNone = () => recall('foldoy-notify-none') === '1';
 const pendingDone = () =>
   sending.size
     ? Promise.race([
@@ -715,13 +721,20 @@ async function checkNew() {
     S.next = r.next;
     patchRows();
   }
-  if (!notifyOn() || !document.hidden) return;
+  if (!notifyOn() || notifyNone() || !document.hidden) return;
   for (const m of fresh) {
-    const n = new Notification(nameOf(m.from), {
-      body: m.locked ? 'New message' : m.subject || 'New message',
-      tag: m.id,
-      icon: '/static/mail/shared/favicon.svg',
-    });
+    let n;
+    try {
+      n = new Notification(nameOf(m.from), {
+        body: m.locked ? 'New message' : m.subject || 'New message',
+        tag: m.id,
+        icon: '/static/mail/shared/favicon.svg',
+      });
+    } catch {
+      remember('foldoy-notify-none', '1');
+      remember('foldoy-notify', '0');
+      return;
+    }
     n.onclick = () => {
       focus();
       location.hash = `#/f/inbox/${m.id}`;
@@ -6607,6 +6620,18 @@ function loadingView(view, title, depth) {
       ? ''
       : `<div class="in skpane" aria-busy="true"><i class="skh"></i>${Array.from({ length: 5 }, (_, i) => `<div class="skline"><i style="width:${[22, 30, 18, 26, 34][i]}%"></i><i style="width:${[30, 20, 26, 16, 22][i]}%"></i></div>`).join('')}</div>`;
 }
+function aliasSub() {
+  const lim = S.me.alias_limit,
+    used = S.aliases.length;
+  const more =
+    lim &&
+    used >= lim &&
+    S.me.plans_open &&
+    lifts('aliases', () => {
+      if ($('#alsub')) $('#alsub').innerHTML = aliasSub();
+    });
+  return `<b>${used}</b>${unl(lim, 'aliases') ? '' : ` of ${lim}`} on ${PLAN[S.me.plan]}${S.me.plan === 'free' ? '. They receive mail only and stay yours: turn one off, not delete.' : ''}${more ? ` <a class="more" href="${PLANS_URL}">See plans</a>` : ''}`;
+}
 function drawAliases(id) {
   setView('aliases', id ? 'pane' : 'list');
   const lim = S.me.alias_limit,
@@ -6618,7 +6643,7 @@ function drawAliases(id) {
       <h1>Aliases</h1><span class="sp"></span>
       ${lim ? `<a class="pill light sm" href="#/aliases/new" ${full ? 'aria-disabled="true"' : ''}>${icon('plus')}New</a>` : ''}
     </div>
-    <p class="lsub"><b>${used}</b>${unl(lim, 'aliases') ? '' : ` of ${lim}`} on ${PLAN[S.me.plan]}${S.me.plan === 'free' ? '. They receive mail only and stay yours: turn one off, not delete.' : ''}</p>
+    <p class="lsub" id="alsub">${aliasSub()}</p>
     <div class="rows" role="list">${
       S.aliases
         .map(
@@ -7218,7 +7243,7 @@ function drawSettings(sec) {
       ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
       : '';
   };
-  const perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  const perm = 'Notification' in window && !notifyNone() ? Notification.permission : 'unsupported';
   const body = {
     screener: () => screenerSettings({ group, row }),
     mail: () => `
