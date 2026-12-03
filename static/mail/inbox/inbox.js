@@ -2870,13 +2870,16 @@ async function openMessage(id) {
           (m.folder === 'junk' || x.folder !== 'junk') &&
           x.folder !== 'drafts';
         const others = oneEach((await mail.open(t.items)).filter(keep), m);
-        if (S.sel !== id || S.open !== m || !others.length) return;
-        S.thread = others;
-        for (const x of others)
-          if (x.unread) {
+        if (S.sel !== id || !others.length) return;
+        const marked = others
+          .filter(x => x.unread)
+          .map(x => {
             x.unread = false;
-            api.update(x.id, { unread: false });
-          }
+            return inOrder(x.id, () => api.update(x.id, { unread: false })).catch(() => {});
+          });
+        if (marked.length) Promise.all(marked).then(() => railSoon());
+        S.thread = others;
+        if (S.open !== m) return;
         if (!S.compose && !$('.replybox, #replyf', pane)) renderReader(m);
       })
       .catch(() => {});
@@ -2903,6 +2906,8 @@ async function openMessage(id) {
   if ((m.unread || stub?.unread) && holds) {
     (S.seenLater ||= []).push([id, m.folder]);
     m.unread = false;
+    clearTimeout(S.seenT);
+    S.seenT = setTimeout(seenNow, 2500);
   } else if (m.unread || stub?.unread) {
     markSeen(id, m.folder);
     m.unread = false;
@@ -2918,12 +2923,17 @@ async function openMessage(id) {
 }
 
 const bootDone = () => document.documentElement.removeAttribute('data-boot-open');
+function seenNow() {
+  clearTimeout(S.seenT);
+  for (const [id, folder] of (S.seenLater || []).splice(0)) markSeen(id, folder);
+}
+addEventListener('hashchange', seenNow);
 function reveal() {
+  seenNow();
   const r = $('.reader.fresh', pane);
   if (!r) return;
   r.classList.remove('fresh');
   bootDone();
-  for (const [id, folder] of (S.seenLater || []).splice(0)) markSeen(id, folder);
   if (app.dataset.view === 'mail') app.dataset.depth = 'pane';
   if (document.activeElement === document.body) $('#rsubj')?.focus({ preventScroll: true });
 }
