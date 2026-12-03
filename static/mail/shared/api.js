@@ -123,7 +123,8 @@ export const api = {
   invitePayout: address => sess(call('POST', 'invite/payout', { address })),
   unlockSending: () => sess(call('POST', 'unlock-sending', {})),
   setAppearance: change => sess(call('POST', 'appearance', change)),
-  applyToSend: note => sess(call('POST', 'send-application', { note: note || '' })),
+  applyToSend: (note, pledge) =>
+    sess(call('POST', 'send-application', { note: note || '', pledge: pledge === true })),
   claim: body => sess(call('POST', 'claim', body)),
   login: body => sess(call('POST', 'login', body)),
   logout: () => call('POST', 'logout', {}),

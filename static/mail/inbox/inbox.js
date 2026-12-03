@@ -602,7 +602,12 @@ function lockedPane() {
     <h2>${h}</h2>
     <p><b>${esc(S.me.address || '')}</b></p>
     <p>${p}</p>
-    ${note ? `<div class="asknote"><textarea id="asknote" maxlength="1000" rows="3" placeholder="${s.rejected ? 'Your answer' : 'One sentence is enough'}" aria-label="${s.rejected ? 'Your answer' : 'Your sentence'}"></textarea></div>` : ''}
+    ${
+      note
+        ? `<div class="asknote"><textarea id="asknote" maxlength="1000" rows="3" placeholder="${s.rejected ? 'Your answer' : 'One sentence is enough'}" aria-label="${s.rejected ? 'Your answer' : 'Your sentence'}"></textarea></div>
+    <label class="pledge"><input type="checkbox" id="askpledge"><span>I promise not to send spam or do anything against the <a href="/terms/" target="_blank" rel="noopener">Terms of service</a>.</span></label>`
+        : ''
+    }
     <p class="say bad" id="askerr" aria-live="assertive"></p>
     <div class="acts">${go}${fund}<button class="pill ghost md" type="button" data-act="logout">Log out</button></div>
     <p class="lockmore"><a href="mailto:support@foldoy.com">support@foldoy.com</a><button class="linkbtn" type="button" id="lockdel">Delete account</button></p>
@@ -623,9 +628,15 @@ function lockedPane() {
         $('#asknote')?.focus();
         return;
       }
+      if (!$('#askpledge')?.checked) {
+        $('#askerr').textContent =
+          'Tick the box to promise you won’t send spam or break the Terms.';
+        $('#askpledge')?.focus();
+        return;
+      }
       b.setAttribute('aria-busy', 'true');
       try {
-        S.me = await api.applyToSend(why);
+        S.me = await api.applyToSend(why, true);
         if (S.me.sending?.hold) lockedPane();
         else location.reload();
       } catch (x) {
