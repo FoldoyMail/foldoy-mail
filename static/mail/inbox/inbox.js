@@ -878,8 +878,9 @@ function renderRail() {
     .sort(
       (a, b) => (RAIL_ORDER.indexOf(a.role) + 1 || 99) - (RAIL_ORDER.indexOf(b.role) + 1 || 99),
     );
-  $('#folders').innerHTML = ordered
-    .map(f => {
+  const rows = [...ordered.filter(f => f.role || f.view).map(f => ({ f, d: 1 })), ...ownTree()];
+  $('#folders').innerHTML = rows
+    .map(({ f, d }) => {
       const n = COUNTED.includes(f.role)
         ? f.total
         : f.role === 'sent' || f.role === 'all'
@@ -890,7 +891,7 @@ function renderRail() {
         (h.startsWith(`#/f/${f.id}`) ||
           (f.id === 'inbox' && (h === '' || h === '#/')) ||
           (h.startsWith('#/compose') && !phone() && f.id === S.folder));
-      const a = `<a href="#/f/${f.id}" class="${pend ? 'off' : ''}" ${cur ? 'aria-current="page"' : ''}>${icon(FOLDER_ICON[f.role] || 'folder')}<span>${esc(f.name)}</span>${n ? `<span class="n ${!COUNTED.includes(f.role) ? 'unread' : ''}">${n}</span>` : ''}</a>`;
+      const a = `<a href="#/f/${f.id}" class="${pend ? 'off' : ''}${d > 1 ? ' sub' : ''}"${d > 1 ? ` style="--d:${d - 1}"` : ''} ${cur ? 'aria-current="page"' : ''}>${icon(FOLDER_ICON[f.role] || 'folder')}<span>${esc(f.name)}</span>${n ? `<span class="n ${!COUNTED.includes(f.role) ? 'unread' : ''}">${n}</span>` : ''}</a>`;
       return cur && !pend
         ? `<div class="navcur">${a}<button class="iconbtn railrf" type="button" data-act="refresh" title="Check for new mail" aria-label="Check for new mail"${S.refreshing ? ' aria-busy="true"' : ''}>${icon('refresh')}</button></div>`
         : a;
@@ -6235,7 +6236,44 @@ const ruleGoes = id => {
     ? ` ${n === 1 ? 'The rule that moves mail into it is' : `The ${n} rules that move mail into it are`} deleted too.`
     : '';
 };
-const folderLabel = id => (S.folders.find(f => f.id === id) || {}).name || id;
+function ownTree() {
+  const own = S.folders.filter(f => !f.role && !f.view);
+  const ids = new Set(own.map(f => f.id));
+  const kids = new Map();
+  for (const f of own) {
+    const p = f.parent && ids.has(f.parent) && f.parent !== f.id ? f.parent : '';
+    if (!kids.has(p)) kids.set(p, []);
+    kids.get(p).push(f);
+  }
+  const out = [],
+    seen = new Set();
+  const walk = (p, d) =>
+    (kids.get(p) || [])
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .forEach(f => {
+        if (seen.has(f.id)) return;
+        seen.add(f.id);
+        out.push({ f, d });
+        if (d < 5) walk(f.id, d + 1);
+      });
+  walk('', 1);
+  return out;
+}
+function folderPath(id) {
+  const names = [],
+    seen = new Set();
+  let f = S.folders.find(x => x.id === id);
+  while (f && !seen.has(f.id)) {
+    seen.add(f.id);
+    names.unshift(f.name);
+    f = f.parent ? S.folders.find(x => x.id === f.parent && !x.role) : null;
+  }
+  return names.join(' / ');
+}
+const folderLabel = id => {
+  const f = S.folders.find(x => x.id === id);
+  return f ? (f.role || f.view ? f.name : folderPath(id)) : id;
+};
 function moveMenu(bulkMode, at) {
   const here = bulkMode ? S.folder : S.open?.folder;
   const rank = f => ({ inbox: 0, archive: 1, junk: 3, trash: 4 })[f.role] ?? 2;
@@ -6247,7 +6285,9 @@ function moveMenu(bulkMode, at) {
         f.role !== here,
     )
     .sort((a, b) => rank(a) - rank(b));
-  const html = `<div class="snz movemenu" role="menu" aria-label="Move to">${targets.map(f => `<button type="button" role="menuitem" data-moveto="${esc(f.id)}"><span>${icon(FOLDER_ICON[f.role] || 'folder')}${esc(f.name)}</span></button>`).join('')}
+  const order = new Map(ownTree().map((x, i) => [x.f.id, i]));
+  targets.sort((a, b) => rank(a) - rank(b) || (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+  const html = `<div class="snz movemenu" role="menu" aria-label="Move to">${targets.map(f => `<button type="button" role="menuitem" data-moveto="${esc(f.id)}"><span>${icon(FOLDER_ICON[f.role] || 'folder')}${esc(folderLabel(f.id))}</span></button>`).join('')}
     <a class="mm-new" href="#/settings/mail" data-goto-folders>New folder</a></div>`;
   if (bulkMode && at) {
     list.insertAdjacentHTML('beforeend', html);
@@ -7361,12 +7401,12 @@ function drawSettings(sec) {
       ${group(
         'h-folders',
         'Folders',
-        `<ul class="kv">${ownF
-          .map(f =>
+        `<ul class="kv">${ownTree()
+          .map(({ f, d }) =>
             setMode === `fren-${f.id}`
               ? `<li><form class="inlinef" id="frenf" data-id="${esc(f.id)}"><label class="sr" for="frenin">New name</label><input id="frenin" value="${esc(f.name)}" maxlength="60"><button class="pill light sm" type="submit">Save</button><button class="pill line sm" type="button" data-set="">Cancel</button></form></li>`
               : row(
-                  `${icon('folder')}<b class="strong">${esc(f.name)}</b>`,
+                  `<span class="fdepth" style="--d:${d - 1}">${icon('folder')}<b class="strong">${esc(f.name)}</b></span>`,
                   '',
                   setMode === `fdel-${f.id}`
                     ? `<button class="pill danger sm" type="button" data-fdelok="${esc(f.id)}">Delete for good</button>${btn('', 'Cancel')}`
@@ -7375,7 +7415,17 @@ function drawSettings(sec) {
                 ),
           )
           .join('')}
-          <li><form class="inlinef" id="nff"><label class="sr" for="nfname">New folder</label><input id="nfname" maxlength="60" placeholder="New folder"><button class="pill line sm" type="submit">Add</button></form></li></ul>`,
+          <li><form class="inlinef" id="nff"><label class="sr" for="nfname">New folder</label><input id="nfname" maxlength="60" placeholder="New folder">${
+            ownF.length
+              ? `<label class="sr" for="nfparent">Inside</label><select id="nfparent"><option value="">At the top</option>${ownTree()
+                  .filter(x => x.d < 3)
+                  .map(
+                    x =>
+                      `<option value="${esc(x.f.id)}">Inside ${esc(folderPath(x.f.id))}</option>`,
+                  )
+                  .join('')}</select>`
+              : ''
+          }<button class="pill line sm" type="submit">Add</button></form></li></ul>`,
       )}
       ${group(
         'h-rules',
@@ -8505,7 +8555,7 @@ function drawSettings(sec) {
       const v = $('#nfname').value.trim();
       if (!v) return;
       try {
-        await api.makeFolder(v);
+        await api.makeFolder(v, $('#nfparent')?.value || '');
         await railQuiet();
         toast(`Folder ${v} made`);
       } catch (x) {

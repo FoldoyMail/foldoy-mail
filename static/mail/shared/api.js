@@ -182,7 +182,7 @@ export const api = {
     return call('POST', `messages/${id}/unsubscribe`, o);
   },
   preferences: p => sess(call('POST', 'preferences', p)),
-  makeFolder: name => call('POST', 'folders', { name }),
+  makeFolder: (name, parent) => call('POST', 'folders', parent ? { name, parent } : { name }),
   renameFolder: (id, name) => call('PATCH', `folders/${id}`, { name }),
   deleteFolder: id => call('DELETE', `folders/${id}`),
   rules: () => call('GET', 'rules'),
