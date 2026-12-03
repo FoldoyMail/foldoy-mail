@@ -7322,6 +7322,13 @@ function drawSettings(sec) {
         { join: true },
       )}
       ${group(
+        'h-news',
+        'From foldoy',
+        `<ul class="kv"><li class="wide"><span class="k" id="newslab">News from foldoy<small id="newsd">What is new, and ways to help. Messages about your account, security and payments always arrive.</small></span>
+          <span class="val"><button class="sw" type="button" role="switch" aria-checked="${S.me.news_on !== false}" aria-labelledby="newslab" aria-describedby="newsd" data-set="news"></button></span></li></ul>`,
+        { join: true },
+      )}
+      ${group(
         'h-folders',
         'Folders',
         `<ul class="kv">${ownF
@@ -7909,9 +7916,10 @@ function drawSettings(sec) {
               'h-ref',
               'Invite link',
               `<ul class="kv">
-          ${row('Your link', `<b class="strong long">${esc(S.me.invite.link)}</b>`, `<button class="pill line sm" type="button" data-copy="${esc(S.me.invite.link)}">Copy</button>`, `When someone signs up through it and deposits $${esc(S.me.invite.min)} in crypto, you get $${esc(S.me.invite.bonus)}${S.me.invite.payout.open ? ', once per person: as credit, or paid to you in Monero.' : ' of credit, once per person.'}`)}
+          ${row('Your link', `<b class="strong long">${esc(S.me.invite.link)}</b>`, `<button class="pill line sm" type="button" data-copy="${esc(S.me.invite.link)}">Copy</button>`, S.me.invite.share ? `You keep ${esc(S.me.invite.share)}% of what a friend pays for foldoy+ or Polar in their first year. It is added to your balance ${esc(String(S.me.invite.hold_days))} days after each payment${S.me.invite.payout.open ? ', as credit or paid to you in Monero' : ''}. You see the amounts, never their mail.` : `When someone signs up through it and deposits $${esc(S.me.invite.min)} in crypto, you get $${esc(S.me.invite.bonus)}${S.me.invite.payout.open ? ', once per person: as credit, or paid to you in Monero.' : ' of credit, once per person.'}`)}
           ${row('Friends who joined', `<b>${esc(String(S.me.invite.joined))}</b>`, '')}
           ${row('Reward earned', `<b>$${esc(S.me.invite.earned)}</b>`, '')}
+          ${S.me.invite.share && +S.me.invite.waiting ? row('On its way', `<b>$${esc(S.me.invite.waiting)}</b>`, '') : ''}
           ${
             S.me.invite.payout.open && S.me.invite.payout.can
               ? row(
@@ -9401,16 +9409,19 @@ document.addEventListener('click', async e => {
       t.dataset.set.startsWith('undo-') ||
       t.dataset.set === 'threads' ||
       t.dataset.set === 'footer' ||
+      t.dataset.set === 'news' ||
       t.dataset.set === 'images'
     ) {
       const p =
         t.dataset.set === 'threads'
           ? { threads: S.me.threads === false }
-          : t.dataset.set === 'footer'
-            ? { footer: S.me.footer_on === false }
-            : t.dataset.set === 'images'
-              ? { images: S.me.images === false }
-              : { undo_seconds: +t.dataset.set.slice(5) };
+          : t.dataset.set === 'news'
+            ? { news: S.me.news_on === false }
+            : t.dataset.set === 'footer'
+              ? { footer: S.me.footer_on === false }
+              : t.dataset.set === 'images'
+                ? { images: S.me.images === false }
+                : { undo_seconds: +t.dataset.set.slice(5) };
       try {
         S.me = await api.preferences(p);
         S.key = '';
