@@ -11,6 +11,7 @@ import {
   artFor,
   FREE_DOMAINS,
   CLOSED_DOMAINS,
+  PLUS_DOMAINS,
 } from '../shared/ui.js';
 import { cleanHtml } from '../shared/clean.js';
 import { idx } from '../shared/search-index.js';
@@ -6828,14 +6829,22 @@ function newAlias() {
     ownDomains(() => {
       if (location.hash === '#/aliases/new' && !$('#napick input')?.value) newAlias();
     }) || [];
+  const paying = S.me.plan !== 'free';
   const doms = [
-    ...new Set([...mine, own, ...FREE_DOMAINS, ...(S.me.plan === 'polar' ? ['veil.no'] : [])]),
+    ...new Set([
+      ...mine,
+      own,
+      ...FREE_DOMAINS,
+      ...(paying ? PLUS_DOMAINS : []),
+      ...(S.me.plan === 'polar' ? ['veil.no'] : []),
+    ]),
   ]
-    .filter(d => !CLOSED_DOMAINS.includes(d))
-    .map(d => ({ d, plan: '' }));
+    .filter(d => !CLOSED_DOMAINS.includes(d) || (paying && PLUS_DOMAINS.includes(d)))
+    .map(d => ({ d, plan: '' }))
+    .concat(paying ? [] : PLUS_DOMAINS.map(d => ({ d, plan: 'foldoy+', off: true, lock: true })));
   const used = new Set(S.aliases.map(a => (a.address || '').split('@')[1]));
   const first =
-    (S.aliasDomain && doms.find(o => o.d === S.aliasDomain)?.d) ||
+    (S.aliasDomain && doms.find(o => o.d === S.aliasDomain && !o.off)?.d) ||
     mine.find(d => !used.has(d)) ||
     doms[0].d;
   const hint = d =>

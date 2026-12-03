@@ -176,6 +176,12 @@ export const CLOSED_DOMAINS = (
   .split(',')
   .map(d => d.trim())
   .filter(Boolean);
+export const PLUS_DOMAINS = (
+  document.querySelector('meta[name="foldoy-plus-domains"]')?.content || ''
+)
+  .split(',')
+  .map(d => d.trim())
+  .filter(Boolean);
 export const DOMAINS = [
   ...FREE_DOMAINS.map(d => ({ d, plan: 'Free' })),
   ...['veil.no'].filter(d => !FREE_DOMAINS.includes(d)).map(d => ({ d, plan: 'Polar' })),
@@ -201,7 +207,7 @@ export function picker(
       <span class="mirror" aria-hidden="true"></span>
       <button class="dom" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="${id}-m"><span class="dv">@${esc(domain)}</span><span class="chev">${'<svg viewBox="0 0 14 14"><path d="M3 5.5L7 9.5l4-4"/></svg>'}</span></button>
       <div class="menu" id="${id}-m" role="listbox" aria-label="Domain" hidden>
-        ${domains.map(o => `<div class="opt${o.off ? ' off' : ''}" role="option" tabindex="-1" data-d="${o.d}" aria-selected="${o.d === domain}"${o.off ? ' aria-disabled="true"' : ''}><b>@${o.d}</b><span class="${o.plan === 'Free' || o.off ? '' : 'plus'}">${o.off ? `${o.plan}, opens soon` : o.plan}</span></div>`).join('')}
+        ${domains.map(o => `<div class="opt${o.off ? ' off' : ''}" role="option" tabindex="-1" data-d="${o.d}" aria-selected="${o.d === domain}"${o.off ? ' aria-disabled="true"' : ''}><b>@${o.d}</b><span class="${o.plan === 'Free' || (o.off && !o.lock) ? '' : 'plus'}">${o.off && !o.lock ? `${o.plan}, opens soon` : o.plan}</span></div>`).join('')}
         ${note ? `<p class="note" id="${id}-n"></p>` : ''}
       </div>
     </div>`;
