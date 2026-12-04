@@ -7085,6 +7085,14 @@ async function fetchSettings() {
     S.me.plan !== 'free' ? api.invites().catch(() => null) : null,
   ]);
   if (inv) S.invites = inv.invites;
+  if (me.admin) {
+    const working = new Set(
+      (me.keys || []).filter(k => k.alias && k.current && !k.stale).map(k => k.alias),
+    );
+    S.officialNoKey = (await api.aliases().catch(() => []))
+      .filter(a => a.locked && !working.has(a.address))
+      .map(a => a.address);
+  }
   return { me, tfs, sess, apps, doms, extras, invites: inv ? inv.invites : null };
 }
 const settled = () =>
@@ -7868,6 +7876,20 @@ function drawSettings(sec) {
         },
       )}`,
     pgp: () => `
+      ${
+        S.officialNoKey?.length
+          ? group(
+              'h-official',
+              'Official addresses',
+              `<ul class="kv">${row(
+                `<b class="strong">${S.officialNoKey.length} without a key of their own</b>`,
+                '',
+                `<button class="pill light sm" type="button" data-act="officialkeys"${S.officialBusy ? ' aria-busy="true"' : ''}>Make their keys</button>`,
+                `${esc(S.officialNoKey.slice(0, 3).join(', '))}${S.officialNoKey.length > 3 ? ' and more' : ''} use your account's key. Each gets one of its own, made on this device, so people outside foldoy can write to them encrypted.`,
+              )}</ul>`,
+            )
+          : ''
+      }
       ${group(
         'h-key',
         'Your keys',
@@ -9664,6 +9686,21 @@ document.addEventListener('click', async e => {
     return showSettings();
   }
   const a = t.dataset.act;
+  if (a === 'officialkeys') {
+    if (S.officialBusy) return;
+    S.officialBusy = true;
+    redrawSettings();
+    try {
+      const n = await account.officialKeys((i, all) => toast(`Key ${i} of ${all} made`));
+      S.officialNoKey = [];
+      S.me = await api.session();
+      toast(`${n} key${n === 1 ? '' : 's'} made. Each address now has its own.`);
+    } catch (x) {
+      toast(x.message);
+    }
+    S.officialBusy = false;
+    return showSettings();
+  }
   if (a === 'foldtoggle') {
     const fs = folded();
     fs.has(t.dataset.fid) ? fs.delete(t.dataset.fid) : fs.add(t.dataset.fid);

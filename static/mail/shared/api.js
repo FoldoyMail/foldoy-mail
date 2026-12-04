@@ -350,7 +350,24 @@ const trustRec = async (address, pub) => {
 const NOMATCH = 'Wrong address or recovery code.';
 const recState = { login: '', code: '', token: '', opened: null };
 
+async function officialKeys(onEach = () => {}) {
+  if (OPENED) await OPENED;
+  const s = await api.session();
+  const working = new Set(
+    (s.keys || []).filter(k => k.alias && k.current && !k.stale).map(k => k.alias),
+  );
+  const list = (await api.aliases()).filter(a => a.locked && !working.has(a.address));
+  let made = 0;
+  for (const a of list) {
+    await api.aliasKey(a.id, await pgp.newWrappedKey(a.address, REC));
+    made += 1;
+    onEach(made, list.length, a.address);
+  }
+  return made;
+}
+
 export const account = {
+  officialKeys,
   passwordProblem: p =>
     p.length < 12
       ? 'Use 12 characters or more.'
