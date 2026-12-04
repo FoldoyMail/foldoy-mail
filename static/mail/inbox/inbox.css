@@ -776,6 +776,44 @@ textarea::placeholder {
   padding-top: 14px;
   box-shadow: inset 0 1px 0 var(--hair);
 }
+.navp {
+  position: relative;
+}
+.nav a.kids {
+  padding-right: 36px;
+}
+.navp .fold {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--r-sm, 6px);
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.navp .fold:hover {
+  background: var(--ctl);
+  color: var(--ink);
+}
+.navp .fold svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform var(--t);
+}
+.navp .fold[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
 .nav a.sub {
   padding-left: calc(12px + var(--d, 1) * 18px);
 }

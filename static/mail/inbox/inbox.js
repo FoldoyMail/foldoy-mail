@@ -878,7 +878,9 @@ function renderRail() {
     .sort(
       (a, b) => (RAIL_ORDER.indexOf(a.role) + 1 || 99) - (RAIL_ORDER.indexOf(b.role) + 1 || 99),
     );
-  const rows = [...ordered.filter(f => f.role || f.view).map(f => ({ f, d: 1 })), ...ownTree()];
+  const rows = [...ordered.filter(f => f.role || f.view).map(f => ({ f, d: 1 })), ...railTree()];
+  const parents = new Set(S.folders.filter(f => f.parent && !f.role).map(f => f.parent)),
+    fs = folded();
   $('#folders').innerHTML = rows
     .map(({ f, d }) => {
       const n = COUNTED.includes(f.role)
@@ -891,10 +893,15 @@ function renderRail() {
         (h.startsWith(`#/f/${f.id}`) ||
           (f.id === 'inbox' && (h === '' || h === '#/')) ||
           (h.startsWith('#/compose') && !phone() && f.id === S.folder));
-      const a = `<a href="#/f/${f.id}" class="${pend ? 'off' : ''}${d > 1 ? ' sub' : ''}"${d > 1 ? ` style="--d:${d - 1}"` : ''} ${cur ? 'aria-current="page"' : ''}>${icon(FOLDER_ICON[f.role] || 'folder')}<span>${esc(f.name)}</span>${n ? `<span class="n ${!COUNTED.includes(f.role) ? 'unread' : ''}">${n}</span>` : ''}</a>`;
-      return cur && !pend
-        ? `<div class="navcur">${a}<button class="iconbtn railrf" type="button" data-act="refresh" title="Check for new mail" aria-label="Check for new mail"${S.refreshing ? ' aria-busy="true"' : ''}>${icon('refresh')}</button></div>`
-        : a;
+      const kids = !f.role && parents.has(f.id);
+      const a = `<a href="#/f/${f.id}" class="${pend ? 'off' : ''}${d > 1 ? ' sub' : ''}${kids ? ' kids' : ''}"${d > 1 ? ` style="--d:${d - 1}"` : ''} ${cur ? 'aria-current="page"' : ''}>${icon(FOLDER_ICON[f.role] || 'folder')}<span>${esc(f.name)}</span>${n ? `<span class="n ${!COUNTED.includes(f.role) ? 'unread' : ''}">${n}</span>` : ''}</a>`;
+      const row =
+        cur && !pend
+          ? `<div class="navcur">${a}<button class="iconbtn railrf" type="button" data-act="refresh" title="Check for new mail" aria-label="Check for new mail"${S.refreshing ? ' aria-busy="true"' : ''}>${icon('refresh')}</button></div>`
+          : a;
+      if (!kids) return row;
+      const shut = fs.has(f.id);
+      return `<div class="navp">${row}<button class="fold" type="button" data-act="foldtoggle" data-fid="${esc(f.id)}" aria-expanded="${!shut}" aria-label="${shut ? 'Show' : 'Hide'} the folders in ${esc(f.name)}" title="${shut ? 'Show' : 'Hide'} subfolders"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M5 3.5L8.5 7 5 10.5"/></svg></button></div>`;
     })
     .join('');
   const nc = $('#folders .navcur'),
@@ -6259,6 +6266,26 @@ function ownTree() {
   walk('', 1);
   return out;
 }
+const FOLDS = 'foldoy-folds';
+const folded = () => new Set((recall(FOLDS) || '').split(',').filter(Boolean));
+function railTree() {
+  const fs = folded(),
+    open = new Set();
+  const here = ((location.hash || '').match(/^#\/f\/([^/]+)/) || [])[1];
+  for (let f = S.folders.find(x => x.id === here), n = 0; f && n < 6; n++) {
+    if (f.parent) open.add(f.parent);
+    f = f.parent ? S.folders.find(x => x.id === f.parent) : null;
+  }
+  const out = [];
+  let under = 0;
+  for (const x of ownTree()) {
+    if (under && x.d > under) continue;
+    under = 0;
+    out.push(x);
+    if (fs.has(x.f.id) && !open.has(x.f.id)) under = x.d;
+  }
+  return out;
+}
 function folderPath(id) {
   const names = [],
     seen = new Set();
@@ -9637,6 +9664,16 @@ document.addEventListener('click', async e => {
     return showSettings();
   }
   const a = t.dataset.act;
+  if (a === 'foldtoggle') {
+    const fs = folded();
+    fs.has(t.dataset.fid) ? fs.delete(t.dataset.fid) : fs.add(t.dataset.fid);
+    remember(FOLDS, [...fs].join(','));
+    renderRail();
+    $(`[data-act="foldtoggle"][data-fid="${CSS.escape(t.dataset.fid)}"]`)?.focus({
+      preventScroll: true,
+    });
+    return;
+  }
   if (a === 'opensearch') {
     list.classList.add('sopen');
     $('#q')?.focus();
