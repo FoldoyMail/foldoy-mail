@@ -504,6 +504,17 @@ async function start() {
   window.addEventListener('hashchange', routeSafe);
   if (!location.hash) history.replaceState(null, '', '#/f/inbox');
   routeSafe();
+  if (S.me.admin?.role === 'owner')
+    setTimeout(() => {
+      (S.ring || Promise.resolve(true))
+        .then(ok => (ok === true ? account.officialKeys() : 0))
+        .then(n => {
+          if (!n) return;
+          S.officialNoKey = [];
+          toast(`Keys made for ${n} official address${n === 1 ? '' : 'es'}`);
+        })
+        .catch(() => {});
+    }, 5000);
   const idle = window.requestIdleCallback || (f => setTimeout(f, 1500));
   setTimeout(
     () =>

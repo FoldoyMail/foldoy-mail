@@ -359,7 +359,11 @@ async function officialKeys(onEach = () => {}) {
   const list = (await api.aliases()).filter(a => a.locked && !working.has(a.address));
   let made = 0;
   for (const a of list) {
-    await api.aliasKey(a.id, await pgp.newWrappedKey(a.address, REC));
+    try {
+      await api.aliasKey(a.id, await pgp.newWrappedKey(a.address, REC));
+    } catch {
+      continue;
+    }
     made += 1;
     onEach(made, list.length, a.address);
   }
