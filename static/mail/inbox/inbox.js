@@ -562,6 +562,70 @@ function lockWatch(on) {
   }, 20000);
 }
 
+const CENS_KEY = 'foldoy-censored';
+const LOCK_I18N = {
+  zh: {
+    name: '中文',
+    h: '还差一步。',
+    ask: '你是通过 VPN 或 Tor 注册的。垃圾邮件发送者也会用它们，而垃圾邮件会让所有人的邮件被拦截。请用一句话告诉我们你不会发送垃圾邮件，用中文写就可以。我们会人工阅读每一条申请，通常在一天之内。你对审查问题的回答只保存在这台设备上。也可以充值，立即开通账户。',
+    ph: '一句话就够了',
+    aria: '你的说明',
+    pledge:
+      '我承诺不发送垃圾邮件，也不做任何违反<a href="/terms/" target="_blank" rel="noopener">服务条款</a>的事。',
+    go: '继续',
+    fund: '充值',
+    out: '退出登录',
+    waitH: '等待审核。',
+    waitP:
+      '我们会人工阅读每一条申请，通常在一天之内。充值可立即开通账户。审核通过后，此页面会自动打开。',
+  },
+  ru: {
+    name: 'Русский',
+    h: 'Ещё один шаг.',
+    ask: 'Вы зарегистрировались через VPN или Tor. Ими пользуются и спамеры, а спам приводит к блокировке писем у всех. Напишите одним предложением, что не будете рассылать спам, можно на русском. Каждую заявку читает человек, обычно в течение суток. Ваш ответ на этот вопрос остаётся только на этом устройстве. Можно также пополнить баланс и открыть аккаунт сразу.',
+    ph: 'Достаточно одного предложения',
+    aria: 'Ваше предложение',
+    pledge:
+      'Обещаю не рассылать спам и не нарушать <a href="/terms/" target="_blank" rel="noopener">Условия использования</a>.',
+    go: 'Продолжить',
+    fund: 'Пополнить баланс',
+    out: 'Выйти',
+    waitH: 'Заявка ждёт одобрения.',
+    waitP:
+      'Каждую заявку читает человек, обычно в течение суток. Пополните баланс, чтобы открыть аккаунт сразу. Эта страница откроется сама, как только заявку одобрят.',
+  },
+  fa: {
+    name: 'فارسی',
+    rtl: true,
+    h: 'یک قدم دیگر.',
+    ask: 'شما با VPN یا Tor ثبت‌نام کرده‌اید. ارسال‌کنندگان هرزنامه هم از آن‌ها استفاده می‌کنند و هرزنامه باعث می‌شود ایمیل همه مسدود شود. در یک جمله بنویسید که هرزنامه نمی‌فرستید؛ می‌توانید فارسی بنویسید. هر درخواست را یک نفر می‌خواند، معمولاً ظرف یک روز. پاسخ شما به این سؤال فقط روی همین دستگاه می‌ماند.',
+    ph: 'یک جمله کافی است',
+    aria: 'جملهٔ شما',
+    pledge:
+      'قول می‌دهم هرزنامه نفرستم و کاری خلاف <a href="/terms/" target="_blank" rel="noopener">شرایط استفاده</a> انجام ندهم.',
+    go: 'ادامه',
+    fund: 'افزودن اعتبار',
+    out: 'خروج',
+    waitH: 'در انتظار تأیید.',
+    waitP:
+      'هر درخواست را یک نفر می‌خواند، معمولاً ظرف یک روز. پس از تأیید، این صفحه خودش باز می‌شود.',
+  },
+};
+function censored() {
+  try {
+    return localStorage.getItem(CENS_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+function setCensored(v) {
+  try {
+    if (v) localStorage.setItem(CENS_KEY, v);
+    else localStorage.removeItem(CENS_KEY);
+  } catch {}
+  S.censoredNow = v;
+}
+
 function lockedPane() {
   setView('pending', 'pane');
   document.body.classList.add('locked');
@@ -570,6 +634,8 @@ function lockedPane() {
   const at = when
     ? `${dayMonth(s.opens)}, ${when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
     : '';
+  const cz = S.censoredNow ?? censored(),
+    T = LOCK_I18N[cz] || null;
   const [h, p, go, note] =
     s.hold_kind === 'plan'
       ? [
@@ -579,8 +645,10 @@ function lockedPane() {
         ]
       : s.applied
         ? [
-            'Waiting for approval.',
-            'A person reads every request, usually within a day. Add funds to open your account now. This page opens by itself once you’re approved.',
+            T ? T.waitH : 'Waiting for approval.',
+            T
+              ? T.waitP
+              : 'A person reads every request, usually within a day. Add funds to open your account now. This page opens by itself once you’re approved.',
             '',
           ]
         : s.rejected
@@ -594,9 +662,14 @@ function lockedPane() {
             ]
           : s.can_apply
             ? [
-                'One more step.',
-                'You signed up over a VPN or Tor. Spammers use them too, and spam gets everyone’s mail blocked. Tell us in one sentence that you won’t send spam, or add funds to open your account now.',
-                '<button class="pill light md" type="button" data-act="askok">Continue</button>',
+                T ? T.h : 'One more step.',
+                T
+                  ? T.ask
+                  : 'You signed up over a VPN or Tor. Spammers use them too, and spam gets everyone’s mail blocked. Tell us in one sentence that you won’t send spam, or add funds to open your account now.' +
+                    (cz
+                      ? ' You can write it in your own language. Your answer to this question stays on this device.'
+                      : ''),
+                `<button class="pill light md" type="button" data-act="askok">${T ? T.go : 'Continue'}</button>`,
                 true,
               ]
             : [
@@ -607,20 +680,41 @@ function lockedPane() {
   lockWatch(s.hold_kind !== 'plan' && s.applied);
   const fund = s.rejected
     ? ''
-    : `<a class="pill ${go ? 'line' : 'light'} md" href="/account/deposit/">Add funds</a>`;
-  pane.innerHTML = `<div class="blank"><div class="state lockst">
+    : `<a class="pill ${go ? 'line' : 'light'} md" href="/account/deposit/">${T ? T.fund : 'Add funds'}</a>`;
+  const censQ =
+    s.can_apply && !s.applied && !s.rejected && s.hold_kind !== 'plan'
+      ? cz
+        ? `<p class="censq">${Object.entries(LOCK_I18N)
+            .map(
+              ([k, v]) =>
+                `<button class="linkbtn" type="button" data-cens="${k}"${k === cz ? ' aria-current="true"' : ''}>${v.name}</button>`,
+            )
+            .join(' · ')} · <button class="linkbtn" type="button" data-cens="">English</button></p>`
+        : `<p class="censq">Is the internet censored where you live? <button class="linkbtn" type="button" data-cens="${
+            (navigator.languages || [navigator.language || ''])
+              .map(l => String(l).slice(0, 2))
+              .find(l => LOCK_I18N[l]) || 'en'
+          }">Yes</button> · ${Object.entries(LOCK_I18N)
+            .map(
+              ([k, v]) =>
+                `<button class="linkbtn" type="button" data-cens="${k}">${v.name}</button>`,
+            )
+            .join(' · ')}</p>`
+      : '';
+  pane.innerHTML = `<div class="blank"><div class="state lockst"${T ? ` lang="${cz}" dir="${T.rtl ? 'rtl' : 'ltr'}"` : ''}>
     <svg class="lockmark" viewBox="0 0 100 100" aria-label="foldoy"><path d="M14 47.75H76A31 31 0 0 0 14 47.75Z"/><path d="M24 52.25H86A31 31 0 0 1 24 52.25Z"/></svg>
     <h2>${h}</h2>
     <p><b>${esc(S.me.address || '')}</b></p>
     <p>${p}</p>
+    ${censQ}
     ${
       note
-        ? `<div class="asknote"><textarea id="asknote" maxlength="1000" rows="3" placeholder="${s.rejected ? 'Your answer' : 'One sentence is enough'}" aria-label="${s.rejected ? 'Your answer' : 'Your sentence'}"></textarea></div>
-    <label class="pledge"><input type="checkbox" id="askpledge"><span>I promise not to send spam or do anything against the <a href="/terms/" target="_blank" rel="noopener">Terms of service</a>.</span></label>`
+        ? `<div class="asknote"><textarea id="asknote" maxlength="1000" rows="3" placeholder="${s.rejected ? 'Your answer' : T ? T.ph : 'One sentence is enough'}" aria-label="${s.rejected ? 'Your answer' : T ? T.aria : 'Your sentence'}"></textarea></div>
+    <label class="pledge"><input type="checkbox" id="askpledge"><span>${T && !s.rejected ? T.pledge : 'I promise not to send spam or do anything against the <a href="/terms/" target="_blank" rel="noopener">Terms of service</a>.'}</span></label>`
         : ''
     }
     <p class="say bad" id="askerr" aria-live="assertive"></p>
-    <div class="acts">${go}${fund}<button class="pill ghost md" type="button" data-act="logout">Log out</button></div>
+    <div class="acts">${go}${fund}<button class="pill ghost md" type="button" data-act="logout">${T ? T.out : 'Log out'}</button></div>
     <p class="lockmore"><a href="mailto:support@foldoy.com">support@foldoy.com</a><button class="linkbtn" type="button" id="lockdel">Delete account</button></p>
     <form class="lockdelf" id="lockdelf" hidden novalidate>
       <p>Your address, mail and keys are erased for good.</p>
@@ -630,6 +724,14 @@ function lockedPane() {
       <div class="acts"><button class="pill kill md" type="submit">Delete my account</button></div>
     </form>
   </div></div>`;
+  pane.querySelectorAll('[data-cens]').forEach(x => {
+    x.onclick = () => {
+      const keep = $('#asknote')?.value || '';
+      setCensored(x.dataset.cens);
+      lockedPane();
+      if (keep && $('#asknote')) $('#asknote').value = keep;
+    };
+  });
   const b = $('[data-act="askok"]');
   if (b)
     b.onclick = async () => {

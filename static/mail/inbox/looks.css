@@ -5513,3 +5513,16 @@ body .toast .tx {
     grid-column: 1 / -1;
   }
 }
+.lockst .censq {
+  margin: 4px auto 10px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.lockst .censq .linkbtn[aria-current='true'] {
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 600;
+}
+.lockst[dir='rtl'] .pledge {
+  text-align: right;
+}
