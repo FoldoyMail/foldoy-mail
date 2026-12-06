@@ -580,7 +580,7 @@ function lockedPane() {
       : s.applied
         ? [
             'Waiting for approval.',
-            'Requests are read one by one, usually within minutes. This page opens by itself once you’re approved. Your mail is kept for you.',
+            'A person reads every request, usually within a day. Add funds to open your account now. This page opens by itself once you’re approved.',
             '',
           ]
         : s.rejected
