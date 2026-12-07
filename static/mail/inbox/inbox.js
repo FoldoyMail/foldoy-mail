@@ -8565,7 +8565,7 @@ function drawSettings(sec) {
               : ''
         }`,
         {
-          lede: 'Up to 5. Signing out other sessions (in Security), a password reset and deleting the account revoke every app password.',
+          lede: 'Up to 5. Changing your password, turning on two-factor, signing out other sessions (in Security), a password reset and deleting the account revoke every app password.',
         },
       )}
       ${newApp || setMode === 'app' || aps.length >= 5 ? '' : `<div class="a-acts"><button class="pill ${busy ? 'line' : 'light'} md" type="button" data-set="app">New app password</button></div>`}
