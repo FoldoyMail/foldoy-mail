@@ -5514,7 +5514,7 @@ body .toast .tx {
   }
 }
 .lockst .censq {
-  margin: 4px auto 10px;
+  margin: 16px auto 0;
   font-size: 13px;
   color: var(--ink-2);
 }

@@ -706,7 +706,6 @@ function lockedPane() {
     <h2>${h}</h2>
     <p><b>${esc(S.me.address || '')}</b></p>
     <p>${p}</p>
-    ${censQ}
     ${
       note
         ? `<div class="asknote"><textarea id="asknote" maxlength="1000" rows="3" placeholder="${s.rejected ? 'Your answer' : T ? T.ph : 'One sentence is enough'}" aria-label="${s.rejected ? 'Your answer' : T ? T.aria : 'Your sentence'}"></textarea></div>
@@ -715,6 +714,7 @@ function lockedPane() {
     }
     <p class="say bad" id="askerr" aria-live="assertive"></p>
     <div class="acts">${go}${fund}<button class="pill ghost md" type="button" data-act="logout">${T ? T.out : 'Log out'}</button></div>
+    ${censQ}
     <p class="lockmore"><a href="mailto:support@foldoy.com">support@foldoy.com</a><button class="linkbtn" type="button" id="lockdel">Delete account</button></p>
     <form class="lockdelf" id="lockdelf" hidden novalidate>
       <p>Your address, mail and keys are erased for good.</p>
