@@ -3421,7 +3421,7 @@ async function openCard(id) {
   }
   const to = b.querySelector('.tm-to');
   if (to && !to.textContent) to.textContent = toLineOf(r);
-  if (r.html && !(r.text || '').trim()) {
+  if (r.html) {
     box.innerHTML =
       '<div class="htmlwrap"><iframe class="htmlmail" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Message"></iframe></div>';
     const auto = S.me.images !== false;
