@@ -166,3 +166,11 @@ h1 {
 :where(html:not(.paper)) :where([data-fq]:not(blockquote)) {
   color: var(--ink-2);
 }
+
+:where(html.sheet),
+:where(html.sheet) body {
+  background: #ffffff;
+}
+:where(html.sheet) body {
+  padding: 20px 24px 24px;
+}

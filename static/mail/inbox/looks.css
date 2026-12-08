@@ -5526,3 +5526,23 @@ body .toast .tx {
 .lockst[dir='rtl'] .pledge {
   text-align: right;
 }
+
+@media (min-width: 1024px), (hover: hover) {
+  :root[data-look='b'] .reader .msg > .body:not(.skbody),
+  :root[data-look='b'] .reader .tm-b .body {
+    max-width: none;
+    padding: 20px 24px 24px;
+    border-radius: var(--r-pop);
+    background: #ffffff;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.075);
+    color-scheme: light;
+    --ink: #0b0b0c;
+    --ink-2: #5c5c64;
+    --mute: #8d8d95;
+    --ink-rgb: 11, 11, 12;
+    --hair: rgba(0, 0, 0, 0.075);
+    --ring: rgba(0, 0, 0, 0.12);
+    --k-field: #f0f0f2;
+    color: #0b0b0c;
+  }
+}

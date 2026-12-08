@@ -3858,12 +3858,19 @@ async function showImages() {
 const frameH = new Map();
 function mountHtml(fr, { html, css = '', styled = false }, storeOrder, key = S.open?.id) {
   const paper = styled && !storeOrder,
-    theme = paper ? 'light' : document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+    sheet = !paper && !storeOrder && !phone(),
+    theme =
+      paper || sheet
+        ? 'light'
+        : document.documentElement.dataset.theme === 'light'
+          ? 'light'
+          : 'dark';
   const known = frameH.get(key);
-  fr.parentElement.classList.toggle('paper', paper);
+  fr.parentElement.classList.toggle('paper', paper || sheet);
+  fr.parentElement.classList.toggle('sheet', sheet);
   if (known) fr.style.height = `${known}px`;
   fr.parentElement.classList.add('loading');
-  fr.srcdoc = `<!doctype html><html data-theme="${theme}"${paper ? ' class="paper"' : ''}><head><meta charset="utf-8"><meta name="color-scheme" content="${theme}"><base target="_blank"><link rel="stylesheet" href="${FRAME_CSS}">${paper && css ? `<style>${css}</style>` : ''}</head><body>${html}</body></html>`;
+  fr.srcdoc = `<!doctype html><html data-theme="${theme}"${paper ? ' class="paper"' : sheet ? ' class="sheet"' : ''}><head><meta charset="utf-8"><meta name="color-scheme" content="${theme}"><base target="_blank"><link rel="stylesheet" href="${FRAME_CSS}">${paper && css ? `<style>${css}</style>` : ''}</head><body>${html}</body></html>`;
   const place = () => {
     let d;
     try {

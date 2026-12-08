@@ -2225,6 +2225,9 @@ textarea::placeholder {
   background: #ffffff;
   box-shadow: 0 0 0 1px var(--hair);
 }
+.htmlwrap.sheet:not(.loading) .htmlmail {
+  min-height: 0;
+}
 .htmlwrap.paper .htmlmail,
 :root[data-theme='light'] .htmlwrap.paper .htmlmail {
   color-scheme: light;
