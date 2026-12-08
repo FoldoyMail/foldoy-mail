@@ -5546,3 +5546,29 @@ body .toast .tx {
     color: #0b0b0c;
   }
 }
+
+.reader .tm-l1 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.reader .tm-l1 .tm-n {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.reader .tm-a {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+@media (max-width: 1023px) and (hover: none) {
+  .reader .tm-a {
+    display: none;
+  }
+}

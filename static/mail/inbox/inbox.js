@@ -3383,7 +3383,7 @@ function cards(xs) {
   return xs
     .map(
       x =>
-        `<div class="tm-w"><button class="tm" type="button" data-tm="${x.id}" aria-expanded="false">${avatar(x.from)}<span class="tm-t"><span class="tm-n">${esc(mine(x.from.addr) ? 'You' : nameOf(x.from))}</span><span class="tm-to">${esc(toLineOf(x))}</span></span><time datetime="${x.date}" title="${esc(full(x.date))}">${phone() ? when(x.date) : full(x.date)}</time></button><div class="tm-b" id="tmb-${x.id}" hidden></div></div>`,
+        `<div class="tm-w"><button class="tm" type="button" data-tm="${x.id}" aria-expanded="false">${avatar(x.from)}<span class="tm-t"><span class="tm-l1"><span class="tm-n">${esc(mine(x.from.addr) ? 'You' : nameOf(x.from))}</span>${x.from.name ? `<span class="tm-a">${esc(x.from.addr)}</span>` : ''}</span><span class="tm-to">${esc(toLineOf(x))}</span></span><time datetime="${x.date}" title="${esc(full(x.date))}">${phone() ? when(x.date) : full(x.date)}</time></button><div class="tm-b" id="tmb-${x.id}" hidden></div></div>`,
     )
     .join('');
 }
