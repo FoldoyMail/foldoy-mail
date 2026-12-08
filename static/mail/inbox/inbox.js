@@ -663,12 +663,14 @@ function lockedPane() {
           : s.can_apply
             ? [
                 T ? T.h : 'One more step.',
-                T
-                  ? T.ask
-                  : 'You signed up over a VPN or Tor. Spammers use them too, and spam gets everyone’s mail blocked. Tell us in one sentence that you won’t send spam, or add funds to open your account now.' +
-                    (cz
-                      ? ' You can write it in your own language. Your answer to this question stays on this device.'
-                      : ''),
+                s.wave
+                  ? 'Your account was made during a wave of automated sign-ups, so a person checks it first. Tell us in one sentence that you won’t send spam, or add funds to open your account now.'
+                  : T
+                    ? T.ask
+                    : 'You signed up over a VPN or Tor. Spammers use them too, and spam gets everyone’s mail blocked. Tell us in one sentence that you won’t send spam, or add funds to open your account now.' +
+                      (cz
+                        ? ' You can write it in your own language. Your answer to this question stays on this device.'
+                        : ''),
                 `<button class="pill light md" type="button" data-act="askok">${T ? T.go : 'Continue'}</button>`,
                 true,
               ]
