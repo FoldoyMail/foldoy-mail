@@ -636,6 +636,7 @@ function lockedPane() {
     : '';
   const cz = S.censoredNow ?? censored(),
     T = LOCK_I18N[cz] || null;
+  const openUsd = `$${s.open_usd || 10}`;
   const [h, p, go, note] =
     s.hold_kind === 'plan'
       ? [
@@ -648,7 +649,7 @@ function lockedPane() {
             T ? T.waitH : 'Waiting for approval.',
             T
               ? T.waitP
-              : 'A person reads every request, usually within a day. Add funds to open your account now. This page opens by itself once you’re approved.',
+              : `A person reads every request, usually within a day. Add ${openUsd} to open your account now. This page opens by itself once you’re approved.`,
             '',
           ]
         : s.rejected
@@ -664,10 +665,10 @@ function lockedPane() {
             ? [
                 T ? T.h : 'One more step.',
                 s.wave
-                  ? 'Your account was made during a wave of automated sign-ups, so a person checks it first. Tell us in one sentence that you won’t send spam, or add funds to open your account now.'
+                  ? `Your account was made during a wave of automated sign-ups, so a person checks it first. Tell us in one sentence that you won’t send spam, or add ${openUsd} to open your account now.`
                   : T
                     ? T.ask
-                    : 'You signed up over a VPN or Tor. Spammers use them too, and spam gets everyone’s mail blocked. Tell us in one sentence that you won’t send spam, or add funds to open your account now.' +
+                    : `You signed up over a VPN or Tor. Spammers use them too, and spam gets everyone’s mail blocked. Tell us in one sentence that you won’t send spam, or add ${openUsd} to open your account now.` +
                       (cz
                         ? ' You can write it in your own language. Your answer to this question stays on this device.'
                         : ''),
@@ -676,7 +677,7 @@ function lockedPane() {
               ]
             : [
                 'Your account is locked for now.',
-                `Spammers use VPNs and Tor, and spam harms our domains’ reputation. Add funds to open your account now, or ask for approval from ${esc(at)}.`,
+                `Spammers use VPNs and Tor, and spam harms our domains’ reputation. Add ${openUsd} to open your account now, or ask for approval from ${esc(at)}.`,
                 '',
               ];
   lockWatch(s.hold_kind !== 'plan' && s.applied);

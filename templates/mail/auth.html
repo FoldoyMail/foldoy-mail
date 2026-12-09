@@ -24,6 +24,7 @@
 </head>
 <body data-home="{{ home_host }}" data-mode="{{ mode }}" data-pow-worker="{% static 'mail/shared/pow-worker.js' %}" data-paid="{% if paid_open %}1{% else %}0{% endif %}" data-plans="{% if plan_step %}1{% else %}0{% endif %}" data-reset="{% if reset_open %}1{% else %}0{% endif %}">
 <div class="xwrap">
+{% if site_alert %}<div class="sitealert" role="status"><b>{{ site_alert.title }}</b>{% if site_alert.text %} {{ site_alert.text }}{% endif %}</div>{% endif %}
 <main class="split">
   <div class="form-col">
     {% if nojs_on %}<noscript>{% if mode == "signup" %}{% include "nojs/_signup_form.html" %}{% else %}{% include "nojs/_login_form.html" %}{% endif %}</noscript>

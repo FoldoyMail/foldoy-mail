@@ -1276,3 +1276,17 @@ body.switched #switch {
     font-size: 13.5px;
   }
 }
+
+.sitealert {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--hair);
+  background: #18181a;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 20px;
+  text-align: center;
+}
+.sitealert b {
+  color: var(--ink);
+  font-weight: 600;
+}
