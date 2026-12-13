@@ -278,7 +278,7 @@ const knownName = a => {
     namesFrom = S.items;
     for (const m of S.items)
       for (const q of [m.from, ...(m.to || []), ...(m.cc || [])])
-        if (q?.name && q.addr && !names.has(q.addr)) names.set(q.addr, q.name);
+        if (q?.name && q.addr && !names.has(q.addr) && !mine(q.addr)) names.set(q.addr, q.name);
   }
   return names.get(a);
 };
@@ -503,6 +503,12 @@ async function start() {
   if (keptFlag()) await keptFirst().catch(() => {});
   window.addEventListener('hashchange', routeSafe);
   if (!location.hash) history.replaceState(null, '', '#/f/inbox');
+  api
+    .aliases()
+    .then(a => {
+      if (!S.aliases.length) S.aliases = a;
+    })
+    .catch(() => {});
   routeSafe();
   if (S.me.admin?.role === 'owner')
     setTimeout(() => {
