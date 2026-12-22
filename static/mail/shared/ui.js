@@ -41,6 +41,7 @@ const P = {
   refresh: '<path d="M15.6 10a5.6 5.6 0 11-1.7-4"/><path d="M15.8 3.6v3.5h-3.5"/>',
   plus: '<path d="M10 4v12M4 10h12"/>',
   addfunds: '<circle cx="10" cy="10" r="6.5"/><path d="M10 7v6M7 10h6"/>',
+  gift: '<path d="M3.5 9h13v7.5h-13zM2.5 6h15v3h-15zM10 6v10.5"/><path d="M10 6C8.6 6 6.4 5.4 6.4 3.9 6.4 2.3 9 2.6 10 6c1-3.4 3.6-3.7 3.6-2.1C13.6 5.4 11.4 6 10 6z"/>',
   plans:
     '<path d="M10 3.5l6.5 3.3L10 10.1 3.5 6.8z"/><path d="M3.5 10.2l6.5 3.3 6.5-3.3M3.5 13.4l6.5 3.3 6.5-3.3"/>',
   home: '<path d="M3.5 9L10 3.5 16.5 9"/><path d="M5 8v8a.5.5 0 00.5.5H8.5V12h3v4.5h3a.5.5 0 00.5-.5V8"/>',
@@ -182,6 +183,15 @@ export const PLUS_DOMAINS = (
   .split(',')
   .map(d => d.trim())
   .filter(Boolean);
+export const PLAN_DOMAINS = (() => {
+  try {
+    return (
+      JSON.parse(document.querySelector('meta[name="foldoy-plan-domains"]')?.content || '{}') || {}
+    );
+  } catch {
+    return {};
+  }
+})();
 export const DOMAINS = [
   ...FREE_DOMAINS.map(d => ({ d, plan: 'Free' })),
   ...['veil.no'].filter(d => !FREE_DOMAINS.includes(d)).map(d => ({ d, plan: 'Polar' })),

@@ -30,45 +30,51 @@ const form = $('#auth'),
   rule = $('#pwrule');
 
 const PLAN_STEP = document.body.dataset.plans === '1' && !!$('#plan');
+let booted = false;
 const PL = { plan: false, done: false };
 const planPicked = () => $('#plan input[name="plan"]:checked')?.value || 'free';
 const domPicked = () => $('#dom input[name="dom"]:checked')?.value || FREE_DOMAIN;
 const planPaid = () => planPicked() !== 'free';
+const planTitle = () =>
+  EARLY && !planPaid()
+    ? $('#planline').dataset.early
+    : planPaid()
+      ? $('#plan input[name="plan"]:checked').closest('.plan').querySelector('.plan-name')
+          .textContent
+      : 'free';
 function planLine() {
   const line = $('#planline');
   if (!line) return;
   const on = PLAN_STEP && st.mode === 'signup' && PL.done;
   line.hidden = !on;
-  if (!on) return;
-  const card = $('#plan input[name="plan"]:checked').closest('.plan');
-  const price = planPaid() ? ` · ${$('.plan-price b', card).textContent} a month` : '';
-  $('#planname').textContent =
-    `${$('.plan-name', card).textContent}${price} · @${st.domain || domPicked()}`;
+  if (on) $('#authh').textContent = `Create your ${planTitle()} account`;
 }
 function planDomains() {
-  for (const card of $$('#dom .plan')) {
-    const needs = card.dataset.plan,
-      off = !!needs && needs !== planPicked(),
-      input = $('input', card);
+  for (const input of $$('#dom input[name="dom"]')) {
+    const card = input.closest('.plan'),
+      needs = card.dataset.plan,
+      off = !!needs && !needs.split(' ').includes(planPicked());
     input.disabled = off;
     card.classList.toggle('off', off);
     if (off && input.checked) $('#dom input:not(:disabled)').checked = true;
   }
 }
+const EARLY = new URLSearchParams(location.search).get('plan') === 'early';
 const afterSignup = () =>
-  PL.done && planPaid() && !new URLSearchParams(location.search).get('next')
-    ? siteUrl('/account/deposit/')
-    : NEXT;
+  new URLSearchParams(location.search).get('next')
+    ? NEXT
+    : EARLY
+      ? siteUrl('/pricing/early/')
+      : PL.done && planPaid()
+        ? siteUrl(`/pricing/${encodeURIComponent(planPicked())}/`)
+        : NEXT;
 if (PLAN_STEP) {
   const q = new URLSearchParams(location.search);
-  const pre = $(`#plan input[value="${CSS.escape(q.get('plan') || '')}"]`);
+  const pre = $(`#plan input[value="${CSS.escape(EARLY ? 'free' : q.get('plan') || '')}"]`);
   if (pre) pre.checked = true;
-  const note = () => ($('#plannote').style.visibility = planPaid() ? 'visible' : 'hidden');
-  note();
   planDomains();
   const dom = $(`#dom input[value="${CSS.escape(q.get('domain') || '')}"]`);
   if (dom && !dom.disabled) dom.checked = true;
-  $('#plan').addEventListener('change', note);
   $('#plan').addEventListener('submit', e => {
     e.preventDefault();
     PL.plan = true;
@@ -82,11 +88,36 @@ if (PLAN_STEP) {
     location.hash = '';
   });
   $('#domback').addEventListener('click', () => (location.hash = 'plan'));
-  $('#planchange').addEventListener('click', () => (location.hash = 'plan'));
+  $('#planchange').addEventListener('click', e => {
+    e.preventDefault();
+    location.hash = 'plan';
+  });
+  const pick = $('#picker');
+  const toDomain = e => {
+    if (!pick.classList.contains('fixed') || !e.target.closest('.dom')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (
+      pick.classList.contains('linked') &&
+      (e.type === 'click' || e.key === 'Enter' || e.key === ' ')
+    )
+      location.hash = 'domain';
+  };
+  pick.addEventListener('click', toDomain, true);
+  pick.addEventListener('keydown', toDomain, true);
 }
 
 function show(id) {
-  $$('.step').forEach(s => (s.hidden = s.id !== id));
+  $$('.step').forEach(s => {
+    const was = s.hidden;
+    s.hidden = s.id !== id;
+    if (was && !s.hidden && booted) {
+      s.classList.remove('in');
+      void s.offsetWidth;
+      s.classList.add('in');
+    }
+  });
+  if (booted && scrollY) scrollTo(0, 0);
   const i = id === 'plan' || id === 'dom' ? null : $(`#${id} input:not([hidden])`);
   (i || $(`#${id} .hl`))?.focus({ preventScroll: true });
 }
@@ -194,16 +225,25 @@ if (PRE) {
   st.ok = false;
   setTimeout(check, 0);
 }
+const stepPlan = () => (PLAN_STEP && PL.done && planPaid() ? planPicked() : '');
+const opensWith = d =>
+  $(`#dom input[value="${CSS.escape(d)}"]`)?.closest('.plan')?.dataset.plan && stepPlan()
+    ? planTitle()
+    : d === 'veil.no'
+      ? 'Polar'
+      : '';
 async function check() {
   const { name, domain } = st,
     n = ++seq;
   if (!name) return;
-  const r = await api.check(name, domain).catch(e => ({ ok: false, message: e.message }));
+  const r = await api
+    .check(name, domain, stepPlan())
+    .catch(e => ({ ok: false, message: e.message }));
   if (n !== seq) return;
   st.ok = r.ok;
   avail.className = 'say ' + (r.ok ? 'ok' : 'bad');
   avail.innerHTML = r.ok
-    ? `${icon('check', 'i ck')}<b>${esc(name)}@${esc(domain)}</b> is available.${domain === 'veil.no' ? ' Its mailbox opens with Polar.' : ''}`
+    ? `${icon('check', 'i ck')}<b>${esc(name)}@${esc(domain)}</b> is available.${opensWith(domain) ? ` Its mailbox opens with ${opensWith(domain)}.` : ''}`
     : esc(r.message);
   sugg.innerHTML = '';
   if (/taken/i.test(r.message)) {
@@ -212,10 +252,10 @@ async function check() {
       [`${name}.${String(new Date().getFullYear()).slice(2)}`, domain],
       [`${name}.no`, domain],
       [`the.${name}`, domain],
-    ].filter(([, d]) => PAID || d === FREE_DOMAIN);
+    ].filter(([, d]) => (PLAN_STEP && PL.done ? d === st.domain : PAID || d === FREE_DOMAIN));
     const free = [];
     for (const [nm, d] of tries) {
-      const a = await api.check(nm, d);
+      const a = await api.check(nm, d, stepPlan());
       if (a.ok) free.push([nm, d]);
       if (free.length === 3) break;
     }
@@ -296,6 +336,9 @@ const loginOf = v => {
   v = (v || '').trim().toLowerCase();
   return v && !v.includes('@') && !/^\d+$/.test(v) ? `${v}@${FREE_DOMAIN}` : v;
 };
+const keepBox = $('#keep');
+const keep = () => !!keepBox?.checked;
+if (keepBox) keepBox.addEventListener('change', () => ($('#keepsay').hidden = !keepBox.checked));
 async function logIn(b, errEl, code) {
   const login = loginOf($('#addr').value.trim()),
     password = pw.value;
@@ -304,7 +347,7 @@ async function logIn(b, errEl, code) {
   b.textContent = 'Logging in…';
   let ok = false;
   try {
-    await account.login(login, password, code);
+    await account.login(login, password, code, keep());
     ok = true;
     location.replace(NEXT);
   } catch (x) {
@@ -388,6 +431,7 @@ async function signUp() {
       pow,
       ...(INVITE ? { invite: INVITE } : {}),
       ...(PLAN_STEP && PL.done ? { plan: planPicked() } : {}),
+      ...(keep() ? { keep: true } : {}),
     });
     await pgp.remember(s.address);
     try {
@@ -426,7 +470,7 @@ function showCode(code, address) {
     pgp.download(
       new Blob(
         [
-          `foldoy recovery code\n${address}\nMade ${new Date().toISOString().slice(0, 10)}\n\n${code}\n\nYou need it if you forget your password: it sets a new one and keeps all your mail.\nKeep it somewhere safe, away from this device.\n`,
+          `foldoy recovery code\n${address}\nMade ${new Date().toISOString().slice(0, 10)}\n\n${code}\n\nYou need it if you forget your password. It sets a new one and keeps all your mail.\nKeep it somewhere safe, away from this device.\n`,
         ],
         { type: 'text/plain' },
       ),
@@ -443,6 +487,7 @@ function showCode(code, address) {
     location.replace(afterSignup());
   };
   history.replaceState(null, '', '/signup/#recovery-code');
+  for (const a of document.querySelectorAll('.sh a[data-mode]')) a.hidden = true;
   show('rc');
   scrollTo(0, 0);
   $('#rc .hl').focus({ preventScroll: true });
@@ -693,6 +738,14 @@ function route() {
   if (h === 'done') return show('r4');
   mode(pathMode());
   if (PLAN_STEP && st.mode === 'signup') {
+    if (EARLY && !PL.plan) {
+      PL.plan = true;
+      planDomains();
+    }
+    if (EARLY && !PL.done && h !== 'plan' && h !== 'domain') {
+      history.replaceState(null, '', `${location.pathname}${location.search}#domain`);
+      return show('dom');
+    }
     if (h === 'domain' && PL.plan) return show('dom');
     if (h === 'plan' || !PL.done) {
       if (h !== 'plan')
@@ -701,7 +754,18 @@ function route() {
     }
   }
   planLine();
-  $$('.step').forEach(s => (s.hidden = s.id !== 'auth'));
+  const fixed = PLAN_STEP && st.mode === 'signup' && PL.done,
+    linked = fixed && $$('#dom input[name="dom"]:not(:disabled)').length > 1;
+  $('#picker').classList.toggle('fixed', fixed);
+  $('#picker').classList.toggle('linked', linked);
+  const db = $('#picker .dom');
+  if (db) {
+    db.tabIndex = fixed && !linked ? -1 : 0;
+    if (linked) db.setAttribute('aria-label', `@${st.domain}, change domain`);
+    else db.removeAttribute('aria-label');
+    if (fixed) db.removeAttribute('aria-haspopup');
+  }
+  show('auth');
   (st.mode === 'signup' ? pk : $('#addr')).focus();
 }
 window.addEventListener('hashchange', route);
@@ -715,6 +779,10 @@ document.addEventListener('click', e => {
   route();
 });
 route();
+booted = true;
+addEventListener('load', () => requestAnimationFrame(() => scrollY && scrollTo(0, 0)), {
+  once: true,
+});
 $('#picker').classList.remove('pre');
 
 (() => {

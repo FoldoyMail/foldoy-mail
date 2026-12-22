@@ -52,8 +52,9 @@ const early = path => {
   delete EARLY[path];
   return p;
 };
-async function live(method, path, body, form) {
-  if (method !== 'GET' && !csrf) await live('GET', 'session').catch(() => {});
+async function live(method, path, body, form, tokenOnly) {
+  if (method !== 'GET' && !csrf)
+    await live('GET', 'session', undefined, undefined, true).catch(() => {});
   const e = method === 'GET' && !form ? early(path) : null;
   const r =
     (e && (await e)) ||
@@ -68,7 +69,7 @@ async function live(method, path, body, form) {
     }));
   const j = r.early ? r.j : await r.json().catch(() => ({}));
   if (j && j.csrf_token) csrf = j.csrf_token;
-  if (r.status === 401 && j.error === 'Sign in first.') {
+  if (r.status === 401 && j.error === 'Sign in first.' && !tokenOnly) {
     forgetRead();
     await pgp.forgetAll().catch(() => {});
     try {
@@ -98,6 +99,14 @@ function withKey(s) {
     });
   if (s && s.address) ME_ADDR = s.address;
   if (s && 'images' in s) IMAGES = s.images !== false;
+  if (s && 'key_aad' in s) pgp.setKeyAad(s.key_aad === true);
+  if (s && 'e2e' in s) {
+    pgp.setDeviceChoice(s.device_choice === true);
+    pgp.setDeviceSecret(s.device_secret || null, s.device_once === true);
+    s.device_kept = !!s.device_secret && !s.device_once;
+    delete s.device_secret;
+    delete s.device_once;
+  }
   if (!s || !s.keys) return s;
   const mine = s.keys.filter(k => !k.alias);
   const cur = mine.find(k => k.current && !k.stale) || mine[0] || {};
@@ -114,7 +123,8 @@ const sess = p => p.then(withKey);
 
 export const api = {
   oops: (kind, at) => call('POST', 'oops', { kind, ...(at ? { at } : {}) }).catch(() => {}),
-  check: (name, domain) => call('GET', `check?${qs({ name, domain })}`),
+  check: (name, domain, plan) =>
+    call('GET', `check?${qs(plan ? { name, domain, plan } : { name, domain })}`),
   prelogin: login => call('GET', `prelogin?${qs({ login })}`),
   signup: body => sess(call('POST', 'signup', body)),
   pow: () => call('GET', 'pow'),
@@ -125,6 +135,8 @@ export const api = {
   setAppearance: change => sess(call('POST', 'appearance', change)),
   applyToSend: (note, pledge) =>
     sess(call('POST', 'send-application', { note: note || '', pledge: pledge === true })),
+  unholdCode: email => sess(call('POST', 'unhold/code', { email: email || '' })),
+  unholdCheck: code => sess(call('POST', 'unhold/check', { code: code || '' })),
   claim: body => sess(call('POST', 'claim', body)),
   login: body => sess(call('POST', 'login', body)),
   logout: () => call('POST', 'logout', {}),
@@ -249,7 +261,7 @@ export const api = {
   deleteAddress: id => call('DELETE', `addresses/${id}`),
   plans: () => call('GET', 'plans'),
   activity: () => call('GET', 'activity'),
-  setPlan: (plan, period) => sess(call('POST', 'plan', { plan, period })),
+  dropPick: () => sess(call('POST', 'plan', { drop: true })),
   resumePlan: () => sess(call('POST', 'plan', { resume: true })),
   cancelPlan: () => sess(call('DELETE', 'plan', {})),
   billingPortal: () => call('POST', 'billing-portal', {}),
@@ -273,6 +285,7 @@ export const api = {
   sessions: () => call('GET', 'sessions'),
   endSession: id => call('DELETE', `sessions/${id}`),
   endOtherSessions: () => call('POST', 'sessions/end-others', {}),
+  lockDevice: () => call('POST', 'device/lock', {}),
   changePassword: body => call('POST', 'password', body),
   deleteAccount: (auth, code) => call('DELETE', 'account', { auth, code }),
   recoveryPrelogin: login => call('GET', `reset/code/prelogin?${qs({ login })}`),
@@ -336,14 +349,14 @@ async function recOf(s) {
       pinned = await pgp.pinGet(s.address, 'recovery');
     if (pinned ? pinned === fp : await pgp.recoveryCertified(pub)) {
       REC = pub;
-      if (!pinned) await pgp.pinSet(s.address, 'recovery', fp);
+      if (!pinned) await pinAt(s.address, 'recovery', fp);
     }
   } catch {}
   return REC;
 }
 const trustRec = async (address, pub) => {
   try {
-    await pgp.pinSet(address, 'recovery', await pgp.fingerprint(pub));
+    await pinAt(address, 'recovery', await pgp.fingerprint(pub));
   } catch {}
   REC = pub;
 };
@@ -382,7 +395,7 @@ export const account = {
     const k = await pgp.newAccountKey(address, password);
     const code = pgp.newRecoveryCode();
     const { recovery, copies } = await pgp.makeRecovery(code);
-    await pgp.pinSet(address, 'recovery', await pgp.fingerprint(recovery.public_key));
+    await pinAt(address, 'recovery', await pgp.fingerprint(recovery.public_key));
     return { ...k, code, recovery, key: { ...k.key, rcopy: copies[0].rcopy } };
   },
   async recoverStart(login, code, two_factor_code) {
@@ -491,7 +504,7 @@ export const account = {
     if (older.length) pgp.addToRing(older);
     return older.length;
   },
-  async login(login, password, code) {
+  async login(login, password, code, keep = false) {
     const pre = await api.prelogin(login.trim().toLowerCase());
     if (pre.scheme !== 'e2e') {
       if (FOLDOY.test(login.trim()))
@@ -505,7 +518,7 @@ export const account = {
     if (!pgp.kdfOk(pre.kdf))
       throw new ApiError('This sign-in could not be checked safely. Try again later.', 400);
     const { auth, wrap } = await pgp.derive(password, pre.kdf);
-    const s = await api.login({ login, auth, code });
+    const s = await api.login({ login, auth, code, ...(keep ? { keep: true } : {}) });
     if (ppOn(s)) {
       await pgp.forget(s.address);
       return s;
@@ -537,6 +550,25 @@ export const account = {
     } catch {
       return false;
     }
+  },
+  async unlock(password, s) {
+    if (!pgp.kdfOk(s.kdf))
+      throw new ApiError('This sign-in could not be checked safely. Try again later.', 400);
+    const { wrap } = await pgp.derive(password, s.kdf);
+    try {
+      await pgp.unlockAll(wrap, s.keys);
+    } catch {
+      throw new ApiError('Wrong password.', 403);
+    }
+    pgp.setIds(s.keys);
+    await pgp.remember(s.address);
+    await recOf(s);
+    await freshAliasKeys(s);
+  },
+  async lockDevice(s) {
+    await api.lockDevice();
+    await pgp.dropDevice(s.address);
+    s.device_kept = false;
   },
   async bootFast(s) {
     if (!LIVE || !s.e2e || !s.keys || s.key?.own)
@@ -573,7 +605,11 @@ export const account = {
     if (ppOn(s)) {
       const kdf = pgp.newKdf();
       const nw = await pgp.authFor(next, kdf);
-      return api.changePassword({ current_auth: cur, new_auth: nw, kdf, keys: [], code });
+      const r = await api.changePassword({ current_auth: cur, new_auth: nw, kdf, keys: [], code });
+      pgp.setDeviceSecret(null);
+      s.device_kept = false;
+      await pgp.remember(s.address);
+      return r;
     }
     const w = await pgp.rewrapAll(next);
     const r = await api.changePassword({
@@ -583,6 +619,8 @@ export const account = {
       keys: w.keys,
       code,
     });
+    pgp.setDeviceSecret(null);
+    s.device_kept = false;
     await pgp.remember(s.address);
     return r;
   },
@@ -752,10 +790,19 @@ let ME_ADDR = '';
 export const pinsFor = a => {
   ME_ADDR = a || '';
 };
+let pinTold = false;
+async function pinAt(account, name, value) {
+  const ok = await pgp.pinSet(account, name, value);
+  if (!ok && !pinTold) {
+    pinTold = true;
+    api.oops('pin-failed');
+  }
+  return ok;
+}
 async function pinned(addr, m) {
   const mine = ME_ADDR ? await pgp.pinGet(ME_ADDR, `contact:${addr}`) : null;
   if (mine) return mine;
-  if (m[addr] && ME_ADDR) await pgp.pinSet(ME_ADDR, `contact:${addr}`, m[addr]);
+  if (m[addr] && ME_ADDR) await pinAt(ME_ADDR, `contact:${addr}`, m[addr]);
   return m[addr] || null;
 }
 function seenMap() {
@@ -788,13 +835,15 @@ const entryFor = async (addr, fp) => ({
 });
 async function remember(addr, fp, accept = false) {
   const m = await seenMap();
+  let held = !!ME_ADDR;
   if (ME_ADDR && (accept || !(await pgp.pinGet(ME_ADDR, `contact:${addr}`))))
-    await pgp.pinSet(ME_ADDR, `contact:${addr}`, fp);
-  if (m[addr] && !accept) return;
+    held = await pinAt(ME_ADDR, `contact:${addr}`, fp);
+  if (m[addr] && !accept) return held;
   m[addr] = fp;
   try {
     await api.addContactKeys([await entryFor(addr, fp)]);
   } catch {}
+  return held;
 }
 async function peekKey(addr) {
   if (!FOLDOY.test(addr) || addr === 'orders@foldoy.com') return null;
@@ -810,6 +859,7 @@ async function peekKey(addr) {
       public_key: c.public_key,
       fingerprint: c.fingerprint,
       changed: was && was !== c.fingerprint ? was : null,
+      pinned: !!was,
     };
   } catch {
     return null;
@@ -1005,11 +1055,17 @@ export const mail = {
               async f => (await api.attach(new File([f.bytes], f.name, { type: f.type }))).id,
             ),
           );
+      const inline_cids = Object.fromEntries(
+        files
+          .map((f, i) => [attachment_ids[i], parts.html && pgp.safeCid(f.cid)])
+          .filter(([id, cid]) => id && cid),
+      );
       const r = await api.send({
         from: c.from,
         ...named(p, c.names),
         ...out,
         attachment_ids,
+        ...(Object.keys(inline_cids).length ? { inline_cids } : {}),
         sent_copy: copy,
         ...(noCopy ? { no_copy: true } : {}),
         draft_id: mixed ? undefined : c.draft_id,
@@ -1027,6 +1083,7 @@ export const mail = {
       .map(f => ({
         name: f.name,
         type: f.type,
+        cid: f.cid,
         bytes: typeof f.bytes === 'function' ? f.bytes() : f.bytes,
       }));
     const armored = await pgp.encryptMail(
@@ -1101,7 +1158,8 @@ export const mail = {
             cid: f.cid,
             bytes: f.bytes,
           }));
-        m.verified = !!(d.verified && sk && !sk.changed);
+        m.sigFp = d.verified && sk ? sk.fingerprint : null;
+        m.verified = !!(d.verified && sk && !sk.changed && sk.pinned);
         m.unsigned = FOLDOY.test(m.from?.addr || '') && !d.verified && m.arrival === 'e2e';
       } catch {
         m.locked = s?.key?.own ? 'own' : 'previous';
@@ -1223,12 +1281,13 @@ export const mail = {
       if (!c.matches) return null;
       const m = await seenMap();
       const was = await pinned(addr, m);
-      if (!was) await remember(addr, c.fingerprint);
+      const held = was ? true : await remember(addr, c.fingerprint);
       return {
         address: addr,
         public_key: c.public_key,
         fingerprint: c.fingerprint,
         changed: was && was !== c.fingerprint ? was : null,
+        pinned: held,
       };
     } catch {
       return null;
@@ -1239,7 +1298,7 @@ export const mail = {
     forgetRead();
     const m = await seenMap();
     m[addr] = fp;
-    if (ME_ADDR) await pgp.pinSet(ME_ADDR, `contact:${addr}`, fp);
+    if (ME_ADDR) await pinAt(ME_ADDR, `contact:${addr}`, fp);
   },
   acceptHere: (addr, fp) => remember(addr, fp, true),
 };
@@ -1298,9 +1357,9 @@ const TAKEN = new Set([
 ]);
 const DOMAINS = [...new Set(['foldoy.com', 'veil.no', 'dm.fo', ...FREE_DOMS])];
 const PLANS = {
-  free: { alias_limit: 3, quota: 1e9, domains: 0, addresses: 0, cashback: 0 },
-  plus: { alias_limit: 50, quota: 15e9, domains: 1, addresses: 0, cashback: 0 },
-  polar: { alias_limit: 500, quota: 50e9, domains: 5, addresses: 10, cashback: 0 },
+  free: { alias_limit: 1, quota: 1.5e9, domains: 0, addresses: 0, cashback: 0 },
+  plus: { alias_limit: 15, quota: 25e9, domains: 3, addresses: 0, cashback: 0 },
+  polar: { alias_limit: 10000, quota: 500e9, domains: 100, addresses: 10, cashback: 0 },
 };
 
 const now = Date.now();
@@ -3067,6 +3126,60 @@ function demoSenders(s, r, method, parts, q, body) {
   return undefined;
 }
 
+function demoSummary(s) {
+  const name = { free: 'Free', plus: 'foldoy+', polar: 'Polar' }[s.plan] || 'Free',
+    bal = Number(s.balance_usd || 0);
+  if (s.plan === 'free' || !PLAN_PRICE[s.plan])
+    return {
+      state: 'free',
+      name: 'Free',
+      tag: '',
+      terms: '$0. 1.5 GB storage, 1 alias.',
+      when: '',
+      when_in: '',
+      note: '',
+      tone: '',
+      balance: bal > 0 ? `Balance $${bal.toFixed(2)}.` : '',
+      cancel: '',
+      by: null,
+      actions: [{ id: 'upgrade', label: 'Upgrade', primary: true }],
+      pick: null,
+      standing: { manage: bal > 0, hint: '', funds: '' },
+    };
+  const price = PLAN_PRICE[s.plan],
+    months = Math.floor(bal / price),
+    day = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
+    renews = new Date(now + 18 * 86400000),
+    until = new Date(renews);
+  until.setMonth(until.getMonth() + months);
+  return {
+    state: months ? 'active' : 'short',
+    name,
+    tag: '',
+    terms: `$${price} a month, paid from your crypto balance`,
+    when: `Renews ${day(renews)}`,
+    when_in: 'in 18 days',
+    note: months
+      ? `Your balance of $${bal.toFixed(2)} covers ${months} more month${months === 1 ? '' : 's'}, to ${day(until)}.`
+      : `Your balance of $${bal.toFixed(2)} does not cover the renewal: $${(price - bal).toFixed(2)} short.`,
+    tone: '',
+    balance: '',
+    cancel: '',
+    by: 'balance',
+    actions: [
+      { id: 'funds', label: 'Add funds', ...(months ? {} : { primary: true }) },
+      { id: 'change', label: 'Change plan' },
+    ],
+    pick: null,
+    standing: {
+      manage: true,
+      hint: 'renews in 18 days',
+      funds: months ? '' : `$${(price - bal).toFixed(2)} short`,
+    },
+  };
+}
+const PLAN_PRICE = { plus: 1, polar: 7 };
+
 function session(s) {
   const P0 = PLANS[s.plan];
   return {
@@ -3099,7 +3212,7 @@ function session(s) {
     plan_detail: {
       plan: s.plan,
       period: s.plan === 'free' ? null : 'month',
-      price_usd: { free: null, plus: '4.00', polar: '7.00' }[s.plan],
+      price_usd: { free: null, plus: '1.00', polar: '7.00' }[s.plan],
       renews_at: s.plan === 'free' ? null : iso(-18 * 1440),
       status: s.plan === 'free' ? null : 'active',
       cashback_percent: P0.cashback,
@@ -3108,6 +3221,8 @@ function session(s) {
       custom_domain_limit: P0.domains,
       extra_address_limit: P0.addresses,
       storage: { used_bytes: s.used || 0, quota_bytes: P0.quota },
+      paid_by: s.plan === 'free' ? null : 'balance',
+      summary: demoSummary(s),
     },
     recovery_email: s.recovery_email || { address: null, confirmed: false },
     privacy_plus: ppObj(s),

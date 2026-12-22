@@ -36,19 +36,24 @@
     {% if plan_step %}
     <form class="step plans" id="plan" novalidate hidden>
       <h1 class="hl" tabindex="-1">Choose your plan</h1>
-      <div class="plan-set" role="radiogroup" aria-label="Plan">
-        {% for c in plan_cards %}<label class="plan"><input type="radio" name="plan" value="{{ c.id }}"{% if c.id == "plus" %} checked{% endif %}><span class="plan-top"><span class="plan-name">{{ c.name }}</span><span class="plan-dot" aria-hidden="true"></span></span><span class="plan-price"><b>{{ c.price }}</b>{% if c.paid %}<span>a month</span>{% endif %}</span><ul class="plan-facts">{% for f in c.facts %}<li><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg><span>{{ f }}</span></li>{% endfor %}</ul>{% if c.fine %}<span class="plan-fine">{{ c.fine }}</span>{% endif %}</label>
+      <div class="opts" role="radiogroup" aria-label="Plan">
+        {% for c in plan_cards %}<div class="plan"><label class="optrow"><input type="radio" name="plan" value="{{ c.id }}"{% if c.id == "plus" %} checked{% endif %}><span class="o-r" aria-hidden="true"></span><span class="o-t"><span class="plan-name">{{ c.name }}</span><span class="o-s">{{ c.short }}</span></span><span class="plan-price"><b>{{ c.price }}</b>{% if c.paid %} a month{% endif %}</span></label>
+          <div class="o-more"><ul class="plan-facts">{% for f in c.facts %}<li>{{ f }}</li>{% endfor %}</ul>{% if c.paid %}{% if paddle_on %}
+            <dl class="bill">{% for b in c.billing %}<div><dt>{% if b.by == 'Card' %}By card{% elif b.by == 'Crypto' %}With crypto{% else %}By card or with crypto{% endif %}</dt><dd>{{ b.words }}</dd></div>{% endfor %}</dl>
+            <p class="o-note">You pay after sign-up.</p>{% else %}
+            <p class="o-note sep">It starts when you add ${{ plan_min }} or more in {{ plan_pay }}.</p>{% endif %}{% endif %}{% if c.fine %}
+            <p class="plan-fine">{{ c.fine }}</p>{% endif %}</div></div>
         {% endfor %}
       </div>
-      <p class="plan-note" id="plannote">Paid plans start when you add funds: {{ plan_pay }}, ${{ plan_min }} or more.</p>
       <div class="acts"><button class="pill light" type="submit">Continue</button></div>
       <p class="switch">Have an account? <a href="{% url 'login' %}" data-mode="login">Log in</a></p>
     </form>
 
     <form class="step plans" id="dom" novalidate hidden>
       <h1 class="hl" tabindex="-1">Choose your domain</h1>
-      <div class="plan-set dom-set" role="radiogroup" aria-label="Domain">
-        {% for d in plan_domains %}<label class="plan"{% if d.plan %} data-plan="{{ d.plan }}"{% endif %}><input type="radio" name="dom" value="{{ d.domain }}"{% if forloop.first %} checked{% endif %}><span class="plan-top"><span class="plan-name">@{{ d.domain }}</span><span class="plan-dot" aria-hidden="true"></span></span><span class="dom-who">{{ d.who }}</span></label>
+      <div class="opts" role="radiogroup" aria-label="Domain">
+        {% for d in plan_domains %}<div class="plan"{% if d.plan %} data-plan="{{ d.plan }}"{% endif %}><label class="optrow"><input type="radio" name="dom" value="{{ d.domain }}"{% if forloop.first %} checked{% endif %}><span class="o-r" aria-hidden="true"></span><span class="o-t"><span class="plan-name">@{{ d.domain }}</span><span class="o-s dom-who">{{ d.who }}</span></span></label></div>
+        {% endfor %}{% for d in shut_domains %}<div class="plan off shut" aria-disabled="true"><div class="optrow"><span class="o-r" aria-hidden="true"></span><span class="o-t"><span class="plan-name">@{{ d }}</span><span class="o-s dom-who">Unavailable for now</span></span></div></div>
         {% endfor %}
       </div>
       <div class="acts"><button class="pill line" type="button" id="domback">Back</button><button class="pill light" type="submit">Continue</button></div>
@@ -57,7 +62,7 @@
 
     <form class="step" id="auth" novalidate>
       <h1 class="hl" tabindex="-1" id="authh">{% if mode == "signup" %}Create your account{% else %}Log in to foldoy{% endif %}</h1>
-      {% if plan_step %}<p class="planline" id="planline" hidden><span id="planname"></span><button type="button" id="planchange">Change</button></p>{% endif %}
+      {% if plan_step %}<p class="planline" id="planline" data-early="{{ early_name }}" hidden><a href="#plan" id="planchange">Change plan</a></p>{% endif %}
       <div class="fields">
         <label class="label" for="addr" id="addrl">Address</label>
         <div class="field" id="addrf"{% if mode == "signup" %} hidden{% endif %}><input id="addr" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="you@foldoy.com"></div>
@@ -73,10 +78,12 @@
           <p class="say" id="recsay" aria-live="polite"></p>
         </div>
         <button class="human" type="button" id="human" aria-live="polite"{% if mode != "signup" %} hidden{% endif %}><span class="box" aria-hidden="true"><svg class="i" viewBox="0 0 20 20"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg></span><span class="ht">Verify you're human</span><span class="hw">Proof of work</span></button>
+        {% if device_choice %}<label class="check keep" id="keepl"><input type="checkbox" id="keep"><span>Keep this device unlocked</span></label>
+        <p class="keepsay" id="keepsay" hidden>Your mail opens without your password on this device until you log out.</p>{% endif %}
         <p class="say bad" id="err" aria-live="assertive"></p>
       </div>
-      {% if invited_share %}<p class="termsline" id="invitenote"{% if mode != "signup" %} hidden{% endif %}>You are signing up through an invite link. The person who invited you gets {{ invited_share }}% of what you pay for a plan in your first year, and sees those amounts. They never see your mail.</p>{% endif %}
-      {% if hold_note %}<p class="termsline" id="holdnote"{% if mode != "signup" %} hidden{% endif %}>Over a VPN or Tor, a new account stays locked until you add funds or we approve it, which you can ask for right away. Spammers use VPNs and Tor, and spam harms our domains' reputation.</p>{% endif %}
+      {% if invited_share %}<p class="termsline" id="invitenote"{% if mode != "signup" %} hidden{% endif %}>You are signing up through an invite link. The person who invited you gets {{ invited_share }}% of what you pay for a plan{% if invite_terms.span %} in your {{ invite_terms.span }}{% endif %}, and sees those amounts. They never see your mail.</p>{% endif %}
+      {% if hold_note %}<p class="termsline" id="holdnote"{% if mode != "signup" %} hidden{% endif %}>{% if hold_note == "repeat" %}Another account was made from this connection recently. A new one opens when you verify an email address at a big provider (at once), explain in one sentence (usually within minutes) or pay ${{ hold_open }}.{% else %}Over a VPN or Tor, a new account opens when you verify an email address at a big provider (at once), explain in one sentence (usually within minutes) or pay ${{ hold_open }}.{% endif %}</p>{% endif %}
       <p class="termsline" id="terms"{% if mode != "signup" %} hidden{% endif %}>By creating an account you accept the <a href="/terms/">terms</a> and <a href="/privacy/">privacy policy</a>.</p>
       <div class="acts"><button class="pill light" type="submit" id="go">{% if mode == "signup" %}Create account{% else %}Log in{% endif %}</button></div>
       <div class="links" id="forgotl"{% if mode == "signup" %} hidden{% endif %}><a href="#recover">Forgot password?</a></div>
@@ -142,7 +149,7 @@
 
     <section class="step" id="rc" hidden>
       <h1 class="hl" tabindex="-1">Your recovery code</h1>
-      <p class="lead">You need it if you forget your password: it sets a new one and keeps all your mail. We can't show it again.</p>
+      <p class="lead">You need it if you forget your password. It sets a new one and keeps all your mail. We can't show it again.</p>
       <p class="rcode" id="rcv" aria-label="Your recovery code"></p>
       <div class="acts duo"><button class="pill line" type="button" id="rcsave">Save as a file</button><button class="pill line" type="button" id="rccopy">Copy</button></div>
       <div class="acts"><button class="pill light" type="button" id="rcdone" disabled>I've saved it</button></div>

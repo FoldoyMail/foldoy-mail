@@ -1,4 +1,14 @@
-import { api, pgp, account, mail, fold, FOLDOY, PLANS_URL, siteUrl } from '../shared/api.js';
+import {
+  api,
+  pgp,
+  account,
+  mail,
+  fold,
+  FOLDOY,
+  PLANS_URL,
+  siteUrl,
+  forgetRead,
+} from '../shared/api.js';
 import {
   $,
   $$,
@@ -12,8 +22,20 @@ import {
   FREE_DOMAINS,
   CLOSED_DOMAINS,
   PLUS_DOMAINS,
+  PLAN_DOMAINS,
 } from '../shared/ui.js';
 import { cleanHtml } from '../shared/clean.js';
+import {
+  COLOURS,
+  HILITES,
+  FONTS,
+  SIZES,
+  SIZE_STEP,
+  richStyle,
+  hex,
+  familyOf,
+  fontSizeAttr,
+} from '../shared/richfmt.js';
 import { idx } from '../shared/search-index.js';
 
 const app = $('#app'),
@@ -64,11 +86,14 @@ const RAIL_ORDER = [
 const COUNTED = ['drafts', 'starred', 'snoozed', 'scheduled', 'screener'];
 const ORDERS = 'orders@foldoy.com';
 const DEPOSIT_URL = siteUrl('/account/deposit/');
-const goUrl = () => (S.me.deposits_open ? DEPOSIT_URL : PLANS_URL);
+const goUrl = () =>
+  S.me?.plan === 'free' && S.me?.wanted_plan ? siteUrl(`/pricing/${S.me.wanted_plan}/`) : PLANS_URL;
 const SEES_URL = location.hostname.startsWith('mail.')
   ? `${location.protocol}//${location.hostname.slice(5)}/what-we-can-see/`
   : '/what-we-can-see/';
 const PLAN = { free: 'Free', plus: 'foldoy+', polar: 'Polar', early: 'Early supporter' };
+const planText = (me = S.me) => me?.plan_name || PLAN[me?.plan] || '';
+const planName = (me = S.me) => esc(planText(me));
 const usd = n => `$${Number(n || 0).toFixed(2)}`;
 const gb = b =>
   b >= 1e9
@@ -98,16 +123,17 @@ async function copyAddr() {
 
 function acctCard() {
   const me = S.me,
-    name = me.display || me.address.split('@')[0];
+    name = me.display || me.address.split('@')[0],
+    standing = me.plan_detail?.summary?.standing;
   return `<div class="ac-id">${avatar({ addr: me.address, name }, ' ac-av')}<span class="ac-who"><b>${esc(name)}</b><span><button class="ac-copy" type="button" data-act="copyaddr" title="Copy address">${esc(me.address)}</button></span></span></div>
-    <div class="ac-plan"><span>${PLAN[me.plan] || ''}</span><span>Balance ${usd(me.balance_usd)}</span></div>
+    <div class="ac-plan"><span>${planName(me)}</span><span>${esc(standing?.hint || '') || (Number(me.balance_usd) ? `Balance ${usd(me.balance_usd)}` : '')}</span></div>
     ${meter()}
     <div class="ac-acts">
       <a role="menuitem" href="#/settings">${icon('gear')}<span>Settings</span></a>
       <a role="menuitem" href="#/aliases">${icon('at')}<span>Aliases</span></a>
     </div>
     <div class="ac-acts">
-      <a role="menuitem" href="${PLANS_URL}">${icon('plans')}<span>Pricing</span></a>
+      ${standing?.manage ? `<a role="menuitem" href="#/settings/plan">${icon('plans')}<span>Manage subscription</span></a>` : `<a role="menuitem" href="${goUrl()}">${icon('plans')}<span>Upgrade</span></a>`}
       <a role="menuitem" href="${siteUrl('/')}">${icon('home')}<span>foldoy.com</span></a>
     </div>
     <div class="ac-acts">
@@ -446,6 +472,7 @@ async function boot() {
   if (FAST_BOOT) return fastBoot();
   if (!(await account.boot(S.me))) {
     if (S.me.privacy_plus?.on) return ppUnlockPane();
+    if (S.me.device_choice) return unlockPane();
     await api.logout().catch(() => {});
     location.href = '/login/';
     return;
@@ -457,6 +484,7 @@ async function fastBoot() {
   const b = await account.bootFast(S.me);
   if (!b) {
     if (S.me.privacy_plus?.on) return ppUnlockPane();
+    if (S.me.device_choice) return unlockPane();
     await api.logout().catch(() => {});
     location.href = '/login/';
     return;
@@ -473,7 +501,7 @@ async function fastBoot() {
       return ok;
     }
     if (ok !== false) return ok;
-    if (S.me.privacy_plus?.on) {
+    if (S.me.privacy_plus?.on || S.me.device_choice) {
       await pgp.forget(S.me.address);
       location.reload();
       return ok;
@@ -491,15 +519,23 @@ async function start() {
       if (ok === true) idx.start(S.me).catch(() => {});
     });
   else idx.start(S.me).catch(() => {});
+  let lastUse = Date.now(),
+    tick = 0;
+  ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(ev =>
+    window.addEventListener(ev, () => (lastUse = Date.now()), { passive: true, capture: true }),
+  );
   setInterval(() => {
+    tick += 1;
+    const lively = !document.hidden && Date.now() - lastUse < 10 * 60e3;
+    if (lively || tick % 6 === 0) checkNew();
+  }, 5e3);
+  const back = () => {
+    lastUse = Date.now();
     if (!document.hidden) checkNew();
-  }, 30e3);
-  setInterval(() => {
-    if (document.hidden) checkNew();
-  }, 60e3);
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) checkNew();
-  });
+  };
+  document.addEventListener('visibilitychange', back);
+  window.addEventListener('focus', back);
+  window.addEventListener('online', back);
   if (keptFlag()) await keptFirst().catch(() => {});
   window.addEventListener('hashchange', routeSafe);
   if (!location.hash) history.replaceState(null, '', '#/f/inbox');
@@ -573,7 +609,13 @@ const LOCK_I18N = {
   zh: {
     name: '中文',
     h: '还差一步。',
-    ask: '你是通过 VPN 或 Tor 注册的。垃圾邮件发送者也会用它们，而垃圾邮件会让所有人的邮件被拦截。请用一句话告诉我们你不会发送垃圾邮件，用中文写就可以。我们会人工阅读每一条申请，通常在一天之内。你对审查问题的回答只保存在这台设备上。也可以充值，立即开通账户。',
+    why: '你是通过 VPN 或 Tor 注册的。垃圾邮件发送者也会用它们，而垃圾邮件会让所有人的邮件被拦截。',
+    askP: '请用一句话告诉我们你不会发送垃圾邮件，用中文写就可以。我们会阅读每一条申请，通常几分钟内开通账户。',
+    dev: '你对审查问题的回答只保存在这台设备上。',
+    payP: '充值可立即开通账户。',
+    v: '验证',
+    e: '说明',
+    p: '充值',
     ph: '一句话就够了',
     aria: '你的说明',
     pledge:
@@ -582,13 +624,18 @@ const LOCK_I18N = {
     fund: '充值',
     out: '退出登录',
     waitH: '等待审核。',
-    waitP:
-      '我们会人工阅读每一条申请，通常在一天之内。充值可立即开通账户。审核通过后，此页面会自动打开。',
+    sent: '我们会阅读每一条申请，通常几分钟内开通账户。审核通过后，此页面会自动打开。',
   },
   ru: {
     name: 'Русский',
     h: 'Ещё один шаг.',
-    ask: 'Вы зарегистрировались через VPN или Tor. Ими пользуются и спамеры, а спам приводит к блокировке писем у всех. Напишите одним предложением, что не будете рассылать спам, можно на русском. Каждую заявку читает человек, обычно в течение суток. Ваш ответ на этот вопрос остаётся только на этом устройстве. Можно также пополнить баланс и открыть аккаунт сразу.',
+    why: 'Вы зарегистрировались через VPN или Tor. Ими пользуются и спамеры, а спам приводит к блокировке писем у всех.',
+    askP: 'Напишите одним предложением, что не будете рассылать спам, можно на русском. Мы читаем каждую заявку и обычно открываем аккаунт в течение нескольких минут.',
+    dev: 'Ваш ответ на этот вопрос остаётся только на этом устройстве.',
+    payP: 'Пополните баланс, чтобы открыть аккаунт сразу.',
+    v: 'Подтвердить',
+    e: 'Объяснить',
+    p: 'Оплатить',
     ph: 'Достаточно одного предложения',
     aria: 'Ваше предложение',
     pledge:
@@ -597,14 +644,19 @@ const LOCK_I18N = {
     fund: 'Пополнить баланс',
     out: 'Выйти',
     waitH: 'Заявка ждёт одобрения.',
-    waitP:
-      'Каждую заявку читает человек, обычно в течение суток. Пополните баланс, чтобы открыть аккаунт сразу. Эта страница откроется сама, как только заявку одобрят.',
+    sent: 'Мы читаем каждую заявку и обычно открываем аккаунт в течение нескольких минут. Эта страница откроется сама, как только заявку одобрят.',
   },
   fa: {
     name: 'فارسی',
     rtl: true,
     h: 'یک قدم دیگر.',
-    ask: 'شما با VPN یا Tor ثبت‌نام کرده‌اید. ارسال‌کنندگان هرزنامه هم از آن‌ها استفاده می‌کنند و هرزنامه باعث می‌شود ایمیل همه مسدود شود. در یک جمله بنویسید که هرزنامه نمی‌فرستید؛ می‌توانید فارسی بنویسید. هر درخواست را یک نفر می‌خواند، معمولاً ظرف یک روز. پاسخ شما به این سؤال فقط روی همین دستگاه می‌ماند.',
+    why: 'شما با VPN یا Tor ثبت‌نام کرده‌اید. ارسال‌کنندگان هرزنامه هم از آن‌ها استفاده می‌کنند و هرزنامه باعث می‌شود ایمیل همه مسدود شود.',
+    askP: 'در یک جمله بنویسید که هرزنامه نمی‌فرستید؛ می‌توانید فارسی بنویسید. هر درخواست را می‌خوانیم و معمولاً ظرف چند دقیقه حساب را باز می‌کنیم.',
+    dev: 'پاسخ شما به این سؤال فقط روی همین دستگاه می‌ماند.',
+    payP: '',
+    v: 'تأیید',
+    e: 'توضیح',
+    p: 'پرداخت',
     ph: 'یک جمله کافی است',
     aria: 'جملهٔ شما',
     pledge:
@@ -613,8 +665,7 @@ const LOCK_I18N = {
     fund: 'افزودن اعتبار',
     out: 'خروج',
     waitH: 'در انتظار تأیید.',
-    waitP:
-      'هر درخواست را یک نفر می‌خواند، معمولاً ظرف یک روز. پس از تأیید، این صفحه خودش باز می‌شود.',
+    sent: 'هر درخواست را می‌خوانیم و معمولاً ظرف چند دقیقه حساب را باز می‌کنیم. پس از تأیید، این صفحه خودش باز می‌شود.',
   },
 };
 function censored() {
@@ -632,6 +683,162 @@ function setCensored(v) {
   S.censoredNow = v;
 }
 
+const UH = { step: '', mail: '', code: '', sent: '', way: '' };
+const SENT = `${icon('check')}`;
+function wayPick(ways) {
+  if (!ways.includes(UH.way)) UH.way = ways[0];
+  return ways
+    .map(
+      w =>
+        `<input class="waypick" type="radio" name="way" id="way-${w}" value="${w}" aria-labelledby="wo-${w}"${w === UH.way ? ' checked' : ''}>`,
+    )
+    .join('');
+}
+function wayItem(o, solo) {
+  const body = `<section class="way ${o.cls}" data-way="${o.id}" aria-labelledby="wo-${o.id}"${o.lang ? ` lang="${o.lang}" dir="ltr"` : ''}>${o.body}</section>`;
+  if (solo)
+    return `<div class="wayitem solo"><div class="wayopt" id="wo-${o.id}"><span class="wo-t"><b>${o.name}</b></span>${o.mark || ''}</div>${body}</div>`;
+  return `<div class="wayitem" data-way="${o.id}"><label class="wayopt" for="way-${o.id}" id="wo-${o.id}"><span class="wo-r" aria-hidden="true"></span><span class="wo-t"><b>${o.name}</b>${
+    o.line ? `<span${o.lineLang ? ` lang="${o.lineLang}" dir="ltr"` : ''}>${o.line}</span>` : ''
+  }</span>${o.mark || ''}</label>${body}</div>`;
+}
+function unholdCard(T) {
+  const code = UH.step === 'code';
+  return {
+    id: 'verify',
+    cls: 'uhway',
+    lang: T ? 'en' : '',
+    name: T ? T.v : 'Verify',
+    line: 'Get a code by email. Opens at once.',
+    lineLang: T ? 'en' : '',
+    body: `<form class="wayf" id="uhmailf" novalidate${code ? ' hidden' : ''}>
+      <p class="wayp">Use an address at Gmail, Outlook, Proton, iCloud, Yahoo or another big provider.</p>
+      <div class="field"><input id="uhmail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="you@gmail.com" aria-label="Email address" value="${esc(UH.mail)}"></div>
+      <p class="uhkeep">We keep this address with your account for legal requests and abuse, and never write to it again.</p>
+      <div class="acts"><button class="pill light md" type="submit">Send code</button></div>
+    </form>
+    <form class="wayf" id="uhcodef" novalidate${code ? '' : ' hidden'}>
+      <p class="uhsent" id="uhsent" role="status">${esc(UH.sent || 'Type the code we sent you.')}</p>
+      <div class="field uhcode"><input id="uhcode" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="6-digit code" aria-label="Code" value="${esc(UH.code)}"></div>
+      <p class="uhkeep"><button class="linkbtn" type="button" id="uhagain">Use another address</button></p>
+      <div class="acts"><button class="pill light md" type="submit">Open my account</button></div>
+    </form>
+    <p class="say bad" id="uherr" aria-live="assertive"></p>`,
+  };
+}
+function askCard(s, T, cz) {
+  const name = T && !s.rejected ? T.e : 'Explain';
+  if (s.applied)
+    return {
+      id: 'explain',
+      cls: 'askway sent',
+      name,
+      line: T ? '' : 'Usually within minutes.',
+      mark: `<span class="wo-mark" role="status">${SENT}${T ? '' : 'Request sent'}</span>`,
+      body: `<p class="wayp">${T ? T.sent : 'We read every request. This page opens by itself once you’re approved.'}</p>`,
+    };
+  const back = s.rejected;
+  const p = back
+    ? ''
+    : T
+      ? `${T.askP} ${T.dev}`
+      : cz
+        ? 'You can write it in your own language. Your answer to this question stays on this device.'
+        : '';
+  return {
+    id: 'explain',
+    cls: 'askway',
+    name,
+    line: T ? T.ph : 'Write one sentence. Usually within minutes.',
+    body: `${p ? `<p class="wayp">${p}</p>` : ''}
+    <div class="asknote"><textarea id="asknote" maxlength="1000" rows="3" placeholder="${back ? 'Your answer' : T ? T.ph : 'Say you won’t send spam'}" aria-label="${back ? 'Your answer' : T ? T.aria : 'Your sentence'}"></textarea></div>
+    <label class="pledge"><input type="checkbox" id="askpledge"><span>${T && !back ? T.pledge : 'I promise not to send spam or do anything against the <a href="/terms/" target="_blank" rel="noopener">Terms of service</a>.'}</span></label>
+    <p class="say bad" id="askerr" aria-live="assertive"></p>
+    <div class="acts"><button class="pill light md" type="button" data-act="askok">${back ? 'Ask again' : T ? T.go : 'Send'}</button></div>`,
+  };
+}
+function payCard(s, T, usd) {
+  const y = s.open_plan;
+  return {
+    id: 'pay',
+    cls: 'payway',
+    name: T ? T.fund : 'Pay',
+    line: T
+      ? `${usd}${T.payP ? ` ${T.payP}` : ''}`
+      : y
+        ? `$${esc(y.usd)} for a year of ${esc(y.name)}, by card or crypto. Opens once paid.`
+        : `${usd} or more by card or crypto. Opens once paid.`,
+    body: `<div class="acts"><a class="pill light md" href="${siteUrl(`/pricing/${encodeURIComponent(y ? y.id : 'plus')}/`)}">${T ? T.fund : y ? `Get ${esc(y.name)}` : 'Pay to open'}</a></div>`,
+  };
+}
+function unholdWire(s) {
+  const err = t => ($('#uherr').textContent = t || '');
+  const busy = (b, on) =>
+    on ? b.setAttribute('aria-busy', 'true') : b.removeAttribute('aria-busy');
+  $('#uhmailf').onsubmit = async e => {
+    e.preventDefault();
+    const b = e.submitter || $('#uhmailf button'),
+      to = $('#uhmail').value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) {
+      err('Type your email address.');
+      return $('#uhmail').focus();
+    }
+    err('');
+    busy(b, true);
+    try {
+      const me = await api.unholdCode(to);
+      Object.assign(UH, { step: 'code', mail: to, code: '', sent: me.message || '' });
+      S.me = me;
+      lockedPane();
+      $('#uhcode')?.focus();
+    } catch (x) {
+      busy(b, false);
+      err(x.message);
+    }
+  };
+  $('#uhcodef').onsubmit = async e => {
+    e.preventDefault();
+    const b = e.submitter || $('#uhcodef button[type="submit"]'),
+      code = $('#uhcode').value.replace(/\D/g, '');
+    if (code.length !== 6) {
+      err('Type the 6-digit code from the email.');
+      return $('#uhcode').focus();
+    }
+    err('');
+    busy(b, true);
+    try {
+      const me = await api.unholdCheck(code);
+      Object.assign(UH, { step: '', mail: '', code: '', sent: '' });
+      S.me = me;
+      if (me.sending?.hold) return lockedPane();
+      $('#uhsent').textContent = 'Your account is open.';
+      location.reload();
+    } catch (x) {
+      busy(b, false);
+      UH.code = '';
+      if (x.status === 409 || /Send a new one\.$/.test(x.message)) {
+        Object.assign(UH, { step: 'mail', sent: '' });
+        if (x.status === 409) S.me = await api.session().catch(() => S.me);
+        if (!S.me.sending?.hold) return location.reload();
+        lockedPane();
+        const say = $('#uherr') || $('#askerr');
+        if (say) say.textContent = x.message;
+        return;
+      }
+      err(x.message);
+    }
+  };
+  $('#uhagain').onclick = () => {
+    Object.assign(UH, { step: 'mail', code: '', sent: '' });
+    lockedPane();
+    $('#uhmail')?.focus();
+  };
+}
+
+const REPEAT_WHY = {
+  connection: 'Another account was made from this connection recently.',
+  name: 'Another account with a name like this one was made recently.',
+};
 function lockedPane() {
   setView('pending', 'pane');
   document.body.classList.add('locked');
@@ -643,55 +850,53 @@ function lockedPane() {
   const cz = S.censoredNow ?? censored(),
     T = LOCK_I18N[cz] || null;
   const openUsd = `$${s.open_usd || 10}`;
-  const [h, p, go, note] =
-    s.hold_kind === 'plan'
-      ? [
-          'This address opens with Polar.',
-          'It comes with Polar. Add funds and Polar starts when the deposit arrives.',
-          '',
-        ]
-      : s.applied
+  if (!UH.step) UH.step = s.verify_pending ? 'code' : 'mail';
+  const plan = s.hold_kind === 'plan';
+  const why =
+    s.hold_kind === 'repeat'
+      ? REPEAT_WHY[s.hold_why] || REPEAT_WHY.connection
+      : s.wave
+        ? 'Your account was made during a wave of automated sign-ups, and spam gets everyone’s mail blocked.'
+        : T
+          ? T.why
+          : 'You signed up over a VPN or Tor. Spammers use them too, and spam gets everyone’s mail blocked.';
+  const hp = s.hold_plan || 'Polar';
+  const [h, p] = plan
+    ? [
+        `This address opens with ${hp}.`,
+        `It comes with ${hp}. Pay by card or with crypto, and it opens when ${hp} starts.`,
+      ]
+    : s.applied
+      ? [T ? T.waitH : 'Waiting for approval.', s.rejected ? '' : why]
+      : s.rejected
         ? [
-            T ? T.waitH : 'Waiting for approval.',
-            T
-              ? T.waitP
-              : `A person reads every request, usually within a day. Add ${openUsd} to open your account now. This page opens by itself once you’re approved.`,
-            '',
+            'Your request was turned down.',
+            s.reject_reason
+              ? `<span class="why">${esc(s.reject_reason)}</span> You can answer and ask again.`
+              : 'No reason was given. You can ask again.',
           ]
-        : s.rejected
-          ? [
-              'Your request was turned down.',
-              s.reject_reason
-                ? `<span class="why">Reason: ${esc(s.reject_reason)}</span> You can answer and ask again.`
-                : 'No reason was given. You can ask again.',
-              '<button class="pill light md" type="button" data-act="askok">Ask again</button>',
-              true,
-            ]
-          : s.can_apply
-            ? [
-                T ? T.h : 'One more step.',
-                s.wave
-                  ? `Your account was made during a wave of automated sign-ups, so a person checks it first. Tell us in one sentence that you won’t send spam, or add ${openUsd} to open your account now.`
-                  : T
-                    ? T.ask
-                    : `You signed up over a VPN or Tor. Spammers use them too, and spam gets everyone’s mail blocked. Tell us in one sentence that you won’t send spam, or add ${openUsd} to open your account now.` +
-                      (cz
-                        ? ' You can write it in your own language. Your answer to this question stays on this device.'
-                        : ''),
-                `<button class="pill light md" type="button" data-act="askok">${T ? T.go : 'Continue'}</button>`,
-                true,
-              ]
-            : [
-                'Your account is locked for now.',
-                `Spammers use VPNs and Tor, and spam harms our domains’ reputation. Add ${openUsd} to open your account now, or ask for approval from ${esc(at)}.`,
-                '',
-              ];
-  lockWatch(s.hold_kind !== 'plan' && s.applied);
-  const fund = s.rejected
-    ? ''
-    : `<a class="pill ${go ? 'line' : 'light'} md" href="/account/deposit/">${T ? T.fund : 'Add funds'}</a>`;
+        : s.can_apply
+          ? [T ? T.h : 'Open your account.', why]
+          : [
+              'Your account is locked for now.',
+              `${s.hold_kind === 'repeat' ? why : 'Spammers use VPNs and Tor, and spam harms our domains’ reputation.'} You can ask for approval from ${esc(at)}.`,
+            ];
+  lockWatch(!plan && s.applied);
+  const verify = s.can_verify && !s.rejected && !plan;
+  const ways = plan
+    ? []
+    : [
+        verify && 'verify',
+        (s.can_apply || s.applied || s.rejected) && 'explain',
+        !s.rejected && 'pay',
+      ].filter(Boolean);
+  const card = {
+    verify: () => unholdCard(T),
+    explain: () => askCard(s, T, cz),
+    pay: () => payCard(s, T, openUsd),
+  };
   const censQ =
-    s.can_apply && !s.applied && !s.rejected && s.hold_kind !== 'plan'
+    s.can_apply && !s.applied && !s.rejected && !plan && s.hold_kind !== 'repeat'
       ? cz
         ? `<p class="censq">${Object.entries(LOCK_I18N)
             .map(
@@ -710,21 +915,20 @@ function lockedPane() {
             )
             .join(' · ')}</p>`
       : '';
-  pane.innerHTML = `<div class="blank"><div class="state lockst"${T ? ` lang="${cz}" dir="${T.rtl ? 'rtl' : 'ltr'}"` : ''}>
+  pane.innerHTML = `<div class="blank"><div class="state lockst${ways.length > 1 ? ' lockways' : ''}"${T ? ` lang="${cz}" dir="${T.rtl ? 'rtl' : 'ltr'}"` : ''}>
     <svg class="lockmark" viewBox="0 0 100 100" aria-label="foldoy"><path d="M14 47.75H76A31 31 0 0 0 14 47.75Z"/><path d="M24 52.25H86A31 31 0 0 1 24 52.25Z"/></svg>
     <h2>${h}</h2>
-    <p><b>${esc(S.me.address || '')}</b></p>
-    <p>${p}</p>
+    <p class="lockaddr"><b>${esc(S.me.address || '')}</b></p>
+    ${p ? `<p class="lockwhy">${p}</p>` : ''}
     ${
-      note
-        ? `<div class="asknote"><textarea id="asknote" maxlength="1000" rows="3" placeholder="${s.rejected ? 'Your answer' : T ? T.ph : 'One sentence is enough'}" aria-label="${s.rejected ? 'Your answer' : T ? T.aria : 'Your sentence'}"></textarea></div>
-    <label class="pledge"><input type="checkbox" id="askpledge"><span>${T && !s.rejected ? T.pledge : 'I promise not to send spam or do anything against the <a href="/terms/" target="_blank" rel="noopener">Terms of service</a>.'}</span></label>`
-        : ''
+      ways.length
+        ? `${ways.length > 1 && !T ? '<p class="waysq">Choose a method to unlock your account.</p>' : ''}<div class="ways n${ways.length}">${
+            ways.length > 1 ? wayPick(ways) : ''
+          }${ways.map(w => wayItem(card[w](), ways.length < 2)).join('')}</div>`
+        : `<div class="acts"><a class="pill light md" href="${siteUrl(`/pricing/${encodeURIComponent(s.hold_plan_id || 'polar')}/`)}">Get ${esc(hp)}</a></div>`
     }
-    <p class="say bad" id="askerr" aria-live="assertive"></p>
-    <div class="acts">${go}${fund}<button class="pill ghost md" type="button" data-act="logout">${T ? T.out : 'Log out'}</button></div>
     ${censQ}
-    <p class="lockmore"><a href="mailto:support@foldoy.com">support@foldoy.com</a><button class="linkbtn" type="button" id="lockdel">Delete account</button></p>
+    <p class="lockmore"><button class="linkbtn" type="button" data-act="logout">${T ? T.out : 'Log out'}</button><a href="mailto:support@foldoy.com">support@foldoy.com</a><button class="linkbtn" type="button" id="lockdel">Delete account</button></p>
     <form class="lockdelf" id="lockdelf" hidden novalidate>
       <p>Your address, mail and keys are erased for good.</p>
       <label class="label" for="lockdelpw">Your login password</label><div class="field"><input id="lockdelpw" type="password" autocomplete="current-password"></div>
@@ -733,14 +937,18 @@ function lockedPane() {
       <div class="acts"><button class="pill kill md" type="submit">Delete my account</button></div>
     </form>
   </div></div>`;
+  pane.querySelectorAll('.waypick').forEach(x => (x.onchange = () => (UH.way = x.value)));
   pane.querySelectorAll('[data-cens]').forEach(x => {
     x.onclick = () => {
       const keep = $('#asknote')?.value || '';
+      UH.mail = $('#uhmail')?.value ?? UH.mail;
+      UH.code = $('#uhcode')?.value ?? UH.code;
       setCensored(x.dataset.cens);
       lockedPane();
       if (keep && $('#asknote')) $('#asknote').value = keep;
     };
   });
+  if (verify) unholdWire(s);
   const b = $('[data-act="askok"]');
   if (b)
     b.onclick = async () => {
@@ -798,8 +1006,12 @@ const pendingDone = () =>
         new Promise(r => setTimeout(r, 8000)),
       ])
     : Promise.resolve();
-let againT = 0;
-async function checkNew() {
+let againT = 0,
+  checking = null;
+function checkNew() {
+  return (checking ||= checkNewOnce().finally(() => (checking = null)));
+}
+async function checkNewOnce() {
   if (S.out || S.me.mailbox !== 'active' || S.me.sending?.hold) return;
   await pendingDone();
   const gen = railGen;
@@ -812,7 +1024,8 @@ async function checkNew() {
   let f;
   try {
     f = await api.folders();
-  } catch {
+  } catch (e) {
+    if (e?.status === 423) location.reload();
     return;
   }
   if (stale()) return;
@@ -877,12 +1090,56 @@ async function checkNew() {
   }
 }
 
+function unlockPane() {
+  setView('pending', 'pane');
+  pane.innerHTML = `<div class="blank"><form class="state ppunlock" id="ulf" novalidate>
+    <img class="art" src="/static/mail/shared/art/key.svg" alt="">
+    <h2>Unlock your mail</h2>
+    <p class="uladdr">${esc(S.me.address || '')}</p>
+    <input type="email" autocomplete="username" value="${esc(S.me.address || '')}" hidden>
+    <label class="label u-mt24" for="ulpw">Password</label>
+    <div class="field"><input id="ulpw" type="password" autocomplete="current-password"><button class="end" type="button" data-act="showul">Show</button></div>
+    <p class="say bad" id="ulerr" aria-live="assertive"></p>
+    <div class="acts"><button class="pill light md" type="submit" id="ulgo">Unlock</button><button class="pill ghost md" type="button" data-act="logout">Log out</button></div>
+  </form></div>`;
+  $('#ulpw').focus();
+  $('[data-act="showul"]').onclick = e => {
+    const i = $('#ulpw');
+    i.type = i.type === 'password' ? 'text' : 'password';
+    e.target.textContent = i.type === 'password' ? 'Show' : 'Hide';
+  };
+  onSubmit($('#ulf'), async e => {
+    e.preventDefault();
+    const b = $('#ulgo'),
+      er = $('#ulerr');
+    er.textContent = '';
+    if (!$('#ulpw').value) {
+      er.textContent = 'Type your password.';
+      $('#ulpw').focus();
+      return;
+    }
+    b.setAttribute('aria-busy', 'true');
+    b.textContent = 'Unlocking…';
+    try {
+      await account.unlock($('#ulpw').value, S.me);
+      $('#ulpw').value = '';
+      await start();
+    } catch (x) {
+      er.textContent = x.message;
+      $('#ulpw').select();
+      b.removeAttribute('aria-busy');
+      b.textContent = 'Unlock';
+    }
+  });
+}
+
 function ppUnlockPane() {
   setView('pending', 'pane');
+  const stays = !S.me.device_choice || S.me.device_kept;
   pane.innerHTML = `<div class="blank"><form class="state ppunlock" id="ppuf" novalidate>
     <img class="art" src="/static/mail/shared/art/key.svg" alt="">
     <h2>Unlock with your privacy+ key</h2>
-    <p>It stays open on this device until you log out.</p>
+    ${stays ? '<p>It stays open on this device until you log out.</p>' : ''}
     <label class="label u-mt24" for="ppukey">privacy+ key</label>
     <div class="field"><input id="ppukey" type="password" autocomplete="off" spellcheck="false"><button class="end" type="button" data-act="showppu">Show</button></div>
     <p class="say bad" id="ppuerr" aria-live="assertive"></p>
@@ -1031,20 +1288,38 @@ function renderRail() {
   if (lab && lab.offsetWidth)
     nc.style.setProperty('--rl', `${lab.offsetLeft + lab.offsetWidth + 2}px`);
   setTitle();
-  $('#nav3').innerHTML = `
-    <a href="${DEPOSIT_URL}">${icon('addfunds')}<span>Add funds</span><span class="n">${usd(S.me.balance_usd)}</span></a>`;
+  const standing = S.me.plan_detail?.summary?.standing;
+  $('#nav3').innerHTML = standing
+    ? `${
+        standing.manage
+          ? `
+    <a class="two" href="#/settings/plan">${icon('plans')}<span class="two-t">Manage subscription${standing.hint ? `<small>${esc(standing.hint)}</small>` : ''}</span></a>`
+          : ''
+      }${
+        standing.funds
+          ? `
+    <a href="${DEPOSIT_URL}">${icon('addfunds')}<span>Add funds</span><span class="n due">${esc(standing.funds)}</span></a>`
+          : ''
+      }`
+    : '';
   $('#nav2').innerHTML = `
+${
+  S.me.invite?.share
+    ? `
+    <a class="two" href="#/settings/invite" ${h.startsWith('#/settings/invite') ? 'aria-current="page"' : ''}>${icon('gift')}<span class="two-t">Invite rewards<small>${esc(S.me.invite.share)}% of what friends pay</small></span></a>`
+    : ''
+}
     <a href="#/aliases" ${h.startsWith('#/aliases') ? 'aria-current="page"' : ''}>${icon('at')}<span>Aliases</span><span class="n">${ofLim(S.me.alias_count, S.me.alias_limit, 'aliases')}</span></a>
-    <a href="#/settings" ${h.startsWith('#/settings') ? 'aria-current="page"' : ''}>${icon('gear')}<span>Settings</span></a>`;
+    <a href="#/settings" ${h.startsWith('#/settings') && !h.startsWith('#/settings/invite') ? 'aria-current="page"' : ''}>${icon('gear')}<span>Settings</span></a>`;
   const dm = document.querySelector('.demo-mark');
   if (dm) document.body.append(dm);
   $('#me').innerHTML = `
     <div class="acct">
-    ${S.me.plan === 'free' ? `<a class="pill light sm gopro" href="${goUrl()}">Go premium</a>` : ''}
+    ${S.me.plan === 'free' && !standing?.manage ? `<a class="pill light sm gopro" href="${goUrl()}">Upgrade</a>` : ''}
     <button class="me-a" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="memenu" title="${esc(S.me.address)}">${avatar({ addr: S.me.address }, ' me-av')}<span>${esc(S.me.address)}</span><svg class="i chev-d" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8l4 4 4-4"/></svg></button>
     <div class="memenu acard" id="memenu" role="menu" hidden>${acctCard()}</div>
     </div>
-    <span class="me-p${S.me.plan === 'early' ? ' flair' : ''}">${PLAN[S.me.plan]}${S.me.plan === 'early' && S.me.supporter ? ` #${S.me.supporter}` : ''}</span>
+    <span class="me-p${S.me.plan === 'early' ? ' flair' : ''}">${planName()}</span>
     ${meter()}
 `;
   const acct = $('#me .acct');
@@ -1682,7 +1957,7 @@ function chipsHtml(f) {
 function bigTitle(f) {
   if (S.q) return '';
   return `<div class="ptitle"><h2>${esc(folderName())}${f && f.unread ? ` <span class="pc">${f.unread}</span>` : ''}</h2>
-    ${S.me.plan === 'free' && S.me.plans_open ? `<a class="pupg" href="${PLANS_URL}">Upgrade</a>` : ''}
+    ${S.me.plan === 'free' && S.me.plans_open && !S.me.plan_detail?.summary?.standing?.manage ? `<a class="pupg" href="${PLANS_URL}">Upgrade</a>` : ''}
     ${S.me.folder_bar !== true && (S.items.length || S.unreadOnly) && !['drafts', 'sent', 'scheduled'].includes(S.folder) ? `<button class="punread" type="button" data-act="unreadonly" aria-pressed="${S.unreadOnly}">Unread</button>` : ''}
     <button class="iconbtn refresh" type="button" data-act="refresh" aria-label="Check for new mail"${S.refreshing ? ' aria-busy="true"' : ''}>${icon('refresh')}</button>
     <button class="me-b" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Your account">${avatar({ addr: S.me.address, name: S.me.display })}</button></div>`;
@@ -2201,7 +2476,7 @@ function rowHtml(m, base) {
     return `<a class="row ${m.unread ? 'unread' : ''} ${on ? 'picked' : ''}" role="listitem" href="${esc(base)}/${esc(m.id)}" data-id="${esc(m.id)}">
       <span class="pick" data-pick="${m.id}" role="checkbox" aria-checked="${on}" aria-label="Select" title="Select">${avatar(out ? m.to[0] || m.from : m.from)}<span class="box">${icon('squarecheck')}</span></span>
       <span class="r1"><span class="from">${hl(who)}</span>${n > 1 ? `<span class="tc">${n}</span>` : ''}${m.snoozed_until ? `<time class="snzt" datetime="${m.snoozed_until}">${icon('clock')}${snzWhen(m.snoozed_until)}</time>` : m.send_at ? `<time class="snzt" datetime="${m.send_at}">${icon('sent')}${snzWhen(m.send_at)}</time>` : `<time datetime="${m.date}">${when(m.date)}</time>`}</span>
-      <span class="r2">${m.encrypted ? `<span class="rlock" data-tip="End-to-end encrypted" aria-label="Encrypted" role="img">${icon('lock')}</span>` : ''}${wait ? `<span class="subj"><i class="skb" style="width:${skw(m.id, 42, 78)}%"></i></span><span class="pv"><i class="skb" style="width:${skw(m.id + 'p', 62, 94)}%"></i></span>` : `<span class="subj">${m.locked ? 'Encrypted message' : m.subject ? hl(m.subject) : '(no subject)'}</span>`}${wait ? '' : pv ? `<span class="pv">${m.via_alias ? `<span class="via">${esc(m.via_alias.split('@')[0])}</span>` : ''}${hl(pv)}</span>` : `<span class="pv">${m.via_alias && !m.encrypted ? `<span class="via">${esc(m.via_alias.split('@')[0])}</span>` : '&nbsp;'}</span>`}<span class="marks">${m.attachments ? `<span class="ac" title="${m.attachments} attachments">${icon('clip')}</span>` : ''}<span class="star${m.flagged ? ' fl' : ''}" data-star="${m.id}" role="button" aria-pressed="${!!m.flagged}" aria-label="${m.flagged ? 'Starred' : 'Star'}" title="${m.flagged ? 'Starred' : 'Star'}">${icon('star')}</span></span></span>${rowActs(m)}
+      <span class="r2">${m.encrypted ? `<span class="rlock" data-tip="${rowLock(m)}" aria-label="${rowLock(m)}" role="img">${icon('lock')}</span>` : ''}${wait ? `<span class="subj"><i class="skb" style="width:${skw(m.id, 42, 78)}%"></i></span><span class="pv"><i class="skb" style="width:${skw(m.id + 'p', 62, 94)}%"></i></span>` : `<span class="subj">${m.locked ? 'Encrypted message' : m.subject ? hl(m.subject) : '(no subject)'}</span>`}${wait ? '' : pv ? `<span class="pv">${m.via_alias ? `<span class="via">${esc(m.via_alias.split('@')[0])}</span>` : ''}${hl(pv)}</span>` : `<span class="pv">${m.via_alias && !m.encrypted ? `<span class="via">${esc(m.via_alias.split('@')[0])}</span>` : '&nbsp;'}</span>`}<span class="marks">${m.attachments ? `<span class="ac" title="${m.attachments} attachments">${icon('clip')}</span>` : ''}<span class="star${m.flagged ? ' fl' : ''}" data-star="${m.id}" role="button" aria-pressed="${!!m.flagged}" aria-label="${m.flagged ? 'Starred' : 'Star'}" title="${m.flagged ? 'Starred' : 'Star'}">${icon('star')}</span></span></span>${rowActs(m)}
     </a>`;
   }
 }
@@ -3038,6 +3313,13 @@ async function openMessage(id) {
       new Promise(r => setTimeout(() => r(undefined), 200)),
     ]);
     if (S.sel !== id) return;
+    if (m.keyNow)
+      m.verified = !!(
+        m.sigFp &&
+        m.keyNow.fingerprint === m.sigFp &&
+        !m.keyNow.changed &&
+        m.keyNow.pinned
+      );
   }
   if (row?.group?.length > 1 && row.unread && !m.unread) {
     row.unread = false;
@@ -3456,6 +3738,10 @@ const snzWhen = iso => {
     ? `${d.toLocaleDateString('en-GB', { weekday: 'short' })} ${t}`
     : `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${t}`;
 };
+function rowLock(m) {
+  if (m.folder === 'sent' || m.folder === 'drafts' || m.folder === 'scheduled') return 'Encrypted';
+  return !m.arrival || m.arrival === 'e2e' ? 'End-to-end encrypted' : 'Encrypted on arrival';
+}
 const ARRIVAL = {
   e2e: `<span class="mint">${icon('key')}End-to-end encrypted</span>`,
   verified: `<span class="mint">${icon('key')}End-to-end encrypted, verified sender</span>`,
@@ -3515,14 +3801,19 @@ async function sentKeys(m) {
   }
   if (a) a.textContent = sec.label;
 }
+function arrivalKind(m) {
+  if (m.verified) return 'verified';
+  if (m.arrival === 'e2e' && m.unsigned) return 'encrypted';
+  return m.arrival || (m.encrypted ? 'encrypted' : 'plain');
+}
 function secOf(m) {
   if (m.folder === 'sent' || m.folder === 'scheduled') return sentSec(m);
-  const k = m.verified ? 'verified' : m.arrival || (m.encrypted ? 'encrypted' : 'plain');
+  const k = arrivalKind(m);
   return (
     {
       verified: { icon: 'lock', cls: 'on', label: 'End-to-end encrypted. The sender is verified.' },
       e2e: { icon: 'lock', cls: 'on', label: 'End-to-end encrypted' },
-      sealed: { icon: 'lock', cls: '', label: 'Encrypted' },
+      sealed: { icon: 'lock', cls: '', label: 'Encrypted on arrival' },
       encrypted: { icon: 'lock', cls: '', label: 'Encrypted' },
     }[k] || { icon: '', cls: '', label: 'Not end-to-end encrypted' }
   );
@@ -3535,7 +3826,7 @@ const keySince = () =>
     .sort((a, b) => a - b)[0];
 const arrivalOf = m => {
   if (m.folder === 'sent' || m.folder === 'scheduled') return sentSec(m).label;
-  const k = m.verified ? 'verified' : m.arrival || (m.encrypted ? 'encrypted' : 'plain');
+  const k = arrivalKind(m);
   const t = keySince();
   return k === 'plain' && t && !(Date.parse(m.date) < t) ? '' : ARRIVAL[k];
 };
@@ -4116,7 +4407,11 @@ const sendWait = () =>
       : 'New accounts made over a VPN or Tor are reviewed before they can send.'
     : `Sending opens on ${dayMonth(S.me.send_opens)}, or now with the $${Number(S.me.sending?.unlock_price || 5).toFixed(0)} unlock.`;
 const cantSend = () => !!(S.me.send_opens || S.me.sending?.hold || S.me.sending?.suspended);
-function sendingGroup(limitNote = '') {
+function sendingGroup(
+  limitNote = '',
+  btn = (set, t, cls = 'line') =>
+    `<button class="pill ${cls} sm" type="button" data-set="${set}">${t}</button>`,
+) {
   const s = S.me.sending;
   if (!s) return '';
   const tierLine =
@@ -4137,13 +4432,13 @@ function sendingGroup(limitNote = '') {
   const canUnlock = !s.unlocked && s.tier !== 'plan';
   const price = Number(s.unlock_price).toFixed(0);
   return `<section aria-labelledby="h-send"><h3 tabindex="-1" id="h-send">Sending</h3><div class="box"><ul class="kv">
-    <li class="wide"><span class="k">${s.suspended ? 'Paused' : 'Today'}<small>${esc(s.suspended ? 'We are looking at unusual activity. Write to support@foldoy.com.' : tierLine)}</small></span>
+    <li class="wide"><span class="k">${s.suspended ? 'Paused' : 'Today'}<small>${esc(s.suspended ? (s.bounced ? 'Messages bounced. Write to support@foldoy.com to ask for a review.' : 'We are looking at unusual activity. Write to support@foldoy.com.') : tierLine)}</small></span>
       <span class="val">${s.recipients ? `<b>${Math.round(s.recipients_used)} of ${s.recipients} recipients</b>` : ''}</span></li>
     ${limitNote ? `<li class="impnote">${limitNote}</li>` : ''}
     ${s.can_apply ? `<li class="wide"><span class="k">Apply to send<small>We look at it and let you know in your inbox.</small></span><span class="val">${btn('apply-send', 'Apply', 'light')}</span></li>` : ''}
     ${
       canUnlock
-        ? `<li class="wide stack"><span class="k">Unlock sending<small>$${price} once, from your balance: 50 recipients a day.</small></span>
+        ? `<li class="wide stack"><span class="k">Unlock sending<small>$${price} once, from a crypto balance: 50 recipients a day. A paid plan sends more.</small></span>
       <span class="val">${Number(S.me.balance_usd) >= Number(s.unlock_price) ? btn('unlock', `Unlock for $${price}`, 'light') : S.me.plans_open ? `<a class="pill line sm" href="${DEPOSIT_URL}">Add funds</a>` : '<span class="nobuy">Paid plans can\'t be bought yet.</span>'}</span></li>`
         : ''
     }
@@ -4170,9 +4465,9 @@ function showPending() {
       ${isNew() ? '' : `<img class="art" src="${artFor('address', S.me.address.split('@')[1])}" alt="">`}
       ${
         S.me.waiting_for === 'plan'
-          ? `<h2>Your mailbox opens with foldoy+.</h2>
-      <p><b>${esc(S.me.address)}</b> is held for you. @${esc(S.me.address.split('@')[1])} mailboxes come with foldoy+.</p>
-      <div class="acts"><a class="pill light md" href="${PLANS_URL}">Get foldoy+</a><a class="pill soft md" href="#/settings">Settings</a></div>`
+          ? `<h2>Your mailbox opens with ${esc(S.me.waiting_plan?.name || 'Polar')}.</h2>
+      <p><b>${esc(S.me.address)}</b> is held for you. It comes with ${esc(S.me.waiting_plan?.name || 'Polar')}.</p>
+      <div class="acts"><a class="pill light md" href="${S.me.waiting_plan ? siteUrl(`/pricing/${encodeURIComponent(S.me.waiting_plan.id)}/`) : PLANS_URL}">Get ${esc(S.me.waiting_plan?.name || 'Polar')}</a><a class="pill soft md" href="#/settings">Settings</a></div>`
           : `<h2>Your mailbox is being set up.</h2>
       <p><b>${esc(S.me.address)}</b> is yours.</p>
       <div class="acts"><a class="pill light md" href="#/settings">Settings</a></div>`
@@ -4191,6 +4486,7 @@ function fromDraft(c, m) {
     size: a.size || 0,
     bytes: null,
     from: { m, a },
+    ...(shownInline(m, a) ? { cid: a.cid } : {}),
   }));
   return Object.assign(c, {
     from: m.from?.addr || c.from,
@@ -4369,15 +4665,8 @@ async function showCompose() {
           <div class="cr" id="rbcc" ${c.cc || c.bcc ? '' : 'hidden'}><label for="cbcc">Bcc</label><input id="cbcc" type="email" multiple autocomplete="off" autocapitalize="none" value="${esc(c.bcc)}"></div>
           <div class="cr"><label for="csub">Subject</label><input id="csub" autocomplete="off" value="${esc(c.subject)}"></div>
         </div>
-        <div class="cfmt" role="toolbar" aria-label="Formatting">
-          <button type="button" tabindex="-1" data-fmt="bold" aria-label="Bold (Ctrl B)"><b>B</b></button><button type="button" tabindex="-1" data-fmt="italic" aria-label="Italic (Ctrl I)"><i>I</i></button>
-          <button type="button" tabindex="-1" data-fmt="link" aria-label="Link (Ctrl K)"><svg class="i" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="M8.5 11.5a3 3 0 004.2 0l2.6-2.6a3 3 0 00-4.2-4.2l-1 1"/><path d="M11.5 8.5a3 3 0 00-4.2 0l-2.6 2.6a3 3 0 004.2 4.2l1-1"/></svg></button>
-          <span class="fsep" aria-hidden="true"></span>
-          <button type="button" tabindex="-1" data-fmt="insertUnorderedList" aria-label="Bulleted list"><svg class="i" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="M8 6h9M8 10h9M8 14h9"/><circle cx="4.5" cy="6" r=".9" fill="currentColor"/><circle cx="4.5" cy="10" r=".9" fill="currentColor"/><circle cx="4.5" cy="14" r=".9" fill="currentColor"/></svg></button>
-          <button type="button" tabindex="-1" data-fmt="insertOrderedList" aria-label="Numbered list"><svg class="i" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="M8.5 6h8.5M8.5 10h8.5M8.5 14h8.5"/><path d="M3.5 4.5h1v3M3.3 12.5c.4-.5 1.7-.6 1.7.4 0 .8-1.8 1.4-1.8 2.1h1.9" stroke-width="1.1"/></svg></button>
-          <button type="button" tabindex="-1" data-fmt="quote" aria-label="Quote"><svg class="i" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 5v10M9 7h7M9 10h7M9 13h5"/></svg></button>
-        </div>
-        <div class="cbody ced" id="ced" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Message" spellcheck="true">${c.html ? safeRich(c.html) : fwdRich(c)}</div>
+        <div class="cfmt" role="toolbar" aria-label="Formatting">${FMT_BAR}</div>
+        <div class="cbody ced" id="ced" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Message" spellcheck="true">${c.html ? richShow(c) : fwdRich(c)}</div>
         <textarea id="ctext" hidden aria-hidden="true" tabindex="-1">${esc(c.text)}</textarea>
         <div class="chips" id="cfiles"></div>
         <div class="who-gets" id="cwho" aria-live="polite"></div>
@@ -4402,7 +4691,7 @@ async function showCompose() {
         }
         <div id="laterbox"></div>
         <div id="cwall">${c.wall || ''}</div>
-        ${cantSend() ? `<p class="cwait">${S.me.sending?.suspended ? 'Sending is paused on this account while we look at unusual activity. Write to support@foldoy.com.' : `${sendWait()} <a href="#/settings/plan">Unlock sending</a>`}</p>` : ''}
+        ${cantSend() ? `<p class="cwait">${S.me.sending?.suspended ? (S.me.sending.bounced ? 'Sending is paused because messages bounced. Write to support@foldoy.com to ask for a review.' : 'Sending is paused on this account while we look at unusual activity. Write to support@foldoy.com.') : `${sendWait()} <a href="#/settings/plan">Unlock sending</a>`}</p>` : ''}
         <div class="cfoot">
           <button class="pill light md" type="submit" id="csend" title="Send (Ctrl+Enter)" ${cantSend() ? 'disabled' : ''}>Send</button>
           <button class="pill soft md" type="button" data-act="later" title="Send later" aria-haspopup="menu" ${cantSend() ? 'disabled' : ''}>${icon('clock')}<span class="desk">Send later</span></button>
@@ -4519,11 +4808,315 @@ async function showCompose() {
     sel.addRange(r);
   }
 }
+const FI = (d, extra = '') =>
+  `<svg class="i" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"${extra}>${d}</svg>`;
+const FMT_ICON = {
+  link: FI(
+    '<path d="M8.5 11.5a3 3 0 004.2 0l2.6-2.6a3 3 0 00-4.2-4.2l-1 1"/><path d="M11.5 8.5a3 3 0 00-4.2 0l-2.6 2.6a3 3 0 004.2 4.2l1-1"/>',
+  ),
+  ul: FI(
+    '<path d="M8 6h9M8 10h9M8 14h9"/><circle cx="4.5" cy="6" r=".9" fill="currentColor"/><circle cx="4.5" cy="10" r=".9" fill="currentColor"/><circle cx="4.5" cy="14" r=".9" fill="currentColor"/>',
+  ),
+  ol: FI(
+    '<path d="M8.5 6h8.5M8.5 10h8.5M8.5 14h8.5"/><path d="M3.5 4.5h1v3M3.3 12.5c.4-.5 1.7-.6 1.7.4 0 .8-1.8 1.4-1.8 2.1h1.9" stroke-width="1.1"/>',
+  ),
+  quote: FI('<path d="M5 5v10M9 7h7M9 10h7M9 13h5"/>'),
+  colour: FI(
+    '<path d="M6.2 13.2L10 3.8l3.8 9.4M7.5 10h5"/><rect class="fc-bar" x="4" y="15.6" width="12" height="2.2" rx="1.1" fill="currentColor" stroke="none"/>',
+  ),
+  more: FI(
+    '<circle cx="5" cy="10" r="1.1" fill="currentColor" stroke="none"/><circle cx="10" cy="10" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1.1" fill="currentColor" stroke="none"/>',
+  ),
+  Left: FI('<path d="M4 5.5h12M4 9h8M4 12.5h12M4 16h8"/>'),
+  Center: FI('<path d="M4 5.5h12M6 9h8M4 12.5h12M6 16h8"/>'),
+  Right: FI('<path d="M4 5.5h12M8 9h8M4 12.5h12M8 16h8"/>'),
+  strike: FI(
+    '<path d="M3.5 10h13"/><path d="M13.6 6.4C13 5 11.7 4.3 10 4.3c-2 0-3.5 1-3.5 2.6 0 .9.5 1.6 1.5 2.1M7 13.3c.5 1.5 1.8 2.4 3.1 2.4 2.1 0 3.6-1 3.6-2.7 0-.4-.1-.8-.3-1.1"/>',
+  ),
+  clear: FI('<path d="M4.5 5h10M9.5 5l-2.6 11"/><path d="M12 12l4 4M16 12l-4 4"/>'),
+  check: FI('<path d="M5 10.5l3.2 3L15 6.5"/>', ' width="16" height="16"'),
+  picture: FI(
+    '<rect x="3" y="4.5" width="14" height="11" rx="2"/><circle cx="7.3" cy="8.4" r="1.3"/><path d="M3.5 14l4-3.6 3 2.6 2.6-2.1 3.4 2.9"/>',
+  ),
+  emoji: FI(
+    '<circle cx="10" cy="10" r="6.8"/><path d="M7.2 11.6c.7 1 1.7 1.6 2.8 1.6s2.1-.6 2.8-1.6"/><circle cx="7.7" cy="8.3" r=".8" fill="currentColor" stroke="none"/><circle cx="12.3" cy="8.3" r=".8" fill="currentColor" stroke="none"/>',
+  ),
+};
+const EMOJI = `😀 grinning smile happy
+😃 smiley happy joy
+😄 smile happy laugh
+😁 beaming grin
+😆 laughing happy
+😅 sweat smile relief
+😂 joy tears laugh lol
+🤣 rofl laugh rolling
+🙂 slight smile
+🙃 upside down silly
+😉 wink
+😊 blush smile happy
+😇 innocent halo angel
+🥰 love hearts adore
+😍 heart eyes love
+🤩 star struck wow
+😘 kiss blow
+😋 yum tasty delicious
+😛 tongue playful
+😜 wink tongue crazy
+🤪 zany crazy goofy
+🤗 hug hugging
+🤭 oops giggle hand
+🤫 shush quiet secret
+🤔 thinking hmm
+🤐 zipper mouth secret
+😐 neutral meh
+😑 expressionless blank
+😶 speechless no mouth
+😏 smirk
+😒 unamused meh
+🙄 eye roll
+😬 grimace awkward
+😌 relieved calm
+😔 pensive sad
+😪 sleepy tired
+😴 sleeping zzz
+😷 mask sick ill
+🤒 thermometer sick fever
+🤧 sneeze cold
+🥵 hot heat
+🥶 cold freezing
+🥴 woozy dizzy
+😵 dizzy
+🤯 mind blown exploding
+🥳 party celebrate birthday
+😎 cool sunglasses
+🤓 nerd geek
+🧐 monocle curious
+😕 confused
+😟 worried
+🙁 frown sad
+😮 open mouth surprised
+😲 astonished shocked
+😳 flushed embarrassed
+🥺 pleading puppy eyes
+😢 cry sad tear
+😭 sob crying
+😱 scream fear
+😖 confounded
+😞 disappointed sad
+😓 downcast sweat
+😩 weary tired
+😫 tired exhausted
+😤 triumph huff angry
+😡 angry rage
+😠 mad angry
+🤬 swearing cursing
+😈 devil smiling
+💀 skull dead
+💩 poop
+🤡 clown
+👻 ghost
+👽 alien
+🤖 robot
+😺 cat smile
+👋 wave hello hi bye
+🤚 raised hand
+✋ hand stop high five
+👌 ok perfect
+🤌 pinched fingers italian
+✌️ victory peace
+🤞 fingers crossed luck
+🤟 love you
+🤘 rock on horns
+👈 point left
+👉 point right
+👆 point up
+👇 point down
+👍 thumbs up yes like good
+👎 thumbs down no dislike
+✊ fist
+👊 punch fist bump
+👏 clap applause bravo
+🙌 raised hands hooray celebrate
+👐 open hands
+🤲 palms up
+🤝 handshake deal agree
+🙏 pray thanks please folded hands
+✍️ writing
+💪 muscle strong flex
+👀 eyes look see
+🧠 brain smart
+❤️ heart love red
+🧡 orange heart
+💛 yellow heart
+💚 green heart
+💙 blue heart
+💜 purple heart
+🖤 black heart
+🤍 white heart
+💔 broken heart
+💕 two hearts love
+💯 hundred perfect
+✨ sparkles shine
+⭐ star
+🌟 glowing star
+🔥 fire hot lit
+💥 boom collision
+🎉 party popper celebrate tada
+🎊 confetti
+🎁 gift present
+🎂 birthday cake
+🍰 cake slice
+☕ coffee tea hot
+🍵 tea
+🍺 beer
+🍷 wine
+🥂 cheers toast champagne
+🍕 pizza
+🍔 burger
+🍎 apple
+🌹 rose flower
+🌸 blossom flower
+🌻 sunflower
+🌈 rainbow
+☀️ sun sunny
+🌙 moon night
+⛅ cloudy sun cloud
+🌧️ rain
+❄️ snow snowflake cold
+⚡ lightning zap
+🌊 wave ocean sea
+🐶 dog puppy
+🐱 cat kitten
+🦊 fox
+🐻 bear
+🐼 panda
+🐧 penguin
+🦄 unicorn
+🐝 bee
+🦋 butterfly
+🎄 christmas tree
+🎃 pumpkin halloween
+🏠 house home
+🚗 car
+✈️ airplane travel flight
+🚀 rocket launch
+⏰ alarm clock time
+📅 calendar date
+📌 pin
+📎 paperclip attachment
+✏️ pencil write edit
+📝 memo note
+📧 email mail
+📞 phone call
+💻 laptop computer
+📷 camera photo
+🔒 lock locked secure
+🔑 key
+💡 bulb idea
+💰 money bag
+💸 money flying
+🛒 cart shopping
+✅ check done yes
+☑️ ballot check
+❌ cross no wrong
+⚠️ warning caution
+❓ question
+❗ exclamation
+➡️ arrow right
+⬅️ arrow left
+🔔 bell notification
+🎵 music note
+🏆 trophy win
+🥇 gold medal first
+⚽ football soccer
+🎯 target bullseye`
+  .split('\n')
+  .map(l => [l.slice(0, l.indexOf(' ')), l.slice(l.indexOf(' ') + 1)]);
+
+const FMT_BAR = [
+  '<button type="button" tabindex="-1" data-fmt="bold" data-state="bold" aria-pressed="false" aria-label="Bold (Ctrl B)" title="Bold"><b>B</b></button>',
+  '<button type="button" tabindex="-1" data-fmt="italic" data-state="italic" aria-pressed="false" aria-label="Italic (Ctrl I)" title="Italic"><i>I</i></button>',
+  '<button type="button" tabindex="-1" data-fmt="underline" data-state="underline" aria-pressed="false" aria-label="Underline (Ctrl U)" title="Underline"><u>U</u></button>',
+  '<button type="button" tabindex="-1" data-fmt="aa" class="fm-aa" aria-haspopup="menu" aria-expanded="false" aria-label="Font and size" title="Font and size">Aa</button>',
+  `<button type="button" tabindex="-1" data-fmt="colour" aria-haspopup="menu" aria-expanded="false" aria-label="Text colour and highlight" title="Colour">${FMT_ICON.colour}</button>`,
+  '<span class="fsep" aria-hidden="true"></span>',
+  `<button type="button" tabindex="-1" data-fmt="link" aria-label="Link (Ctrl K)" title="Link">${FMT_ICON.link}</button>`,
+  `<button type="button" tabindex="-1" data-fmt="insertUnorderedList" aria-label="Bulleted list" title="Bulleted list">${FMT_ICON.ul}</button>`,
+  `<button type="button" tabindex="-1" data-fmt="insertOrderedList" aria-label="Numbered list" title="Numbered list">${FMT_ICON.ol}</button>`,
+  `<button type="button" tabindex="-1" data-fmt="quote" aria-label="Quote" title="Quote">${FMT_ICON.quote}</button>`,
+  '<span class="fsep fm-wide" aria-hidden="true"></span>',
+  `<button type="button" tabindex="-1" data-fmt="picture" class="fm-wide" aria-label="Picture" title="Picture">${FMT_ICON.picture}</button>`,
+  `<button type="button" tabindex="-1" data-fmt="emoji" class="fm-wide" aria-haspopup="menu" aria-expanded="false" aria-label="Emoji" title="Emoji">${FMT_ICON.emoji}</button>`,
+  '<input type="file" class="fpic" accept="image/png,image/jpeg,image/gif,image/webp,image/*" multiple hidden tabindex="-1" aria-hidden="true">',
+  '<span class="fsep" aria-hidden="true"></span>',
+  `<button type="button" tabindex="-1" data-fmt="more" aria-haspopup="menu" aria-expanded="false" aria-label="More formatting" title="More">${FMT_ICON.more}</button>`,
+].join('');
+const swatches = (kind, list, none, cur) =>
+  `<div class="fp-sw" role="group" aria-label="${kind === 'color' ? 'Text colour' : 'Highlight'}">` +
+  [[none, ''], ...list]
+    .map(
+      ([n, v]) =>
+        `<button type="button" role="menuitemradio" aria-checked="${(cur || '') === v}" data-fmt="${kind}" data-v="${v}" aria-label="${n}" title="${n}" class="fsw${v ? '' : ' fsw-none'}"${v ? ` style="--sw:${v}"` : ''}></button>`,
+    )
+    .join('') +
+  '</div>';
+const emojiGrid = q => {
+  const w = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const words = k => k.split(' ');
+  const hit = EMOJI.filter(([, k]) => w.every(x => words(k).some(y => y.startsWith(x)))).sort(
+    (a, b) => !w.every(x => words(a[1]).includes(x)) - !w.every(x => words(b[1]).includes(x)),
+  );
+  return hit.length
+    ? hit
+        .map(
+          ([ch, k]) =>
+            `<button type="button" role="menuitem" data-fmt="emo" data-v="${ch}" aria-label="${k.split(' ')[0]}" title="${k.split(' ')[0]}">${ch}</button>`,
+        )
+        .join('')
+    : '<p class="fp-none">No emoji by that name</p>';
+};
+const FMT_MENUS = {
+  emoji: () =>
+    `<input class="fp-q" type="search" autocomplete="off" spellcheck="false" placeholder="Search" aria-label="Search emoji"><div class="fp-emo" role="group" aria-label="Emoji">${emojiGrid('')}</div>`,
+  aa: here => {
+    const font = FONTS.find(f => f[1] && f[1] === here('font-family'))?.[0] || 'Sans',
+      size = SIZES.find(z => z[1] && z[1] === here('font-size'))?.[0] || 'Normal';
+    return `<div class="fp-list" role="group" aria-label="Font">${FONTS.map(
+      ([n, css]) =>
+        `<button type="button" role="menuitemradio" aria-checked="${n === font}" data-fmt="font" data-v="${n}"${css ? ` style="font-family:${css.replace(/'/g, '&#39;')}"` : ''}><span>${n}</span>${FMT_ICON.check}</button>`,
+    ).join('')}</div>
+      <div class="fp-seg" role="group" aria-label="Size">${SIZES.map(
+        ([n]) =>
+          `<button type="button" role="menuitemradio" aria-checked="${n === size}" data-fmt="size" data-v="${n}">${n}</button>`,
+      ).join('')}</div>`;
+  },
+  colour: here =>
+    `<p class="fp-h">Text</p>${swatches('color', COLOURS, 'Default', here('color'))}<p class="fp-h">Highlight</p>${swatches('hilite', HILITES, 'None', here('background-color'))}`,
+  more: here => {
+    const al = { center: 'Center', right: 'Right' }[here('text-align')] || 'Left';
+    return `<div class="fp-seg fp-al" role="group" aria-label="Alignment">${[
+      'Left',
+      'Center',
+      'Right',
+    ]
+      .map(
+        a =>
+          `<button type="button" role="menuitemradio" aria-checked="${a === al}" data-fmt="align" data-v="${a}" aria-label="Align ${a.toLowerCase()}" title="Align ${a.toLowerCase()}">${FMT_ICON[a]}</button>`,
+      )
+      .join('')}</div>
+      <div class="fp-list fp-acts fp-narrow"><button type="button" role="menuitem" data-fmt="picture">${FMT_ICON.picture}<span>Picture</span></button>
+      <button type="button" role="menuitem" data-fmt="emoji">${FMT_ICON.emoji}<span>Emoji</span></button></div>
+      <div class="fp-list fp-acts"><button type="button" role="menuitem" data-fmt="strikeThrough">${FMT_ICON.strike}<span>Strikethrough</span></button>
+      <button type="button" role="menuitem" data-fmt="clear">${FMT_ICON.clear}<span>Clear formatting</span><kbd>Ctrl \\</kbd></button></div>`;
+  },
+};
 const RICH_TAGS = new Set([
   'B',
   'STRONG',
   'I',
   'EM',
+  'U',
+  'S',
   'A',
   'UL',
   'OL',
@@ -4532,13 +5125,30 @@ const RICH_TAGS = new Set([
   'BR',
   'DIV',
   'P',
+  'SPAN',
+  'IMG',
 ]);
-function safeRich(html) {
+const RICH_AS = { STRIKE: 'S', FONT: 'SPAN' };
+function safeRich(html, img = () => null) {
   const t = document.createElement('template');
   t.innerHTML = html;
   const walk = n => {
-    for (const k of [...n.childNodes]) {
+    for (let k of [...n.childNodes]) {
       if (k.nodeType === 3) continue;
+      if (k.nodeType === 1 && RICH_AS[k.tagName]) {
+        const to = document.createElement(RICH_AS[k.tagName]);
+        let st = k.getAttribute('style') || '';
+        if (k.tagName === 'FONT') {
+          const col = k.getAttribute('color'),
+            face = k.getAttribute('face'),
+            size = fontSizeAttr(k.getAttribute('size'));
+          st += `${col ? `;color:${col}` : ''}${face ? `;font-family:${face}` : ''}${size ? `;font-size:${size}` : ''}`;
+        }
+        if (st) to.setAttribute('style', st);
+        to.append(...k.childNodes);
+        k.replaceWith(to);
+        k = to;
+      }
       if (k.nodeType !== 1 || !RICH_TAGS.has(k.tagName)) {
         if (k.nodeType === 1) {
           walk(k);
@@ -4546,14 +5156,35 @@ function safeRich(html) {
         } else k.parentNode.removeChild(k);
         continue;
       }
+      if (k.tagName === 'IMG') {
+        const src = img(k.getAttribute('src') || ''),
+          alt = (k.getAttribute('alt') || '').slice(0, 200),
+          w = parseInt(k.getAttribute('width'), 10);
+        for (const a of [...k.attributes]) k.removeAttribute(a.name);
+        if (!src) {
+          k.remove();
+          continue;
+        }
+        k.setAttribute('src', src);
+        k.setAttribute('alt', alt);
+        if (w > 0 && w <= 1600) k.setAttribute('width', String(w));
+        k.setAttribute('style', 'max-width: 100%; height: auto');
+        continue;
+      }
+      const align = k.getAttribute('align');
+      const st = richStyle(
+        `${align ? `text-align:${align};` : ''}${k.getAttribute('style') || ''}`,
+      );
       for (const a of [...k.attributes])
         if (!(k.tagName === 'A' && a.name === 'href' && /^(https?:|mailto:)/i.test(a.value)))
           k.removeAttribute(a.name);
+      if (st) k.setAttribute('style', st);
       walk(k);
+      if (k.tagName === 'SPAN' && !st) k.replaceWith(...k.childNodes);
     }
   };
   walk(t.content);
-  return t.innerHTML.replace(/\u200b/g, '');
+  return t.innerHTML.replace(/​/g, '');
 }
 const textToRich = t => esc(t || '').replace(/\n/g, '<br>');
 function fwdRich(c) {
@@ -4567,6 +5198,8 @@ function richText(ed) {
   for (const li of c.querySelectorAll('ol > li'))
     li.prepend(`${[...li.parentNode.children].indexOf(li) + 1}. `);
   for (const li of c.querySelectorAll('ul > li')) li.prepend('• ');
+  for (const im of c.querySelectorAll('img'))
+    im.replaceWith(`[image${im.alt ? `: ${im.alt}` : ''}]`);
   for (const a of c.querySelectorAll('a[href]'))
     if (a.textContent.trim() !== a.getAttribute('href')) a.append(` (${a.getAttribute('href')})`);
   const box = Object.assign(document.createElement('div'), {
@@ -4590,25 +5223,188 @@ function richText(ed) {
   box.parentNode.removeChild(box);
   return out;
 }
-const richUsed = ed => !!ed.querySelector('b, strong, i, em, a, ul, ol, blockquote');
+async function picture(file) {
+  const bmp = await createImageBitmap(file);
+  let w = bmp.width,
+    h = bmp.height,
+    bytes = new Uint8Array(await file.arrayBuffer()),
+    type = file.type,
+    name = (file.name || 'picture').replace(/[\r\n"\\]/g, '_').slice(0, 120);
+  const keepIt =
+    type === 'image/gif' || (INLINE.test(type) && Math.max(w, h) <= 1600 && bytes.length <= 1.5e6);
+  if (!keepIt) {
+    const k = Math.min(1, 1600 / Math.max(w, h));
+    w = Math.max(1, Math.round(w * k));
+    h = Math.max(1, Math.round(h * k));
+    const cv = Object.assign(document.createElement('canvas'), { width: w, height: h });
+    const g = cv.getContext('2d');
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, w, h);
+    g.drawImage(bmp, 0, 0, w, h);
+    const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.85));
+    if (!blob) throw new Error('no picture');
+    bytes = new Uint8Array(await blob.arrayBuffer());
+    type = 'image/jpeg';
+    name = `${name.replace(/\.[A-Za-z0-9]{1,5}$/, '')}.jpg`;
+  }
+  bmp.close?.();
+  return bytes.length > 5e6 ? { big: true } : { bytes, type, name, w, h };
+}
+const richUsed = h => /<(b|strong|i|em|u|s|a|ul|ol|blockquote|img)\b|\sstyle="/i.test(h);
+const picOf = (c, src) => {
+  const cid = c?.picUrl?.[src] || (/^cid:/i.test(src) ? src.slice(4) : '');
+  return cid && c.files.some(f => f.cid === cid) ? cid : null;
+};
+const richOf = ed => {
+  const c = S.compose;
+  const h = safeRich(ed.innerHTML, src => (picOf(c, src) ? `cid:${picOf(c, src)}` : null));
+  return richUsed(h) ? h : null;
+};
+function richShow(c) {
+  c.picUrl ||= {};
+  const urls = {};
+  for (const f of c.files) {
+    if (!f.cid) continue;
+    let bytes = typeof f.bytes === 'function' ? f.bytes() : f.bytes;
+    if (!bytes && f.from?.a?.bytes) bytes = f.from.a.bytes();
+    if (!bytes) continue;
+    const u = URL.createObjectURL(new Blob([bytes], { type: f.type }));
+    c.picUrl[u] = f.cid;
+    urls[f.cid] = u;
+  }
+  return safeRich(c.html, src => {
+    const cid = /^cid:/i.test(src) ? src.slice(4) : '';
+    return cid && c.files.some(f => f.cid === cid) ? urls[cid] || src : null;
+  });
+}
+function richTidy(ed) {
+  for (const el of ed.querySelectorAll('[style]')) {
+    const was = el.getAttribute('style'),
+      st = richStyle(was);
+    if (!st) el.removeAttribute('style');
+    else if (st !== was) el.setAttribute('style', st);
+  }
+}
 function richEditor(c) {
   const ed = $('#ced'),
     ta = $('#ctext'),
     bar = $('.cfmt');
   if (!ed || !ta) return;
   const sync = () => {
+    richTidy(ed);
+    prunePics();
     ta.value = richText(ed);
-    c.html = richUsed(ed) ? safeRich(ed.innerHTML) : null;
+    c.html = richOf(ed);
     c.text = ta.value;
     c.dirty = true;
   };
   ed.addEventListener('input', sync);
   ed.addEventListener('paste', e => {
+    const kinds = [...(e.clipboardData?.types || [])];
+    const pics = kinds.some(k => k === 'text/plain' || k === 'text/html')
+      ? []
+      : [...(e.clipboardData?.files || [])].filter(f => /^image\//.test(f.type));
+    if (pics.length) {
+      e.preventDefault();
+      keep();
+      return void addPics(pics);
+    }
     const t = e.clipboardData?.getData('text/plain');
     if (t == null) return;
     e.preventDefault();
     document.execCommand('insertText', false, t);
   });
+  bar.querySelector('.fpic')?.addEventListener('change', e => {
+    const list = [...e.target.files];
+    e.target.value = '';
+    addPics(list);
+  });
+  const hasPics = e =>
+    [...(e.dataTransfer?.items || [])].some(i => i.kind === 'file' && /^image\//.test(i.type));
+  ed.addEventListener('dragover', e => {
+    if (hasPics(e)) e.preventDefault();
+  });
+  ed.addEventListener('drop', e => {
+    const pics = [...(e.dataTransfer?.files || [])].filter(f => /^image\//.test(f.type));
+    if (!pics.length) return;
+    e.preventDefault();
+    const at = document.caretRangeFromPoint?.(e.clientX, e.clientY);
+    const cp = !at && document.caretPositionFromPoint?.(e.clientX, e.clientY);
+    saved = at || null;
+    if (cp) {
+      saved = document.createRange();
+      saved.setStart(cp.offsetNode, cp.offset);
+    }
+    if (saved && !ed.contains(saved.startContainer)) saved = null;
+    addPics(pics);
+  });
+  const addPics = async list => {
+    const err = $('#cerr');
+    let added = 0;
+    for (const file of list) {
+      let p = null;
+      try {
+        p = await picture(file);
+      } catch {}
+      if (!p || p.big) {
+        if (err)
+          err.textContent = p?.big
+            ? 'A picture can be up to 5 MB.'
+            : "That file couldn't be read as a picture.";
+        continue;
+      }
+      if (c.files.reduce((n, f) => n + f.size, 0) + p.bytes.length > 12e6) {
+        if (err) err.textContent = 'Files can be up to 12 MB in all.';
+        continue;
+      }
+      const cid = `${sendKey().slice(0, 24)}@foldoy`;
+      c.files.push({ name: p.name, type: p.type, size: p.bytes.length, bytes: p.bytes, cid });
+      const u = URL.createObjectURL(new Blob([p.bytes], { type: p.type }));
+      (c.picUrl ||= {})[u] = cid;
+      exec('insertHTML', `<img src="${u}" alt="${esc(p.name)}" width="${Math.min(p.w, 600)}">`);
+      keep();
+      added++;
+    }
+    if (!added) return;
+    sync();
+    filesChanged(c);
+  };
+  const prunePics = () => {
+    const pool = (c.picPool ||= new Map()),
+      used = new Set();
+    for (const im of ed.querySelectorAll('img')) {
+      const src = im.getAttribute('src') || '';
+      const cid = c.picUrl?.[src] || (/^cid:/i.test(src) ? src.slice(4) : '');
+      if (cid) used.add(cid);
+    }
+    let moved = false;
+    for (const f of [...c.files])
+      if (f.cid && !used.has(f.cid)) {
+        pool.set(f.cid, f);
+        c.files.splice(c.files.indexOf(f), 1);
+        moved = true;
+      }
+    for (const cid of used)
+      if (pool.has(cid)) {
+        c.files.push(pool.get(cid));
+        pool.delete(cid);
+        moved = true;
+      }
+    if (moved) filesChanged(c);
+  };
+  for (const im of ed.querySelectorAll('img[src^="cid:"]')) {
+    const cid = im.getAttribute('src').slice(4),
+      f = c.files.find(x => x.cid === cid);
+    if (!f?.from) continue;
+    fileBytes(f.from.m, f.from.a)
+      .then(b => {
+        f.bytes = b;
+        const u = URL.createObjectURL(new Blob([b], { type: f.type }));
+        (c.picUrl ||= {})[u] = cid;
+        if (im.isConnected) im.src = u;
+      })
+      .catch(() => {});
+  }
   const link = () => {
     bar.querySelector('.linkpop')?.remove();
     const sel = getSelection(),
@@ -4679,30 +5475,151 @@ function richEditor(c) {
     });
     pop.querySelector('#lkurl').focus({ preventScroll: true });
   };
-  ed.addEventListener('keydown', e => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-      e.preventDefault();
-      link();
+  let saved = null;
+  const keep = () => {
+    const g = getSelection();
+    if (g.rangeCount && ed.contains(g.anchorNode)) saved = g.getRangeAt(0).cloneRange();
+  };
+  const exec = (cmd, v = null, css = false) => {
+    if (document.activeElement !== ed) ed.focus({ preventScroll: true });
+    if (saved && ed.contains(saved.startContainer)) {
+      const g = getSelection();
+      g.removeAllRanges();
+      g.addRange(saved);
     }
+    document.execCommand('styleWithCSS', false, css);
+    document.execCommand(cmd, false, v);
+    document.execCommand('styleWithCSS', false, false);
+    saved = null;
+  };
+  const here = prop => {
+    const g = getSelection();
+    let n = g.rangeCount && ed.contains(g.anchorNode) ? g.anchorNode : null;
+    if (n?.nodeType === 3) n = n.parentElement;
+    for (; n && n !== ed && ed.contains(n); n = n.parentElement) {
+      const m = richStyle(n.getAttribute('style') || '').match(
+        new RegExp(`(?:^|; )${prop}: ([^;]+)`),
+      );
+      if (m) return m[1];
+    }
+    return null;
+  };
+  const pressed = () => {
+    for (const b of bar.querySelectorAll('[data-fmt][data-state]'))
+      b.setAttribute('aria-pressed', String(!!document.queryCommandState(b.dataset.state)));
+  };
+  const onSel = () => {
+    if (!ed.isConnected) return document.removeEventListener('selectionchange', onSel);
+    if (ed.contains(getSelection().anchorNode)) pressed();
+  };
+  document.addEventListener('selectionchange', onSel);
+  let pop = null;
+  const shut = () => {
+    if (!pop) return;
+    pop.el.remove();
+    pop.btn.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('pointerdown', away, true);
+    document.removeEventListener('keydown', esc_, true);
+    pop = null;
+  };
+  const away = e => {
+    if (pop && !pop.el.contains(e.target) && !pop.btn.contains(e.target)) shut();
+  };
+  const esc_ = e => {
+    if (e.key !== 'Escape') return;
+    const open = pop?.el.isConnected;
+    shut();
+    if (!open) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  const menu = (btn, kind, force) => {
+    const again = pop?.btn === btn;
+    shut();
+    if (again && !force) return;
+    keep();
+    const el = document.createElement('div');
+    el.className = `fpop fp-${kind}`;
+    el.setAttribute('role', 'menu');
+    el.setAttribute('aria-label', btn.getAttribute('aria-label'));
+    el.innerHTML = FMT_MENUS[kind](here);
+    el.addEventListener('mousedown', e => {
+      if (!e.target.closest('input')) e.preventDefault();
+    });
+    el.addEventListener('click', pick);
+    (bar.closest('.compose') || bar).append(el);
+    const r = btn.getBoundingClientRect(),
+      w = el.offsetWidth,
+      h = el.offsetHeight;
+    el.style.left = `${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px`;
+    el.style.top = `${r.bottom + h + 6 > innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6}px`;
+    btn.setAttribute('aria-expanded', 'true');
+    pop = { el, btn };
+    const q = el.querySelector('.fp-q');
+    if (q) {
+      const grid = el.querySelector('.fp-emo');
+      q.addEventListener('input', () => (grid.innerHTML = emojiGrid(q.value)));
+      q.addEventListener('keydown', e => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        grid.querySelector('[data-fmt]')?.click();
+      });
+      if (!phone()) q.focus({ preventScroll: true });
+    }
+    document.addEventListener('pointerdown', away, true);
+    document.addEventListener('keydown', esc_, true);
+  };
+  const KEYS = { k: 'link', u: 'underline', '\\': 'clear' };
+  ed.addEventListener('keydown', e => {
+    const f = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && KEYS[e.key.toLowerCase()];
+    if (!f) return;
+    e.preventDefault();
+    if (f === 'link') return link();
+    saved = null;
+    run(f);
   });
   bar?.addEventListener('mousedown', e => {
     if (e.target.closest('[data-fmt]') && !e.target.closest('.linkpop')) e.preventDefault();
   });
-  bar?.addEventListener('click', e => {
-    const b = e.target.closest('[data-fmt]');
-    if (!b || b.closest('.linkpop')) return;
-    if (b.dataset.fmt !== 'link') ed.focus();
-    const f = b.dataset.fmt;
-    if (f === 'link') return link();
+  const BLANK = { color: '#010203', hilite: '#010204', font: 'x-foldoy-none' };
+  const run = (f, v) => {
     if (f === 'quote')
-      document.execCommand(
+      exec(
         'formatBlock',
-        false,
         document.queryCommandValue('formatBlock') === 'blockquote' ? 'div' : 'blockquote',
       );
-    else document.execCommand(f);
+    else if (f === 'color') exec('foreColor', v || BLANK.color, true);
+    else if (f === 'hilite') exec('hiliteColor', v || BLANK.hilite, true);
+    else if (f === 'font') exec('fontName', FONTS.find(x => x[0] === v)?.[1] || BLANK.font, true);
+    else if (f === 'size') exec('fontSize', SIZE_STEP[v] || SIZE_STEP.Normal, true);
+    else if (f === 'align') exec(`justify${v}`, null, true);
+    else if (f === 'emo') exec('insertText', v);
+    else if (f === 'clear') {
+      exec('removeFormat');
+      exec('justifyLeft', null, true);
+    } else exec(f);
     sync();
-  });
+    pressed();
+  };
+  const pick = e => {
+    const b = e.target.closest('[data-fmt]');
+    if (!b || b.closest('.linkpop')) return;
+    const f = b.dataset.fmt;
+    if (f === 'link') {
+      shut();
+      return link();
+    }
+    if (f === 'picture') {
+      shut();
+      keep();
+      return bar.querySelector('.fpic').click();
+    }
+    if (FMT_MENUS[f]) return b.closest('.fpop') ? menu(pop.btn, f, true) : menu(b, f);
+    if (!b.closest('.fpop')) saved = null;
+    run(f, b.dataset.v);
+    if (b.closest('.fpop')) shut();
+  };
+  bar?.addEventListener('click', pick);
   document.execCommand('defaultParagraphSeparator', false, 'div');
 }
 function read() {
@@ -4711,7 +5628,7 @@ function read() {
   const ed = $('#ced');
   if (ed) {
     $('#ctext').value = richText(ed);
-    c.html = richUsed(ed) ? safeRich(ed.innerHTML) : null;
+    c.html = richOf(ed);
   }
   Object.assign(c, {
     from: $('#cfrom').value === '__new' ? c.from : $('#cfrom').value,
@@ -5089,8 +6006,10 @@ function renderFiles() {
     h = $('#cfiles');
   if (!h) return;
   h.innerHTML = c.files
+    .map((a, i) => [a, i])
+    .filter(([a]) => !a.cid)
     .map(
-      (a, i) =>
+      ([a, i]) =>
         `<div class="att"><span class="t"><b>${esc(a.name)}</b><span>${size(a.size)}</span></span><button class="iconbtn" type="button" data-rmfile="${i}" aria-label="Remove ${esc(a.name)}">${icon('close')}</button></div>`,
     )
     .join('');
@@ -5384,6 +6303,7 @@ async function keepNow(c) {
       name: f.name,
       type: f.type,
       size: f.size,
+      cid: pgp.safeCid(f.cid) || undefined,
       bytes: typeof f.bytes === 'function' ? f.bytes() : f.bytes,
     }));
   const words = {
@@ -5395,7 +6315,7 @@ async function keepNow(c) {
     subject: b.subject,
     text: b.text,
     html: b.html,
-    files: files.map(f => ({ id: f.id, name: f.name, type: f.type, size: f.size })),
+    files: files.map(f => ({ id: f.id, name: f.name, type: f.type, size: f.size, cid: f.cid })),
     missed: c.files.filter(f => !f.bytes).map(f => f.name),
     draftId: c.draftId || null,
     mode: c.mode || null,
@@ -5579,7 +6499,12 @@ async function bringBackNow(mine) {
         ...w,
         files: (w.files || [])
           .filter(f => k.files[f.id])
-          .map(f => ({ name: f.name, type: f.type, bytes: k.files[f.id] })),
+          .map(f => ({
+            name: f.name,
+            type: f.type,
+            bytes: k.files[f.id],
+            ...(pgp.safeCid(f.cid) ? { cid: f.cid } : {}),
+          })),
       };
     const draftId = okId(w.draftId);
     let r = null;
@@ -5701,8 +6626,9 @@ async function sendOnce(c) {
     return;
   }
   if (c.lock && c.files.length) {
-    err.textContent =
-      "An encrypted message can't carry files yet. Remove them, or don't encrypt it.";
+    err.textContent = c.files.some(f => f.cid)
+      ? "An encrypted message can't carry pictures yet. Delete them from the text, or don't encrypt it."
+      : "An encrypted message can't carry files yet. Remove them, or don't encrypt it.";
     return;
   }
   try {
@@ -6831,7 +7757,7 @@ function loadingView(view, title, depth) {
         `<div class="row arow skr skl"><span class="r1"><i style="width:${[52, 46, 56, 44][i % 4]}%"></i></span><span class="r2"><i style="width:${[30, 26, 34, 22][i % 4]}%"></i></span></div>`,
     ).join('');
   list.innerHTML = `<div class="lh"><button class="menu-btn" type="button" data-act="rail" aria-label="Folders and settings">${icon('menu')}</button><h1>${title}</h1></div>
-    ${al && lim ? `<p class="lsub"><b>${S.me.alias_count ?? ''}</b>${unl(lim, 'aliases') ? '' : ` of ${lim}`} on ${PLAN[S.me.plan] || ''}</p>` : ''}
+    ${al && lim ? `<p class="lsub"><b>${S.me.alias_count ?? ''}</b>${unl(lim, 'aliases') ? '' : ` of ${lim}`} on ${planName()}</p>` : ''}
     <div class="rows" aria-busy="true" aria-label="Loading">${al ? two(Math.min(S.me?.alias_count || 4, 8)) : bars(8, [46, 34, 52, 30, 44, 58, 38, 48])}</div>`;
   pane.innerHTML =
     phone() && depth !== 'pane'
@@ -6848,7 +7774,7 @@ function aliasSub() {
     lifts('aliases', () => {
       if ($('#alsub')) $('#alsub').innerHTML = aliasSub();
     });
-  return `<b>${used}</b>${unl(lim, 'aliases') ? '' : ` of ${lim}`} on ${PLAN[S.me.plan]}${S.me.plan === 'free' ? '. They receive mail only and stay yours: turn one off, not delete.' : ''}${more ? ` <a class="more" href="${PLANS_URL}">See plans</a>` : ''}`;
+  return `<b>${used}</b>${unl(lim, 'aliases') ? '' : ` of ${lim}`} on ${planName()}${S.me.plan === 'free' ? '. They receive mail only and stay yours: turn one off, not delete.' : ''}${more ? ` <a class="more" href="${PLANS_URL}">See plans</a>` : ''}`;
 }
 function drawAliases(id) {
   setView('aliases', id ? 'pane' : 'list');
@@ -6889,7 +7815,7 @@ function aliasPitch() {
   pane.innerHTML = `<div class="blank"><div class="state">
     <img class="art" src="/static/mail/shared/art/aliases.svg" alt="">
     <h2>A new address for every site. <span class="mute">Kill it when it spams you.</span></h2>
-    <p class="dim">${PLAN[S.me.plan] || 'Your plan'}: ${unl(S.me.alias_limit, 'aliases') ? 'unlimited aliases' : `${S.me.alias_limit} alias${S.me.alias_limit === 1 ? '' : 'es'}`}.</p>
+    <p class="dim">${planName() || 'Your plan'}: ${unl(S.me.alias_limit, 'aliases') ? 'unlimited aliases' : `${S.me.alias_limit} alias${S.me.alias_limit === 1 ? '' : 'es'}`}.</p>
     ${S.me.plan === 'polar' ? '' : S.me.plans_open ? `<div class="acts"><a class="pill light md" href="${PLANS_URL}">See plans</a></div>` : '<p class="dim">Paid plans can\'t be bought yet.</p>'}
   </div></div>`;
 }
@@ -6924,7 +7850,7 @@ async function aliasDetail(a) {
         ${S.me.plan === 'free' ? '' : '<button class="pill ghost md" type="button" data-alias-act="delete">Delete</button>'}`
         }
       </div>
-      ${a.held ? `<p class="plain held-line">Paused: over your plan. It takes no mail in and cannot send until you pay for the plan again. <a href="${PLANS_URL}">Plans</a></p>` : ''}
+      ${a.held ? `<p class="plain held-line">Paused: over your plan. It takes no mail in and cannot send until you pay for the plan again. <a href="${PLANS_URL}">See plans</a></p>` : ''}
       <h3 class="h3">What it received</h3>
       <div class="recv" id="recv"></div>
     </div>`;
@@ -7037,18 +7963,26 @@ function newAlias() {
       if (location.hash === '#/aliases/new' && !$('#napick input')?.value) newAlias();
     }) || [];
   const paying = S.me.plan !== 'free';
+  const planDoms = Object.keys(PLAN_DOMAINS),
+    mayPlan = d => (PLAN_DOMAINS[d]?.plans || []).includes(S.me.plan);
   const doms = [
     ...new Set([
       ...mine,
       own,
       ...FREE_DOMAINS,
       ...(paying ? PLUS_DOMAINS : []),
-      ...(S.me.plan === 'polar' ? ['veil.no'] : []),
+      ...planDoms.filter(mayPlan),
+      ...(S.me.plan === 'polar' || S.me.plan === 'early' ? ['veil.no'] : []),
     ]),
   ]
-    .filter(d => !CLOSED_DOMAINS.includes(d) || (paying && PLUS_DOMAINS.includes(d)))
+    .filter(d => !CLOSED_DOMAINS.includes(d) || (paying && PLUS_DOMAINS.includes(d)) || mayPlan(d))
     .map(d => ({ d, plan: '' }))
-    .concat(paying ? [] : PLUS_DOMAINS.map(d => ({ d, plan: 'foldoy+', off: true, lock: true })));
+    .concat(paying ? [] : PLUS_DOMAINS.map(d => ({ d, plan: 'foldoy+', off: true, lock: true })))
+    .concat(
+      planDoms
+        .filter(d => !mayPlan(d))
+        .map(d => ({ d, plan: PLAN_DOMAINS[d].name, off: true, lock: true })),
+    );
   const used = new Set(S.aliases.map(a => (a.address || '').split('@')[1]));
   const first =
     (S.aliasDomain && doms.find(o => o.d === S.aliasDomain && !o.off)?.d) ||
@@ -7364,6 +8298,7 @@ function drawSettings(sec) {
     ['security', 'Security'],
     ['privacy', 'privacy+'],
     ['plan', 'Plan and storage'],
+    ...(S.me.invite ? [['invite', 'Invite rewards']] : []),
     ['addresses', 'Addresses and aliases'],
     ['domains', 'Domains'],
     ...(S.me.mail_hosts && apps ? [['apps', 'Mail apps']] : []),
@@ -7388,20 +8323,63 @@ function drawSettings(sec) {
         ${lede ? `<p class="gd">${lede}</p>` : ''}
         ${inner ? `<div class="box ${box}">${inner}</div>` : ''}
       </section>`;
-  const held = `<p class="plain held-line">Paused: over your plan. It takes no mail in and can't send until you pay for the plan again. <a href="${PLANS_URL}">Plans</a></p>`;
+  const held = `<p class="plain held-line">Paused: over your plan. It takes no mail in and can't send until you pay for the plan again. <a href="${PLANS_URL}">See plans</a></p>`;
   const paused = '<span class="tagx">Paused</span>';
-  const card = S.me.plan_detail?.paid_by === 'card';
   const again = () => {
     if (S.lastSec === sec && settled()) drawSettings(sec);
   };
-  const price = (() => {
-    const d = S.me.plan_detail;
-    if (S.me.plan === 'free') return '';
-    if (d?.lifetime) return 'paid once, for life';
-    if (d?.price_usd && d.period) return `${usd(d.price_usd).replace(/\.00$/, '')} a ${d.period}`;
-    const p = (needPlans(again) || []).find(x => x.id === S.me.plan);
-    return p?.prices ? monthly(p) : '';
-  })();
+  const planSummary = () => {
+    const sm = S.me.plan_detail?.summary;
+    if (!sm) return '';
+    const act = (a, pick) => {
+      const cls = `pill ${a.primary && !busy ? 'light' : 'line'} md`;
+      const link = href => `<a class="${cls}" href="${href}">${esc(a.label)}</a>`;
+      const press = set =>
+        `<button class="${cls}" type="button" data-set="${set}">${esc(a.label)}</button>`;
+      return (
+        {
+          upgrade: () => link(PLANS_URL),
+          change: () => link(PLANS_URL),
+          funds: () => link(DEPOSIT_URL),
+          pay: () => link(siteUrl(`/pricing/${encodeURIComponent(pick.plan)}/`)),
+          start: () =>
+            link(
+              siteUrl(
+                `/pricing/${encodeURIComponent(pick.plan)}/?start=${encodeURIComponent(pick.period)}`,
+              ),
+            ),
+          portal: () => press('billing-portal'),
+          cancel: () => press('plan-cancel'),
+          keep: () => press('plan-resume'),
+          drop: () => press('plan-drop'),
+        }[a.id] || (() => '')
+      )();
+    };
+    const asking = setMode === 'plan-cancel' && sm.cancel;
+    return `<section class="psum${sm.tone ? ` psum-${esc(sm.tone)}` : ''}" aria-labelledby="h-plan">
+        <h3 class="sr" tabindex="-1" id="h-plan">Your plan</h3>
+        <div class="psum-box">
+          <p class="psum-name">${esc(sm.name)}${sm.tag ? `<span class="psum-tag">${esc(sm.tag)}</span>` : ''}</p>
+          ${sm.terms ? `<p class="psum-terms">${esc(sm.terms)}</p>` : ''}
+          ${sm.when ? `<p class="psum-when">${esc(sm.when)}${sm.when_in ? `<span>, ${esc(sm.when_in)}</span>` : ''}</p>` : ''}
+          ${sm.note ? `<p class="psum-note">${esc(sm.note)}</p>` : ''}
+          ${sm.balance ? `<p class="psum-note">${esc(sm.balance)}</p>` : ''}
+          ${
+            asking
+              ? `<div class="psum-ask"><p class="psum-note">${esc(sm.cancel)}</p><div class="psum-acts"><button class="pill danger md" type="button" data-set="plan-cancel-ok">Cancel plan</button><button class="pill line md" type="button" data-set="">Keep ${esc(sm.name)}</button></div></div>`
+              : sm.actions?.length
+                ? `<div class="psum-acts">${sm.actions.map(a => act(a)).join('')}</div>`
+                : ''
+          }
+          ${
+            sm.pick
+              ? `<div class="psum-pick"><p class="psum-when">${esc(sm.pick.line)}</p><p class="psum-note">${esc(sm.pick.note)}</p>
+            ${sm.pick.actions?.length ? `<div class="psum-acts">${sm.pick.actions.map(a => act(a, sm.pick)).join('')}</div>` : ''}</div>`
+              : ''
+          }
+        </div>
+      </section>`;
+  };
   if (sec === 'plan' && !S.activity) {
     S.activity = { rows: null };
     api
@@ -7976,6 +8954,11 @@ function drawSettings(sec) {
         </div>`
             : ''
         }
+        ${
+          S.me.device_kept
+            ? `<ul class="kv">${row('This device stays unlocked', '', '<button class="pill line sm" type="button" data-act="lockdevice">Lock this device</button>')}</ul>`
+            : ''
+        }
         <ul class="kv sess">${sess
           .map(x =>
             row(
@@ -8127,24 +9110,20 @@ function drawSettings(sec) {
         { head: `<a class="pill line sm" href="${SEES_URL}">Everything it stores</a>` },
       )}`,
     plan: () => `
-      ${group(
-        'h-plan',
-        'Plan and storage',
-        `<ul class="kv">
-          ${row('Plan', `<b class="strong">${PLAN[S.me.plan]}${price ? `<span class="dim">, ${price}</span>` : ''}</b>`, `<a class="pill ${S.me.plan === 'free' ? 'light' : 'line'} sm" href="${PLANS_URL}">${S.me.plan === 'free' ? 'Get foldoy+' : 'Change'}</a>`)}
-          ${S.me.early_offer ? row('Early supporter', `<b>$${esc(S.me.early_offer.price)} once</b>`, `<a class="pill line sm" href="${PLANS_URL}">See it</a>`, `Everything in foldoy+ for life, with ${esc(S.me.early_offer.storage)}${S.me.early_offer.left != null ? `. ${S.me.early_offer.left} left` : ''}`) : ''}
-          ${card ? row('Paid by', '<b>Card, through Stripe</b>', `<button class="pill line sm" type="button" data-set="billing-portal">Manage billing</button>`) : ''}
-          ${S.me.plan_detail?.status === 'grace' ? row('Payment', card ? '<b class="warn">Your card was declined. Stripe tries again over the next days.</b>' : '<b class="warn">Due. Add funds to keep your plan.</b>', card ? `<button class="pill light sm" type="button" data-set="billing-portal">Update card</button>` : '') : ''}
-          ${S.me.plan_detail?.renewal_short && S.me.plan_detail?.status !== 'grace' ? row('Renewal', `<b class="warn">Your balance won't cover it on ${dayMonth(S.me.plan_detail.renewal_short)}</b>`, `<a class="pill light sm" href="${DEPOSIT_URL}">Add funds</a>`) : ''}
-          ${S.me.plan_detail?.ends_at ? row('Ends', `<b class="warn">${dayMonth(S.me.plan_detail.ends_at)}</b>`, `<button class="pill light sm" type="button" data-set="plan-resume">Keep my plan</button>`) : ''}
-          ${S.me.plan_detail?.renews_at && S.me.plan !== 'free' && !S.me.plan_detail?.ends_at && !S.me.plan_detail?.lifetime ? row('Renews', `<b>${dayMonth(S.me.plan_detail.renews_at)}</b>`, card && setMode !== 'plan-cancel' ? `<button class="pill line sm" type="button" data-set="plan-cancel">Cancel</button>` : '') : ''}
-          ${card && setMode === 'plan-cancel' && !S.me.plan_detail?.ends_at ? `<li class="kv-form"><p class="plain">Your card won't be charged again. ${PLAN[S.me.plan]} stays until ${dayMonth(S.me.plan_detail.renews_at)}, then the account moves to Free.</p><div class="acts"><button class="pill danger md" type="button" data-set="plan-cancel-ok">Cancel plan</button><button class="pill line md" type="button" data-set="">Keep it</button></div></li>` : ''}
-          ${S.me.storage ? row('Storage', meter()) : ''}
+      ${planSummary()}
+      ${
+        S.me.storage
+          ? group(
+              'h-stor',
+              'Storage',
+              `<ul class="kv">
+          ${row('Storage', meter())}
           ${boxFull ? `<li class="impnote">${wall('storage', 'Your mailbox is full. Delete some mail or move to a bigger plan.', again)}</li>` : ''}
-          ${row('Balance', `<b class="strong">${usd(S.me.balance_usd)}</b>`, `<a class="pill line sm" href="${DEPOSIT_URL}">Add funds</a>`)}
         </ul>`,
-        { sr: true },
-      )}
+              { sr: true },
+            )
+          : ''
+      }
       ${
         S.activity?.rows?.length
           ? group(
@@ -8167,14 +9146,67 @@ function drawSettings(sec) {
             )
           : ''
       }
-      ${sendingGroup(sentToday && S.me.sending.tier !== 'hold' ? wall('sending', `That's the most mail for a day (${S.me.sending.messages}). Try again tomorrow.`, again) : '')}
+      ${sendingGroup(sentToday && S.me.sending.tier !== 'hold' ? wall('sending', `That's the most mail for a day (${S.me.sending.messages}). Try again tomorrow.`, again) : '', btn)}
+      ${
+        S.me.plan !== 'free'
+          ? group(
+              'h-inv',
+              'Invites',
+              `<ul class="kv">
+          ${row('Invite a friend', `<b>${S.me.invites_left ? '1 this month' : 'Used this month'}</b>`, S.me.invites_left ? btn('invite', 'Make a link') : '', 'Their free account can send from day one. If it is suspended for abuse in its first 90 days, your invites pause.')}
+          ${(S.invites || [])
+            .filter(i => !i.used)
+            .map(i =>
+              row(
+                'Unused link',
+                `<b class="strong long">${esc(i.link)}</b>`,
+                `<button class="pill line sm" type="button" data-copy="${esc(i.link)}">Copy</button>`,
+              ),
+            )
+            .join('')}
+        </ul>`,
+            )
+          : ''
+      }
+      ${group(
+        'h-inc',
+        `Included with ${planName()}`,
+        `<ul class="kv">
+          ${row('Aliases', `<b>${ofLim(S.me.alias_count, S.me.alias_limit, 'aliases')}</b>`, '<a class="pill line sm" href="#/aliases">Manage</a>')}
+          ${extras ? row('Extra addresses', `<b>${extras.length} of ${S.me.address_limit}</b>`, '<a class="pill line sm" href="#/settings/addresses">Manage</a>') : ''}
+          ${doms ? row('Custom domains', `<b>${ofLim(doms.length, S.me.domain_limit, 'domains')}</b>`, '<a class="pill line sm" href="#/settings/domains">Manage</a>') : ''}
+        </ul>`,
+      )}
+      ${
+        S.me.early_offer
+          ? group(
+              'h-early',
+              'Early supporter',
+              `<ul class="kv">${row('Paid once, for life', `<b>$${esc(S.me.early_offer.price)}</b>`, `<a class="pill line sm" href="${siteUrl('/pricing/early/')}">See it</a>`, `Everything in foldoy+ with ${esc(S.me.early_offer.storage)}${S.me.early_offer.domain ? ` and @${esc(S.me.early_offer.domain)} addresses` : ''}`)}</ul>`,
+            )
+          : ''
+      }`,
+    invite: () => `
+      ${
+        S.me.invite?.share
+          ? `<section class="psum invp" aria-labelledby="h-invp">
+        <div class="psum-box">
+          <h3 class="psum-name" tabindex="-1" id="h-invp">You keep ${esc(S.me.invite.share)}% of what your friends pay</h3>
+          <p class="psum-terms">For ${esc(S.me.invite.what || 'foldoy+ or Polar')}${S.me.invite.span ? `, in their ${esc(S.me.invite.span)}` : ', for as long as they pay'}. They sign up through your link.</p>
+          <p class="psum-note">Each share is added to your balance as credit ${esc(String(S.me.invite.hold_days))} days after the payment${S.me.invite.hold_card ? ` (${esc(String(S.me.invite.hold_card))} days after a card payment)` : ''}.${S.me.invite.payout.open ? ' A share from a crypto payment can also be paid to you in Monero.' : ''} You see the amounts, never their mail.</p>
+          <p class="psum-when invp-link">${esc(S.me.invite.link)}</p>
+          <div class="psum-acts"><button class="pill light md" type="button" data-copy="${esc(S.me.invite.link)}">Copy your link</button><a class="pill line md" href="${siteUrl('/terms/')}">The rule in full</a></div>
+        </div>
+      </section>`
+          : ''
+      }
       ${
         S.me.invite
           ? group(
               'h-ref',
-              'Invite link',
+              S.me.invite.share ? 'Your rewards' : 'Invite link',
               `<ul class="kv">
-          ${row('Your link', `<b class="strong long">${esc(S.me.invite.link)}</b>`, `<button class="pill line sm" type="button" data-copy="${esc(S.me.invite.link)}">Copy</button>`, S.me.invite.share ? `You keep ${esc(S.me.invite.share)}% of what a friend pays for foldoy+ or Polar in their first year. It is added to your balance ${esc(String(S.me.invite.hold_days))} days after each payment${S.me.invite.payout.open ? ', as credit or paid to you in Monero' : ''}. You see the amounts, never their mail.` : `When someone signs up through it and deposits $${esc(S.me.invite.min)} in crypto, you get $${esc(S.me.invite.bonus)}${S.me.invite.payout.open ? ', once per person: as credit, or paid to you in Monero.' : ' of credit, once per person.'}`)}
+          ${S.me.invite.share ? '' : row('Your link', `<b class="strong long">${esc(S.me.invite.link)}</b>`, `<button class="pill line sm" type="button" data-copy="${esc(S.me.invite.link)}">Copy</button>`, S.me.invite.share ? `You keep ${esc(S.me.invite.share)}% of what a friend pays for ${esc(S.me.invite.what || 'foldoy+ or Polar')}${S.me.invite.span ? ` in their ${esc(S.me.invite.span)}` : S.me.invite.what ? '' : ' in their first year'}. It is added to your balance ${esc(String(S.me.invite.hold_days))} days after each payment${S.me.invite.payout.open ? ', as credit or paid to you in Monero' : ''}. You see the amounts, never their mail.` : `When someone signs up through it and deposits $${esc(S.me.invite.min)} in crypto, you get $${esc(S.me.invite.bonus)}${S.me.invite.payout.open ? ', once per person: as credit, or paid to you in Monero.' : ' of credit, once per person.'}`)}
           ${row('Friends who joined', `<b>${esc(String(S.me.invite.joined))}</b>`, '')}
           ${row('Reward earned', `<b>$${esc(S.me.invite.earned)}</b>`, '')}
           ${S.me.invite.share && +S.me.invite.waiting ? row('On its way', `<b>$${esc(S.me.invite.waiting)}</b>`, '') : ''}
@@ -8204,44 +9236,14 @@ function drawSettings(sec) {
         </ul>`,
             )
           : ''
-      }
-      ${
-        S.me.plan !== 'free'
-          ? group(
-              'h-inv',
-              'Invites',
-              `<ul class="kv">
-          ${row('Invite a friend', `<b>${S.me.invites_left ? '1 this month' : 'Used this month'}</b>`, S.me.invites_left ? btn('invite', 'Make a link') : '', 'Their free account can send from day one. If it is suspended for abuse in its first 90 days, your invites pause.')}
-          ${(S.invites || [])
-            .filter(i => !i.used)
-            .map(i =>
-              row(
-                'Unused link',
-                `<b class="strong long">${esc(i.link)}</b>`,
-                `<button class="pill line sm" type="button" data-copy="${esc(i.link)}">Copy</button>`,
-              ),
-            )
-            .join('')}
-        </ul>`,
-            )
-          : ''
-      }
-      ${group(
-        'h-inc',
-        `Included with ${PLAN[S.me.plan]}`,
-        `<ul class="kv">
-          ${row('Aliases', `<b>${ofLim(S.me.alias_count, S.me.alias_limit, 'aliases')}</b>`, '<a class="pill line sm" href="#/aliases">Manage</a>')}
-          ${extras ? row('Extra addresses', `<b>${extras.length} of ${S.me.address_limit}</b>`, '<a class="pill line sm" href="#/settings/addresses">Manage</a>') : ''}
-          ${doms ? row('Custom domains', `<b>${ofLim(doms.length, S.me.domain_limit, 'domains')}</b>`, '<a class="pill line sm" href="#/settings/domains">Manage</a>') : ''}
-        </ul>`,
-      )}`,
+      }`,
     addresses: () => `
       ${group(
         'h-al',
         'Aliases',
         `<ul class="kv">
           ${S.me.primary_address ? row('Your @foldoy.com address', `<b class="strong long">${esc(S.me.primary_address)}</b>`, `<button class="pill line sm" type="button" data-copy="${esc(S.me.primary_address)}">Copy</button>`) : ''}
-          ${S.me.can_claim_address && setMode !== 'claim' ? row('Your @foldoy.com address', '', btn('claim', 'Claim', 'light'), `Comes with ${PLAN[S.me.plan]}. ${esc(S.me.address)} keeps working.`) : ''}
+          ${S.me.can_claim_address && setMode !== 'claim' ? row('Your @foldoy.com address', '', btn('claim', 'Claim', 'light'), `Comes with ${planName()}. ${esc(S.me.address)} keeps working.`) : ''}
           ${row('Your address', `<b class="strong long">${esc(S.me.address)}</b>`, `<button class="pill line sm" type="button" data-copy="${esc(S.me.address)}">Copy</button>`)}
           ${row('Aliases', `<b>${ofLim(S.me.alias_count, S.me.alias_limit, 'aliases')}</b>`, '<a class="pill line sm" href="#/aliases">Manage</a>')}
         </ul>`,
@@ -8272,7 +9274,7 @@ function drawSettings(sec) {
         </form>`
             : ''
         }`,
-              { lede: `${extras.length} of ${S.me.address_limit} on ${PLAN[S.me.plan]}.` },
+              { lede: `${extras.length} of ${S.me.address_limit} on ${planName()}.` },
             )}
         ${extras.some(a => a.held) ? held : ''}
         ${setMode !== 'addr-add' && extras.length < S.me.address_limit ? `<div class="a-acts"><button class="pill line md" type="button" data-set="addr-add">Add an address</button></div>` : ''}`
@@ -8281,7 +9283,7 @@ function drawSettings(sec) {
     domains: () => {
       if (!doms) {
         return `${group('h-dom', 'Custom domains', '', { lede: 'Mail to the addresses you add on your own domain, like you@yourname.com, arrives in this mailbox.' })}
-          ${wall('domains', `${PLAN[S.me.plan]} has no custom domains.`, again)}`;
+          ${wall('domains', `${planText()} has no custom domains.`, again)}`;
       }
       const open = doms.find(x => x.id === openDom);
       const sub = d =>
@@ -8376,7 +9378,7 @@ function drawSettings(sec) {
         }`,
         {
           sr: true,
-          lede: `${ofLim(doms.length, S.me.domain_limit, 'domains')} on ${PLAN[S.me.plan]}.`,
+          lede: `${ofLim(doms.length, S.me.domain_limit, 'domains')} on ${planName()}.`,
         },
       )}
       ${doms.some(d => d.held) ? held : ''}
@@ -8688,7 +9690,7 @@ function drawSettings(sec) {
       <h1 tabindex="-1" id="seth">Settings</h1>
     </div>
     <div class="rows srows" role="list">${[
-      ['Account', ['account', 'plan', 'addresses', 'domains']],
+      ['Account', ['account', 'plan', 'invite', 'addresses', 'domains']],
       ['Mail', ['mail', 'screener', 'appearance', 'apps', 'install']],
       ['Privacy and security', ['security', 'privacy', 'pgp']],
       ['Moving your mail', ['import', 'switch', 'export']],
@@ -9103,12 +10105,22 @@ function drawSettings(sec) {
   }
   const addrf = $('#addrf');
   if (addrf) {
+    const veil = S.me.plan === 'polar' || S.me.plan === 'early';
+    const addrDoms = [
+      ...new Set([
+        ...(veil ? ['veil.no'] : []),
+        ...FREE_DOMAINS.filter(
+          d => d !== 'veil.no' && (!CLOSED_DOMAINS.includes(d) || PLUS_DOMAINS.includes(d)),
+        ),
+        ...Object.keys(PLAN_DOMAINS).filter(d => (PLAN_DOMAINS[d].plans || []).includes(S.me.plan)),
+      ]),
+    ];
     const ap = picker($('#addrpick'), {
-      domains: ['veil.no', ...FREE_DOMAINS.filter(d => d !== 'veil.no')].map(d => ({
+      domains: addrDoms.map(d => ({
         d,
         plan: '',
       })),
-      domain: 'veil.no',
+      domain: addrDoms[0],
       placeholder: 'name',
       label: 'Address name',
     });
@@ -9296,11 +10308,16 @@ function drawSettings(sec) {
         $('#pwerr').textContent = why;
         return;
       }
-      const was = pgp.deviceKey();
+      const was = pgp.deviceKey(),
+        kept = S.me.device_kept;
       try {
         await account.changePassword($('#pwc').value, $('#pwn').value, S.me, tfa());
         idx.rewrap(was, pgp.deviceKey());
-        toast('Password changed');
+        toast(
+          kept
+            ? 'Password changed. This device asks for the new one next time.'
+            : 'Password changed',
+        );
         setMode = null;
         showSettings();
       } catch (x) {
@@ -9739,14 +10756,22 @@ document.addEventListener('click', async e => {
       }
       return;
     }
-    if (t.dataset.set === 'plan-cancel-ok' || t.dataset.set === 'plan-resume') {
+    if (['plan-cancel-ok', 'plan-resume', 'plan-drop'].includes(t.dataset.set)) {
       try {
-        S.me = t.dataset.set === 'plan-resume' ? await api.resumePlan() : await api.cancelPlan();
+        const what = t.dataset.set;
+        S.me =
+          what === 'plan-resume'
+            ? await api.resumePlan()
+            : what === 'plan-drop'
+              ? await api.dropPick()
+              : await api.cancelPlan();
         setMode = null;
         toast(
-          t.dataset.set === 'plan-resume'
+          what === 'plan-resume'
             ? 'Your plan goes on renewing'
-            : 'Cancelled. Nothing more is charged',
+            : what === 'plan-drop'
+              ? 'The pick is dropped'
+              : 'Cancelled. Nothing more is charged',
         );
       } catch (x) {
         toast(x.message);
@@ -9993,8 +11018,18 @@ document.addEventListener('click', async e => {
   if (a === 'memenu') return;
   if (a === 'copyaddr') return copyAddr();
   if (a === 'rail-close') return closeRail();
+  if (a === 'lockdevice') {
+    try {
+      await account.lockDevice(S.me);
+      toast('This device asks for your password next time');
+    } catch (x) {
+      toast(x.message);
+    }
+    return showSettings();
+  }
   if (a === 'lock') {
     pgp.lockTab();
+    forgetRead();
     mail.forgetText();
     toast('Your key is unloaded');
     S.key = '';

@@ -88,14 +88,26 @@ export async function derive(password, kdf) {
       ),
     ),
   );
+  const wrap = await wrapPair(hk, 'foldoy wrap');
+  return { auth, wrap };
+}
+const twins = new WeakMap();
+const hkdfOf = info => ({
+  name: 'HKDF',
+  hash: 'SHA-256',
+  salt: new Uint8Array(0),
+  info: enc(info),
+});
+async function wrapPair(hk, info) {
   const wrap = await crypto.subtle.deriveKey(
-    { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: enc('foldoy wrap') },
+    hkdfOf(info),
     hk,
     { name: 'AES-GCM', length: 256 },
     false,
     ['encrypt', 'decrypt'],
   );
-  return { auth, wrap };
+  twins.set(wrap, { hk, info });
+  return wrap;
 }
 export const authFor = async (password, kdf) => (await derive(password, kdf)).auth;
 async function seal(wrap, bytes) {
@@ -107,10 +119,50 @@ async function seal(wrap, bytes) {
     iv: b64(iv),
   };
 }
-async function open(wrap, k) {
-  return new Uint8Array(
-    await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(k.iv) }, wrap, unb64(k.wrapped_key)),
+const KEY_V2 = [0x66, 0x6b, 0x02, 0x00];
+let keyAad = false;
+export const setKeyAad = on => {
+  keyAad = on === true;
+};
+const fpHex = f =>
+  String(f || '')
+    .toLowerCase()
+    .replace(/[^0-9a-f]/g, '');
+const keyLabel = fp => enc(`foldoy key v2\n${fpHex(fp)}`);
+async function sealKey(wrap, priv, rowFp = null) {
+  if (!keyAad || (rowFp !== null && fpHex(rowFp) !== fpHex(priv.getFingerprint())))
+    return seal(wrap, priv.write());
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(
+    await crypto.subtle.encrypt(
+      { name: 'AES-GCM', iv, additionalData: keyLabel(priv.getFingerprint()) },
+      wrap,
+      priv.write(),
+    ),
   );
+  const out = new Uint8Array(KEY_V2.length + ct.length);
+  out.set(KEY_V2);
+  out.set(ct, KEY_V2.length);
+  return { wrapped_key: b64(out), iv: b64(iv) };
+}
+async function open(wrap, k) {
+  const raw = unb64(k.wrapped_key),
+    iv = unb64(k.iv);
+  if (
+    raw.length > KEY_V2.length + 16 &&
+    KEY_V2.every((x, i) => raw[i] === x) &&
+    fpHex(k.fingerprint)
+  )
+    try {
+      return new Uint8Array(
+        await crypto.subtle.decrypt(
+          { name: 'AES-GCM', iv, additionalData: keyLabel(k.fingerprint) },
+          wrap,
+          raw.subarray(KEY_V2.length),
+        ),
+      );
+    } catch {}
+  return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, wrap, raw));
 }
 async function gen(address) {
   const o = await load();
@@ -126,12 +178,12 @@ export async function newAccountKey(address, password) {
   const kdf = newKdf();
   const { auth, wrap } = await derive(password, kdf);
   const { privateKey, publicKey } = await gen(address);
-  ring = [{ id: null, alias: null, priv: privateKey }];
+  ring = [{ id: null, alias: null, priv: privateKey, fp: privateKey.getFingerprint() }];
   wrapKey = wrap;
   return {
     auth,
     kdf,
-    key: { public_key: publicKey.armor(), ...(await seal(wrap, privateKey.write())) },
+    key: { public_key: publicKey.armor(), ...(await sealKey(wrap, privateKey)) },
     fingerprint: fmt(publicKey.getFingerprint()),
   };
 }
@@ -139,15 +191,15 @@ export async function newWrappedKey(address, recPub) {
   if (opening) await opening;
   if (!wrapKey) throw new Error('Your key is not loaded on this device.');
   const { privateKey, publicKey } = await gen(address);
-  ring.push({ id: null, alias: address, priv: privateKey });
+  ring.push({ id: null, alias: address, priv: privateKey, fp: privateKey.getFingerprint() });
   return {
     public_key: publicKey.armor(),
-    ...(await seal(wrapKey, privateKey.write())),
+    ...(await sealKey(wrapKey, privateKey)),
     ...(recPub ? { rcopy: await copyOf(privateKey, recPub) } : {}),
   };
 }
 async function sameKey(o, priv, public_key) {
-  if (!public_key) return true;
+  if (typeof public_key !== 'string' || !public_key.trim()) return false;
   try {
     return priv.getFingerprint() === (await o.readKey({ armoredKey: public_key })).getFingerprint();
   } catch {
@@ -162,7 +214,7 @@ async function openKeys(wrap, keys) {
     try {
       const priv = await o.readPrivateKey({ binaryKey: await open(wrap, k) });
       if (await sameKey(o, priv, k.public_key))
-        out.push({ id: k.id, alias: k.alias || null, priv });
+        out.push({ id: k.id, alias: k.alias || null, priv, fp: k.fingerprint || '' });
     } catch {}
   }
   if (!out.some(k => !k.alias) && (keys || []).some(k => !k.alias && k.kind !== 'own' && !k.stale))
@@ -181,7 +233,7 @@ export async function rewrapAll(password) {
   const kdf = newKdf();
   const { auth, wrap } = await derive(password, kdf);
   const keys = [];
-  for (const k of ring) keys.push({ id: k.id, ...(await seal(wrap, k.priv.write())) });
+  for (const k of ring) keys.push({ id: k.id, ...(await sealKey(wrap, k.priv, k.fp ?? '')) });
   wrapKey = wrap;
   return { auth, kdf, keys };
 }
@@ -190,11 +242,14 @@ export async function newMainKey(address, password, kdf) {
   if (opening) await opening;
   const { auth, wrap } = await derive(password, kdf);
   const { privateKey, publicKey } = await gen(address);
-  ring = [{ id: null, alias: null, priv: privateKey }, ...ring.filter(k => k.alias)];
+  ring = [
+    { id: null, alias: null, priv: privateKey, fp: privateKey.getFingerprint() },
+    ...ring.filter(k => k.alias),
+  ];
   wrapKey = wrap;
   return {
     auth,
-    key: { public_key: publicKey.armor(), ...(await seal(wrap, privateKey.write())) },
+    key: { public_key: publicKey.armor(), ...(await sealKey(wrap, privateKey)) },
   };
 }
 export async function contactId(address) {
@@ -209,7 +264,12 @@ export async function contactId(address) {
 }
 export const ownLoaded = () => extra.length > 0;
 export const lockTab = () => {
+  epoch++;
+  opening = null;
+  ring = [];
+  wrapKey = null;
   extra = [];
+  rowMem.clear();
 };
 export function setIds(keys) {
   for (const k of ring) {
@@ -241,12 +301,149 @@ const txIn = async (store, mode, fn) => {
   });
 };
 const tx = (mode, fn) => txIn('wrap', mode, fn);
-export async function remember(address) {
-  if (wrapKey) await tx('readwrite', s => s.put(wrapKey, address)).catch(() => {});
+let devChoice = false;
+export const setDeviceChoice = on => {
+  devChoice = on === true;
+};
+let devSecret = null,
+  devOnce = false;
+export const setDeviceSecret = (v, once = false) => {
+  devSecret = typeof v === 'string' && v.length >= 40 ? v : null;
+  devOnce = !!devSecret && once === true;
+};
+const HANDOFF = 'foldoy-handoff',
+  HANDOFF_MS = 10 * 60e3;
+const handoffDrop = () => {
+  try {
+    sessionStorage.removeItem(HANDOFF);
+  } catch {}
+};
+const handoffTake = () => {
+  let h = null;
+  try {
+    h = JSON.parse(sessionStorage.getItem(HANDOFF) || 'null');
+  } catch {}
+  handoffDrop();
+  return h;
+};
+const deviceLabel = address => enc(`foldoy device v1\n${String(address).toLowerCase()}`);
+async function sealingKey(address, secret = devSecret) {
+  const hk = await crypto.subtle.importKey('raw', unb64(secret), 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: deviceLabel(address) },
+    hk,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['wrapKey', 'unwrapKey'],
+  );
 }
+const dropWrap = address =>
+  soon(
+    tx('readwrite', s => s.delete(address)),
+    3000,
+  );
+async function readWrap(address) {
+  const h = handoffTake(),
+    once = devOnce ? devSecret : null;
+  if (devOnce) setDeviceSecret(null);
+  if (
+    h &&
+    once &&
+    h.a === String(address).toLowerCase() &&
+    Date.now() - h.t < HANDOFF_MS &&
+    h.t <= Date.now()
+  )
+    try {
+      return await crypto.subtle.unwrapKey(
+        'raw',
+        unb64(h.blob),
+        await sealingKey(address, once),
+        { name: 'AES-GCM', iv: unb64(h.iv), additionalData: deviceLabel(address) },
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt'],
+      );
+    } catch {}
+  const r = await tx('readonly', s => s.get(address));
+  if (!r) return null;
+  if (r.v !== 2) {
+    if (r.type !== 'secret') return null;
+    if (!devChoice) return r;
+    await dropWrap(address);
+    return devSecret ? r : null;
+  }
+  if (!devSecret) {
+    if (devChoice) await dropWrap(address);
+    return null;
+  }
+  try {
+    return await crypto.subtle.unwrapKey(
+      'raw',
+      r.blob,
+      await sealingKey(address),
+      { name: 'AES-GCM', iv: r.iv, additionalData: deviceLabel(address) },
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt'],
+    );
+  } catch {
+    if (devChoice) await dropWrap(address);
+    return null;
+  }
+}
+export async function dropDevice(address) {
+  setDeviceSecret(null);
+  handoffDrop();
+  await dropWrap(address);
+}
+export async function remember(address) {
+  if (!wrapKey) return;
+  const twin = twins.get(wrapKey);
+  twins.delete(wrapKey);
+  if (!devSecret) {
+    if (devChoice) await dropWrap(address);
+    else await tx('readwrite', s => s.put(wrapKey, address)).catch(() => {});
+    return;
+  }
+  if (!twin) return;
+  try {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const once = await crypto.subtle.deriveKey(
+      hkdfOf(twin.info),
+      twin.hk,
+      { name: 'AES-GCM', length: 256 },
+      true,
+      ['encrypt', 'decrypt'],
+    );
+    const blob = await crypto.subtle.wrapKey('raw', once, await sealingKey(address), {
+      name: 'AES-GCM',
+      iv,
+      additionalData: deviceLabel(address),
+    });
+    if (devOnce) {
+      await dropWrap(address);
+      try {
+        sessionStorage.setItem(
+          HANDOFF,
+          JSON.stringify({
+            a: String(address).toLowerCase(),
+            iv: b64(iv),
+            blob: b64(new Uint8Array(blob)),
+            t: Date.now(),
+          }),
+        );
+      } catch {}
+      return;
+    }
+    await tx('readwrite', s => s.put({ v: 2, iv, blob }, address));
+  } catch {}
+}
+export let wrapOpenMs = null;
 export async function restore(address, keys) {
   try {
-    const w = await tx('readonly', s => s.get(address));
+    const t = performance.now();
+    const w = await readWrap(address);
+    wrapOpenMs = performance.now() - t;
     if (!w) return false;
     await unlockAll(w, keys);
     return true;
@@ -257,7 +454,9 @@ export async function restore(address, keys) {
 export async function restoreWrap(address, keys) {
   let w;
   try {
-    w = await tx('readonly', s => s.get(address));
+    const t = performance.now();
+    w = await readWrap(address);
+    wrapOpenMs = performance.now() - t;
   } catch {
     return false;
   }
@@ -310,6 +509,7 @@ const soon = (p, ms) =>
   Promise.race([Promise.resolve(p).catch(() => {}), new Promise(r => setTimeout(r, ms))]);
 export async function forget(address) {
   epoch++;
+  handoffDrop();
   opening = null;
   ring = [];
   wrapKey = null;
@@ -327,6 +527,7 @@ export async function forget(address) {
 }
 export async function forgetAll() {
   epoch++;
+  handoffDrop();
   opening = null;
   ring = [];
   wrapKey = null;
@@ -384,7 +585,10 @@ export async function pinSet(account, name, value) {
   try {
     const id = await pinId(account, name);
     await txIn('pins', 'readwrite', s => s.put(value, id));
-  } catch {}
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 const rowMem = new Map();
@@ -576,12 +780,18 @@ export async function encryptMail(
   const self = (from && ring.find(k => k.alias === from)?.priv) || acct();
   if (self) keys.push(self.toPublic());
   const b = 'fp' + b64(crypto.getRandomValues(new Uint8Array(12))).replace(/[^A-Za-z0-9]/g, '');
+  const inline = html ? files.filter(f => safeCid(f.cid)) : [];
+  const part = (f, cid) =>
+    `Content-Type: ${safeType(f.type)}; name="${mimeName(f.name)}"\r\nContent-Disposition: ${cid ? 'inline' : 'attachment'}; filename="${mimeName(f.name)}"\r\n${cid ? `Content-ID: <${cid}>\r\n` : ''}Content-Transfer-Encoding: base64\r\n\r\n${b64(f.bytes).replace(/(.{76})/g, '$1\r\n')}`;
   const atts = files
-    .map(
-      f =>
-        `\r\n--${b}\r\nContent-Type: ${safeType(f.type)}; name="${mimeName(f.name)}"\r\nContent-Disposition: attachment; filename="${mimeName(f.name)}"\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64(f.bytes).replace(/(.{76})/g, '$1\r\n')}`,
-    )
+    .filter(f => !inline.includes(f))
+    .map(f => `\r\n--${b}\r\n${part(f)}`)
     .join('');
+  let main = toMime({ text, html });
+  if (inline.length) {
+    const r = 'fr' + b64(crypto.getRandomValues(new Uint8Array(9))).replace(/[^A-Za-z0-9]/g, '');
+    main = `Content-Type: multipart/related; boundary="${r}"; type="multipart/alternative"\r\n\r\n--${r}\r\n${main}\r\n${inline.map(f => `--${r}\r\n${part(f, safeCid(f.cid))}\r\n`).join('')}--${r}--\r\n`;
+  }
   const bccLine = bcc.length
     ? `Bcc: ${bcc
         .map(a =>
@@ -592,7 +802,7 @@ export async function encryptMail(
         .filter(Boolean)
         .join(', ')}\r\n`
     : '';
-  const inner = `Content-Type: multipart/mixed; boundary="${b}"; protected-headers="v1"\r\nSubject: ${(subject || '').replace(/[\r\n]+/g, ' ')}\r\n${bccLine}\r\n--${b}\r\n${toMime({ text, html })}${atts}\r\n--${b}--\r\n`;
+  const inner = `Content-Type: multipart/mixed; boundary="${b}"; protected-headers="v1"\r\nSubject: ${(subject || '').replace(/[\r\n]+/g, ' ')}\r\n${bccLine}\r\n--${b}\r\n${main}${atts}\r\n--${b}--\r\n`;
   return o.encrypt({
     message: await o.createMessage({ text: inner }),
     encryptionKeys: keys,
@@ -600,6 +810,7 @@ export async function encryptMail(
     ...(hide ? { wildcard: true } : {}),
   });
 }
+export const safeCid = c => (/^[A-Za-z0-9._-]{1,64}@[A-Za-z0-9.-]{1,64}$/.test(c || '') ? c : null);
 const safeType = t => (/^[\w.+-]+\/[\w.+-]+$/.test(t || '') ? t : 'application/octet-stream');
 const mimeName = n =>
   String(n || 'file')
@@ -747,9 +958,19 @@ function param(h, name) {
     h.match(new RegExp(`\\b${name}=([^;\\s]+)`, 'i'));
   return q ? decodeWords(q[1]) : undefined;
 }
+export const MIME_DEPTH = 12;
+export const MIME_PARTS = 500;
 export function mime(raw) {
+  if (typeof raw !== 'string') raw = raw == null ? '' : String(raw);
   const out = { text: null, html: null, subject: null, files: [], bcc: null };
-  const walk = (part, top) => {
+  let parts = 0,
+    over = false;
+  const walk = (part, top, depth = 0) => {
+    if (over) return;
+    if (depth > MIME_DEPTH || ++parts > MIME_PARTS) {
+      over = true;
+      return;
+    }
     const cut = part.search(/\r?\n\r?\n/);
     const head = cut < 0 ? part : part.slice(0, cut),
       body = cut < 0 ? '' : part.slice(cut).replace(/^\r?\n\r?\n/, '');
@@ -781,7 +1002,7 @@ export function mime(raw) {
       );
       for (let i = 1; i + 1 < seg.length; i += 2) {
         if (seg[i]) break;
-        if (seg[i + 1].trim()) walk(seg[i + 1]);
+        if (seg[i + 1].trim()) walk(seg[i + 1], false, depth + 1);
       }
       return;
     }
@@ -825,7 +1046,20 @@ export function mime(raw) {
   };
   if (!/^[\w-]+:/m.test(raw.split(/\r?\n\r?\n/)[0] || ''))
     return { text: raw, html: null, subject: null, files: [] };
-  walk(raw, true);
+  try {
+    walk(raw, true);
+  } catch {
+    over = true;
+  }
+  if (over)
+    return {
+      text: raw.slice(0, 200000),
+      html: null,
+      subject: out.subject,
+      files: [],
+      bcc: null,
+      capped: true,
+    };
   return out;
 }
 export function toMime({ text, html }) {
@@ -1141,8 +1375,10 @@ export async function wrapOpened(opened, password) {
   const kdf = newKdf();
   const { auth, wrap } = await derive(password, kdf);
   const keys = [];
-  for (const k of opened) keys.push({ id: k.id, ...(await seal(wrap, k.priv.write())) });
-  ring = opened.filter(k => !k.stale).map(k => ({ id: k.id, alias: k.alias, priv: k.priv }));
+  for (const k of opened) keys.push({ id: k.id, ...(await sealKey(wrap, k.priv, k.fp ?? '')) });
+  ring = opened
+    .filter(k => !k.stale)
+    .map(k => ({ id: k.id, alias: k.alias, priv: k.priv, fp: k.fp ?? '' }));
   wrapKey = wrap;
   return { auth, kdf, keys };
 }
@@ -1150,7 +1386,7 @@ export async function rewrapOpened(opened) {
   if (opening) await opening;
   if (!wrapKey) throw new Error('Your key is not loaded on this device.');
   const keys = [];
-  for (const k of opened) keys.push({ id: k.id, ...(await seal(wrapKey, k.priv.write())) });
+  for (const k of opened) keys.push({ id: k.id, ...(await sealKey(wrapKey, k.priv, k.fp ?? '')) });
   return keys;
 }
 export function addToRing(opened) {
@@ -1178,13 +1414,7 @@ async function derivePP(pkey, kdf) {
       ),
     ),
   );
-  const pwrap = await crypto.subtle.deriveKey(
-    { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: enc('foldoy privacy wrap') },
-    hk,
-    { name: 'AES-GCM', length: 256 },
-    false,
-    ['encrypt', 'decrypt'],
-  );
+  const pwrap = await wrapPair(hk, 'foldoy privacy wrap');
   return { pauth, pwrap };
 }
 export const ppAuth = async (pkey, kdf) => (await derivePP(pkey, kdf)).pauth;
@@ -1194,7 +1424,7 @@ export async function ppWrapAll(pkey) {
   const kdf = newKdf();
   const { pauth, pwrap } = await derivePP(pkey, kdf);
   const keys = [];
-  for (const k of ring) keys.push({ id: k.id, ...(await seal(pwrap, k.priv.write())) });
+  for (const k of ring) keys.push({ id: k.id, ...(await sealKey(pwrap, k.priv, k.fp ?? '')) });
   wrapKey = pwrap;
   return { pauth, kdf, keys };
 }
@@ -1204,7 +1434,7 @@ export async function ppUnwrapAll(pkey, ppKdf, password, kdf) {
   const { pauth } = await derivePP(pkey, ppKdf);
   const { auth, wrap } = await derive(password, kdf);
   const keys = [];
-  for (const k of ring) keys.push({ id: k.id, ...(await seal(wrap, k.priv.write())) });
+  for (const k of ring) keys.push({ id: k.id, ...(await sealKey(wrap, k.priv, k.fp ?? '')) });
   return {
     pauth,
     auth,

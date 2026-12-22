@@ -2194,6 +2194,240 @@ body.dock-drag {
   color: var(--ink);
 }
 
+.compose .cfmt button[aria-pressed='true'],
+.compose .cfmt button[aria-expanded='true'] {
+  background: var(--ctl);
+  color: var(--ink);
+}
+.compose .cfmt button u {
+  text-underline-offset: 2px;
+}
+.compose .cfmt .fm-aa {
+  width: auto;
+  min-width: 32px;
+  padding: 0 7px;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.compose .cfmt .fc-bar {
+  opacity: 0.55;
+}
+.fpop {
+  position: fixed;
+  z-index: 60;
+  display: grid;
+  gap: 6px;
+  padding: 6px;
+  border-radius: var(--r-pop);
+  background: var(--pop);
+  box-shadow: var(--shadow-pop);
+  color: var(--ink);
+  font-size: 13px;
+}
+.fpop button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.fpop .fp-list {
+  display: grid;
+  min-width: 196px;
+}
+.fpop .fp-list button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--r);
+  font-size: 14px;
+  text-align: left;
+}
+.fpop .fp-list button span {
+  flex: 1;
+}
+.fpop .fp-list button:hover {
+  background: var(--hover);
+}
+.fpop .fp-list button .i {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  color: var(--ink-2);
+}
+.fpop .fp-list button[aria-checked] .i {
+  visibility: hidden;
+  color: var(--ink);
+}
+.fpop .fp-list button[aria-checked='true'] .i {
+  visibility: visible;
+}
+.fpop .fp-list kbd {
+  font: inherit;
+  font-size: 12px;
+  color: var(--ink-3, var(--ink-2));
+}
+.fpop .fp-seg {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--r);
+  background: var(--ctl);
+}
+.fpop .fp-seg button {
+  display: grid;
+  place-items: center;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: calc(var(--r) - 2px);
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.fpop .fp-seg button:hover {
+  color: var(--ink);
+}
+.fpop .fp-seg button[aria-checked='true'] {
+  background: var(--pop);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ring);
+}
+.fpop .fp-seg .i {
+  width: 17px;
+  height: 17px;
+}
+.fpop.fp-more .fp-acts {
+  padding-top: 4px;
+  border-top: 1px solid var(--k-line, var(--hair));
+}
+.fpop .fp-h {
+  margin: 4px 6px 0;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.fpop .fp-sw {
+  display: grid;
+  grid-template-columns: repeat(6, 26px);
+  gap: 6px;
+  padding: 2px 6px 6px;
+}
+.fpop .fsw {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--sw);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+.fpop .fsw:hover {
+  transform: scale(1.08);
+}
+.fpop .fsw[aria-checked='true'] {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.fpop .fsw-none {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--ring-2);
+}
+.fpop .fsw-none::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 5px;
+  right: 5px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: var(--ink-2);
+  transform: rotate(-45deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .fpop .fsw:hover {
+    transform: none;
+  }
+}
+@media (max-width: 1023px) and (hover: none) {
+  .compose .cfmt {
+    gap: 0;
+  }
+  .compose .cfmt .fsep {
+    display: none;
+  }
+  .compose .cfmt button,
+  .compose .cfmt .fm-aa {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 32px;
+    max-width: 48px;
+    padding: 0;
+  }
+  .fpop .fp-list kbd {
+    display: none;
+  }
+  .compose .cfmt .fm-wide {
+    display: none;
+  }
+}
+@media (min-width: 1024px), (hover: hover) {
+  .fpop .fp-narrow {
+    display: none;
+  }
+}
+.fpop.fp-emoji {
+  width: 300px;
+  max-width: calc(100vw - 16px);
+}
+.fpop .fp-q {
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r);
+  background: var(--ctl);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+.fpop .fp-q:focus {
+  box-shadow: inset 0 0 0 1px var(--ring-2);
+}
+.fpop .fp-emo {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+  max-height: 232px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.fpop .fp-emo button {
+  height: 36px;
+  border-radius: var(--r);
+  font-size: 21px;
+  line-height: 1;
+}
+.fpop .fp-emo button:hover {
+  background: var(--hover);
+}
+.fpop .fp-none {
+  grid-column: 1 / -1;
+  padding: 14px 6px;
+  color: var(--ink-2);
+}
+.fpop.fp-more .fp-acts + .fp-acts {
+  margin-top: -2px;
+}
+.ced img {
+  max-width: 100%;
+  height: auto;
+  vertical-align: bottom;
+}
+.ced [style*='background-color'] {
+  color: #1d1d1f;
+}
+
 @media (min-width: 1024px), (hover: hover) {
   :root[data-look='b'] .reader .who-l1 .who-n {
     flex: 0 1 auto;
@@ -3173,11 +3407,16 @@ body.locked .app .pane {
 }
 .lockst .lockmore {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  gap: 18px;
-  margin-top: 22px;
+  gap: 8px 20px;
+  margin-top: 28px;
   font-size: 13px;
   color: var(--ink-2);
+}
+.lockst .lockmore > * {
+  height: auto;
+  line-height: 20px;
 }
 .lockst .lockmore a,
 .lockst .linkbtn {
@@ -3189,6 +3428,11 @@ body.locked .app .pane {
   padding: 0;
   font: inherit;
   cursor: pointer;
+}
+.lockst .linkbtn:hover:not(:disabled),
+.lockst .lockmore a:hover {
+  background: none;
+  color: var(--ink);
 }
 .lockst .lockdelf {
   max-width: 340px;
@@ -3641,6 +3885,17 @@ body .toast .tx {
 }
 .adm .adm-link:hover {
   text-decoration-color: currentColor;
+}
+.adm button.adm-show {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.adm .adm-vmail {
+  overflow-wrap: anywhere;
 }
 .adm .val .adm-link {
   font-weight: 400;
@@ -4556,6 +4811,260 @@ body .toast .tx {
 .lockst .asknote textarea:focus {
   outline: none;
   box-shadow: inset 0 0 0 1px var(--ring-2);
+}
+
+.lockst.lockways {
+  max-width: 520px;
+}
+.lockst h2 {
+  font-size: 26px;
+  letter-spacing: -0.015em;
+}
+.lockst .lockaddr {
+  margin-top: 8px;
+}
+.lockst .lockwhy {
+  max-width: 460px;
+  margin-inline: auto;
+}
+.lockst .waysq {
+  margin-top: 28px;
+  text-align: start;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.lockst .ways {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin: 28px auto 0;
+  text-align: start;
+}
+.lockst .waysq + .ways {
+  margin-top: 10px;
+}
+.lockst .waypick {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.lockst .wayitem {
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--k-line, var(--hair));
+  transition:
+    background-color var(--t),
+    box-shadow var(--t);
+}
+.lockst .wayopt {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.lockst .wayitem:not(.solo):hover {
+  background: var(--hover);
+}
+.lockst .wo-r {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--mute);
+  transition: box-shadow var(--t);
+}
+.lockst .wo-t {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.lockst .wo-t b {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.lockst .wo-t span {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.lockst .wo-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.lockst .wo-mark .i {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+#way-verify:checked ~ .wayitem[data-way='verify'],
+#way-explain:checked ~ .wayitem[data-way='explain'],
+#way-pay:checked ~ .wayitem[data-way='pay'],
+.lockst .wayitem.solo {
+  background: color-mix(in srgb, var(--ink) 4.5%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 55%, transparent);
+}
+#way-verify:checked ~ .wayitem[data-way='verify'] .wo-r,
+#way-explain:checked ~ .wayitem[data-way='explain'] .wo-r,
+#way-pay:checked ~ .wayitem[data-way='pay'] .wo-r {
+  box-shadow: inset 0 0 0 6px var(--ink);
+}
+#way-verify:focus-visible ~ .wayitem[data-way='verify'],
+#way-explain:focus-visible ~ .wayitem[data-way='explain'],
+#way-pay:focus-visible ~ .wayitem[data-way='pay'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.lockst .wayitem > .way {
+  display: none;
+}
+#way-verify:checked ~ .wayitem[data-way='verify'] > .way,
+#way-explain:checked ~ .wayitem[data-way='explain'] > .way,
+#way-pay:checked ~ .wayitem[data-way='pay'] > .way,
+.lockst .wayitem.solo > .way {
+  display: flex;
+}
+.lockst .wayitem.solo .wayopt {
+  min-height: 0;
+  padding-top: 16px;
+  cursor: default;
+}
+.lockst .way {
+  flex-direction: column;
+  min-width: 0;
+  padding: 0 16px 16px 50px;
+}
+.lockst .wayitem.solo > .way {
+  padding-left: 16px;
+}
+@container (max-width: 400px) {
+  .lockst .way {
+    padding-left: 16px;
+  }
+}
+.lockst {
+  container-type: inline-size;
+}
+.lockst .way .wayp {
+  margin-top: 0;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.lockst .way .wayf {
+  display: contents;
+}
+.lockst .way .wayf[hidden] {
+  display: none;
+}
+.lockst .way .field {
+  height: 40px;
+  margin-top: 10px;
+  border-radius: 8px;
+  background: var(--k-field, var(--plate-2));
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.lockst .way .field:first-child,
+.lockst .way .wayp + .field {
+  margin-top: 10px;
+}
+.lockst .way .field:focus-within {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.lockst .way .field > input {
+  padding: 0 12px;
+  font-size: 14px;
+}
+.lockst .way .uhcode > input {
+  font-size: 16px;
+  letter-spacing: 0.2em;
+  font-variant-numeric: tabular-nums;
+}
+.lockst .way .uhcode > input::placeholder {
+  font-size: 14px;
+  letter-spacing: 0;
+}
+.lockst .way .asknote {
+  width: 100%;
+  margin: 0;
+}
+.lockst .way .wayp + .asknote {
+  margin-top: 10px;
+}
+.lockst .way .asknote textarea {
+  min-height: 84px;
+  margin-top: 0;
+  border-radius: 8px;
+  background: var(--k-field, var(--plate-2));
+  box-shadow: inset 0 0 0 1px var(--hair);
+  font-size: 14px;
+}
+.lockst .way .asknote textarea:focus {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.lockst .way .pledge {
+  max-width: none;
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+.lockst .way .say {
+  order: 1;
+  margin-top: 10px;
+  font-size: 13px;
+}
+.lockst .way .say:empty {
+  display: none;
+}
+.lockst .way .acts,
+body.locked .lockst .way .acts {
+  order: 2;
+  display: block;
+  margin-top: 14px;
+}
+.lockst .way .acts:first-child {
+  margin-top: 0;
+}
+.lockst .way .acts .pill {
+  width: 100%;
+  height: 40px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.lockst .uhsent {
+  margin-top: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.lockst .way .uhkeep {
+  margin-top: 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--mute);
+}
+.lockst .way .uhkeep .linkbtn {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.lockst > .acts {
+  justify-content: center;
 }
 
 @media (min-width: 1024px), (hover: hover) {

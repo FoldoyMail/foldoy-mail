@@ -133,15 +133,30 @@ const TRACKER_PATH =
   /(\/(open|opened|track|tracking|pixel|beacon|wf\/open|e\/o|o\.gif|t\.gif)[\/._?]|[?&](utm_|mc_eid=|_hsenc=))/i;
 const LINK_TAGS =
   /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|yclid|igshid|mc_cid|mc_eid|_hsenc|_hsmi|mkt_tok|vero_id|oly_enc_id|oly_anon_id|ck_subscriber_id|s_cid|trk|trkCampaign)$/i;
+const TINY = /^[0-2](\.\d*)?px$|^0+(\.0*)?$/;
+function hiddenByStyle(style) {
+  for (const decl of String(style).toLowerCase().split(';')) {
+    const i = decl.indexOf(':');
+    if (i < 0) continue;
+    const p = decl.slice(0, i).trim(),
+      v = decl
+        .slice(i + 1)
+        .replace(/!\s*important\s*$/, '')
+        .trim();
+    if (
+      (p === 'display' && v === 'none') ||
+      (p === 'visibility' && v === 'hidden') ||
+      (p === 'opacity' && /^0*(\.0*)?%?$/.test(v) && v !== '') ||
+      (/^(max-)?(width|height)$/.test(p) && TINY.test(v))
+    )
+      return true;
+  }
+  return false;
+}
 function isTracker(node, src) {
   const w = parseInt(node.getAttribute('width') || '', 10),
     h = parseInt(node.getAttribute('height') || '', 10);
-  const st = (node.getAttribute('style') || '').toLowerCase().replace(/\s/g, '');
-  if (
-    (w >= 0 && w <= 2) ||
-    (h >= 0 && h <= 2) ||
-    /display:none|visibility:hidden|(width|height):[0-2]px|opacity:0(;|$)/.test(st)
-  )
+  if ((w >= 0 && w <= 2) || (h >= 0 && h <= 2) || hiddenByStyle(node.getAttribute('style') || ''))
     return true;
   try {
     const u = new URL(src.startsWith('//') ? 'https:' + src : src);
@@ -166,30 +181,53 @@ export function untag(href) {
   }
 }
 const REMOTE = /^(https?:|\/\/)/i;
+const LOADS = /url\(|image\(|image-set\(|cross-fade\(|element\(|expression\(|src\(/i;
 
+const COLOUR = /^(#[0-9a-f]{3,8}|[a-z]{3,30}|(rgba?|hsla?)\([0-9a-z\s.,%/+-]*\))$/i;
+function bgColour(val) {
+  const words = [];
+  let depth = 0,
+    w = '';
+  for (const ch of val) {
+    if (ch === '(') depth++;
+    if (ch === ')') depth = Math.max(0, depth - 1);
+    if (depth === 0 && (/\s/.test(ch) || ch === ',' || ch === '/')) {
+      if (w) words.push(w);
+      w = '';
+      if (ch === ',') words.length = 0;
+    } else w += ch;
+  }
+  if (w) words.push(w);
+  if (depth) return '';
+  const ok = c =>
+    COLOUR.test(c) &&
+    (typeof CSS === 'undefined' || typeof CSS.supports !== 'function' || CSS.supports('color', c));
+  return words.filter(ok).pop() || '';
+}
 function cleanStyle(v) {
   const out = [];
   for (const decl of String(v).split(';')) {
     const i = decl.indexOf(':');
     if (i < 0) continue;
-    const prop = decl.slice(0, i).trim().toLowerCase(),
+    let prop = decl.slice(0, i).trim().toLowerCase(),
       val = decl.slice(i + 1).trim();
+    if (val.includes('\\')) continue;
+    if (prop === 'background') {
+      const imp = /!\s*important\s*$/i.test(val);
+      const c = bgColour(val.replace(/!\s*important\s*$/i, ''));
+      if (!c) continue;
+      prop = 'background-color';
+      val = c + (imp ? ' !important' : '');
+    }
     const low = val.toLowerCase();
-    if (
-      !STYLE.has(prop) ||
-      low.includes('url(') ||
-      low.includes('expression(') ||
-      low.includes('@import') ||
-      val.includes('\\')
-    )
-      continue;
+    if (!STYLE.has(prop) || LOADS.test(low) || low.includes('@import')) continue;
     out.push(`${prop}: ${val}`);
   }
   return out.join('; ');
 }
 
 const SHEET_PREFIX =
-  /^(margin|padding|border|font|text-decoration|text-|list-style-type|outline-(color|style|width)$|overflow|min-|max-|background-color$)/;
+  /^(?:(?:margin|padding|border|font|overflow)(?:-[a-z-]+)?|(?:text|min|max)-[a-z-]+|list-style-type|outline-(?:color|style|width)|background-color)$/;
 const SHEET_EXTRA = new Set([
   'float',
   'clear',
@@ -206,7 +244,6 @@ const SHEET_EXTRA = new Set([
 const sheetProp = p =>
   (STYLE.has(p) || SHEET_EXTRA.has(p) || SHEET_PREFIX.test(p)) &&
   !/image|source|^border-image/.test(p);
-const LOADS = /url\(|image\(|image-set\(|cross-fade\(|element\(|expression\(|src\(/i;
 function rules(list, out) {
   for (const r of list) {
     if (r.type === 1) {
@@ -346,23 +383,23 @@ export function cleanHtml(html, { images = false, cids = {} } = {}) {
     ],
     KEEP_CONTENT: true,
     WHOLE_DOCUMENT: false,
+    RETURN_DOM_FRAGMENT: true,
   });
-  const plain = unframed(clean);
+  unframe(clean);
+  const box = clean.ownerDocument.createElement('div');
+  box.append(clean);
+  const plain = box.innerHTML;
   return { html: plain, css, held, trackers, usedCids, styled: !!css || STYLED.test(plain) };
 }
 const BLACK = /^(#000(000)?|black|rgb\(0,\s*0,\s*0\))$/i;
 const WHITE = /^(#fff(fff)?|white|rgb\(255,\s*255,\s*255\))$/i;
-export function unframed(clean) {
-  if (!/^\s*<div\b/i.test(clean)) return clean;
-  const t = document.createElement('template');
-  t.innerHTML = clean;
-  const kids = [...t.content.childNodes].filter(
+function unframe(frag) {
+  const kids = [...frag.childNodes].filter(
     n => n.nodeType === 1 || (n.nodeType === 3 && n.nodeValue.trim()),
   );
   const d =
     kids.length === 1 && kids[0].nodeType === 1 && kids[0].tagName === 'DIV' ? kids[0] : null;
-  if (!d || !BLACK.test(d.style.color) || !WHITE.test(d.style.backgroundColor)) return clean;
+  if (!d || !BLACK.test(d.style.color) || !WHITE.test(d.style.backgroundColor)) return;
   d.removeAttribute('style');
   d.removeAttribute('bgcolor');
-  return t.innerHTML;
 }
