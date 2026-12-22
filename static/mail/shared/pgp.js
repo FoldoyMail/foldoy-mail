@@ -816,6 +816,34 @@ const mimeName = n =>
   String(n || 'file')
     .replace(/[\r\n"\\]/g, '_')
     .slice(0, 200);
+export async function sealToBare({ subject, text }, subkey) {
+  const o = await load();
+  const [key] = await o.PacketList.fromBinary(unb64(subkey), {
+    [o.PublicSubkeyPacket.tag]: o.PublicSubkeyPacket,
+  });
+  const algorithm = 'aes256',
+    data = crypto.getRandomValues(new Uint8Array(32));
+  const locked = o.PublicKeyEncryptedSessionKeyPacket.fromObject({
+    version: 3,
+    encryptionKeyPacket: key,
+    anonymousRecipient: false,
+    sessionKey: data,
+    sessionKeyAlgorithm: o.enums.symmetric[algorithm],
+  });
+  await locked.encrypt(key);
+  const inner = toMime({ text }).replace(
+    '\r\n',
+    `; protected-headers="v1"\r\nSubject: ${subject.replace(/[\r\n]+/g, ' ')}\r\n`,
+  );
+  const body = await o.encrypt({
+    message: await o.createMessage({ text: inner }),
+    sessionKey: { data, algorithm },
+    format: 'object',
+  });
+  const all = new o.PacketList();
+  all.push(locked, ...body.packets);
+  return o.armor(o.enums.armor.message, all.write());
+}
 export async function sealOnArrival(parts, public_key) {
   const o = await load();
   return o.encrypt({

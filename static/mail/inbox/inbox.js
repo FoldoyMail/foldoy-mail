@@ -85,6 +85,12 @@ const RAIL_ORDER = [
 ];
 const COUNTED = ['drafts', 'starred', 'snoozed', 'scheduled', 'screener'];
 const ORDERS = 'orders@foldoy.com';
+const VISITOR = 'visitor@foldoy.com';
+const visitorAddr = m =>
+  ((m.text || '')
+    .trimEnd()
+    .match(/(?:^|\n)Answer to: ([^\s@<>,;]+@[^\s@<>,;]+) \(not checked by foldoy\)$/) || [])[1] ||
+  '';
 const DEPOSIT_URL = siteUrl('/account/deposit/');
 const goUrl = () =>
   S.me?.plan === 'free' && S.me?.wanted_plan ? siteUrl(`/pricing/${S.me.wanted_plan}/`) : PLANS_URL;
@@ -3386,7 +3392,9 @@ function renderReader(m) {
   const n = S.items.findIndex(x => x.id === m.id);
   const isDraft = m.folder === 'drafts';
   const canBlock =
-    !mine(m.from.addr) && m.from.addr !== ORDERS && !['drafts', 'sent'].includes(m.folder);
+    !mine(m.from.addr) &&
+    ![ORDERS, VISITOR].includes(m.from.addr) &&
+    !['drafts', 'sent'].includes(m.folder);
   const junkF = S.folders.find(f => f.role === 'junk');
   const rec = [...(m.to || []), ...(m.cc || [])];
   const toLine = rec.length
@@ -3484,7 +3492,7 @@ function renderReader(m) {
       <hr class="r-hr">
       ${schedOf(m) ? `<div class="note">${icon('sent')}<span class="t">Sends <b>${snzWhen(schedOf(m).send_at)}</b></span><button type="button" data-act="unschedule">Don't send</button></div>` : ''}
       ${m.snoozed_until ? `<div class="note">${icon('clock')}<span class="t">Snoozed until <b>${snzWhen(m.snoozed_until)}</b></span><button type="button" data-act="unsnooze">Back now</button></div>` : ''}
-      ${m.unsigned && m.folder !== 'sent' && m.folder !== 'drafts' ? `<div class="note warn"><span class="t"><b>Not signed by ${esc(m.from.addr)}.</b> Mail from a foldoy address carries its sender's signature, and this one doesn't. It may not be from them.</span></div>` : ''}
+      ${m.from.addr === VISITOR ? '<div class="note"><span class="t">Sent from your page, where anyone can write to you. foldoy has not checked who it is. If you reply, they see your email address.</span></div>' : m.unsigned && m.folder !== 'sent' && m.folder !== 'drafts' ? `<div class="note warn"><span class="t"><b>Not signed by ${esc(m.from.addr)}.</b> Mail from a foldoy address carries its sender's signature, and this one doesn't. It may not be from them.</span></div>` : ''}
       <div id="keynote"></div>
       <div id="imgnote">${
         m.html
@@ -4564,7 +4572,12 @@ function startCompose(mode, m) {
         : null,
   };
   if (mode === 'reply' || mode === 'replyall') {
-    c.to = m.from.addr === me ? m.to.map(a => a.addr).join(', ') : m.from.addr;
+    c.to =
+      m.from.addr === me
+        ? m.to.map(a => a.addr).join(', ')
+        : m.from.addr === VISITOR
+          ? visitorAddr(m)
+          : m.from.addr;
     if (mode === 'replyall') {
       const inTo = new Set(c.to.split(',').map(x => x.trim().toLowerCase()));
       c.cc = [...new Set([...m.to, ...(m.cc || [])].map(a => a.addr))]
@@ -8533,6 +8546,22 @@ function drawSettings(sec) {
           <span class="val"><button class="sw" type="button" role="switch" aria-checked="${S.me.threads !== false}" aria-labelledby="convlab" data-set="threads"></button></span></li></ul>`,
         { join: true },
       )}
+      ${
+        S.me.write_page
+          ? group(
+              'h-page',
+              'Your page',
+              `<ul class="kv">${
+                S.me.write_page.name && setMode !== 'pagename'
+                  ? `<li class="wide"><span class="k" id="pagelab">Let anyone write to you<small id="paged">A page where people send you an encrypted message without an account.</small></span>
+          <span class="val"><button class="sw" type="button" role="switch" aria-checked="${S.me.write_page.on === true}" aria-labelledby="pagelab" aria-describedby="paged" data-set="page"></button></span></li>${row('Username', `<b>${esc(S.me.write_page.name)}</b>`, btn('pagename', 'Change'))}${S.me.write_page.on ? row('Link', `<b class="strong long">${esc(S.me.write_page.link)}</b>`, `<button class="pill line sm" type="button" data-copy="${esc(S.me.write_page.link)}">Copy</button>`) : ''}`
+                  : `<li class="wide"><span class="k">Let anyone write to you<small>${S.me.write_page.name ? 'Your old link stops working for good.' : 'A page where people send you an encrypted message without an account. It shows this username, never your email address.'}</small></span><span class="val"></span></li>
+          <li><form class="inlinef" id="pagef" novalidate><label class="sr" for="pagein">Username</label><input id="pagein" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Username" value="${esc(S.me.write_page.name)}"><button class="pill light sm" type="submit">${S.me.write_page.name ? 'Save' : 'Make my page'}</button>${S.me.write_page.name ? '<button class="pill line sm" type="button" data-set="">Cancel</button>' : ''}</form></li><li class="say-li"><span class="say" id="pagesay" role="alert"></span></li>`
+              }</ul>`,
+              { join: true },
+            )
+          : ''
+      }
       ${group(
         'h-news',
         'From foldoy',
@@ -9933,6 +9962,19 @@ function drawSettings(sec) {
         $('#sigsay').textContent = x.message;
       }
     });
+  const pgf = $('#pagef');
+  if (pgf)
+    onSubmit(pgf, async e => {
+      e.preventDefault();
+      try {
+        S.me = await api.preferences({ page_name: $('#pagein').value });
+        setMode = null;
+        redrawSettings();
+      } catch (x) {
+        $('#pagesay').textContent = x.message;
+        $('#pagein').focus();
+      }
+    });
   const rf = $('#recf');
   if (rf) {
     ($('#recin') || $('#reccode') || $('#recpw')).focus();
@@ -10685,18 +10727,21 @@ document.addEventListener('click', async e => {
       t.dataset.set === 'threads' ||
       t.dataset.set === 'footer' ||
       t.dataset.set === 'news' ||
+      t.dataset.set === 'page' ||
       t.dataset.set === 'images'
     ) {
       const p =
         t.dataset.set === 'threads'
           ? { threads: S.me.threads === false }
-          : t.dataset.set === 'news'
-            ? { news: S.me.news_on === false }
-            : t.dataset.set === 'footer'
-              ? { footer: S.me.footer_on === false }
-              : t.dataset.set === 'images'
-                ? { images: S.me.images === false }
-                : { undo_seconds: +t.dataset.set.slice(5) };
+          : t.dataset.set === 'page'
+            ? { write_page: S.me.write_page?.on !== true }
+            : t.dataset.set === 'news'
+              ? { news: S.me.news_on === false }
+              : t.dataset.set === 'footer'
+                ? { footer: S.me.footer_on === false }
+                : t.dataset.set === 'images'
+                  ? { images: S.me.images === false }
+                  : { undo_seconds: +t.dataset.set.slice(5) };
       try {
         S.me = await api.preferences(p);
         S.key = '';
