@@ -552,6 +552,7 @@ async function start() {
     })
     .catch(() => {});
   routeSafe();
+  setTimeout(alertsBegin, 6000);
   if (S.me.admin?.role === 'owner')
     setTimeout(() => {
       (S.ring || Promise.resolve(true))
@@ -1000,6 +1001,82 @@ function lockedPane() {
   };
 }
 
+function alertsCan() {
+  if (!S.me.alerts?.key) return '';
+  const able = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  if (device() === 'ios' && !installed()) return 'install';
+  if (!able) return '';
+  return Notification.permission === 'denied' ? 'blocked' : 'yes';
+}
+const alertsOn = () =>
+  alertsCan() === 'yes' && !!S.me.alerts.on && Notification.permission === 'granted';
+const alertsKey = () =>
+  Uint8Array.from(atob(S.me.alerts.key.replace(/-/g, '+').replace(/_/g, '/')), c =>
+    c.charCodeAt(0),
+  );
+const alertsReg = async () => {
+  await navigator.serviceWorker.register('/mail/alerts.js', { scope: location.pathname });
+  return navigator.serviceWorker.ready;
+};
+async function alertsSubscribe() {
+  const reg = await alertsReg(),
+    key = alertsKey();
+  let sub = await reg.pushManager.getSubscription();
+  const had =
+    sub?.options?.applicationServerKey && new Uint8Array(sub.options.applicationServerKey);
+  if (sub && had && (had.length !== key.length || had.some((x, i) => x !== key[i]))) {
+    await sub.unsubscribe();
+    sub = null;
+  }
+  sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  S.me.alerts = await api.alertsOn(sub.endpoint);
+  remember('foldoy-alerts', S.me.address);
+}
+async function alertsStart() {
+  if ((await Notification.requestPermission()) !== 'granted') return false;
+  await alertsSubscribe();
+  toast('Alerts are on');
+  return true;
+}
+async function alertsStop() {
+  S.me.alerts = await api.alertsOff();
+  remember('foldoy-alerts', '');
+  const reg = await navigator.serviceWorker.getRegistration('/').catch(() => null);
+  const sub = await reg?.pushManager.getSubscription().catch(() => null);
+  await sub?.unsubscribe().catch(() => {});
+}
+function alertsBegin() {
+  const can = alertsCan();
+  if (!can || alertsOn()) return;
+  if (
+    can === 'yes' &&
+    Notification.permission === 'granted' &&
+    recall('foldoy-alerts') === S.me.address
+  ) {
+    alertsSubscribe().catch(() => {});
+    return;
+  }
+  const inbox = S.folders?.find(f => f.role === 'inbox');
+  if (!inbox?.total || recall('foldoy-alerts-asked') || can === 'blocked') return;
+  if (document.querySelector('.toast.on') || document.hidden) return;
+  remember('foldoy-alerts-asked', '1');
+  if (can === 'install')
+    toast(
+      'Get an alert when mail arrives. Add foldoy to your Home Screen first.',
+      { label: 'Show me', run: () => (location.hash = '#/settings/install') },
+      20000,
+    );
+  else
+    toast(
+      'Get an alert when mail arrives?',
+      {
+        label: 'Turn on',
+        run: () => alertsStart().catch(() => toast('Alerts could not be turned on.')),
+      },
+      20000,
+    );
+}
+
 const notifyOn = () =>
   recall('foldoy-notify') === '1' &&
   'Notification' in window &&
@@ -1074,7 +1151,7 @@ async function checkNewOnce() {
     S.next = r.next;
     patchRows();
   }
-  if (!notifyOn() || notifyNone() || !document.hidden) return;
+  if (alertsOn() || !notifyOn() || notifyNone() || !document.hidden) return;
   for (const m of fresh) {
     let n;
     try {
@@ -8244,7 +8321,7 @@ function searchIndexRow(row, btn) {
   return row(
     'Search index',
     '',
-    btn('sidx-rm', 'Remove search index from this device'),
+    btn('sidx-rm', 'Remove'),
     `${what} <span id="sidxv">${sidxSays(x)}</span>`,
     'stack',
   );
@@ -8308,6 +8385,7 @@ function drawSettings(sec) {
     ['export', 'Export mail'],
     ...(installed() ? [] : [['install', 'Install foldoy']]),
     ['appearance', 'Appearance'],
+    ...(S.me.write_page ? [['page', 'Your page']] : []),
     ['security', 'Security'],
     ['privacy', 'privacy+'],
     ['plan', 'Plan and storage'],
@@ -8505,6 +8583,30 @@ function drawSettings(sec) {
       : '';
   };
   const perm = 'Notification' in window && !notifyNone() ? Notification.permission : 'unsupported';
+  const alertsRow = () => {
+    const can = alertsCan(),
+      on = alertsOn();
+    return `<ul class="kv">${row(
+      'New mail alerts on this device',
+      can === 'blocked'
+        ? '<b>Blocked in this browser</b>'
+        : can === 'install'
+          ? ''
+          : !can
+            ? '<b>Not in this browser</b>'
+            : on
+              ? '<b class="mint">On</b>'
+              : '<b>Off</b>',
+      can === 'install'
+        ? '<a class="pill line sm" href="#/settings/install">Show me</a>'
+        : can === 'yes'
+          ? btn('alerts', on ? 'Turn off' : 'Turn on')
+          : '',
+      can === 'install'
+        ? 'Add foldoy to your Home Screen first, then turn alerts on there.'
+        : 'Also when foldoy is closed. Apple, Google or your browser’s maker delivers them. They say only “New mail”.',
+    )}</ul>`;
+  };
   const body = {
     screener: () => screenerSettings({ group, row }),
     mail: () => `
@@ -8546,22 +8648,6 @@ function drawSettings(sec) {
           <span class="val"><button class="sw" type="button" role="switch" aria-checked="${S.me.threads !== false}" aria-labelledby="convlab" data-set="threads"></button></span></li></ul>`,
         { join: true },
       )}
-      ${
-        S.me.write_page
-          ? group(
-              'h-page',
-              'Your page',
-              `<ul class="kv">${
-                S.me.write_page.name && setMode !== 'pagename'
-                  ? `<li class="wide"><span class="k" id="pagelab">Let anyone write to you<small id="paged">A page where people send you an encrypted message without an account.</small></span>
-          <span class="val"><button class="sw" type="button" role="switch" aria-checked="${S.me.write_page.on === true}" aria-labelledby="pagelab" aria-describedby="paged" data-set="page"></button></span></li>${row('Username', `<b>${esc(S.me.write_page.name)}</b>`, btn('pagename', 'Change'))}${S.me.write_page.on ? row('Link', `<b class="strong long">${esc(S.me.write_page.link)}</b>`, `<button class="pill line sm" type="button" data-copy="${esc(S.me.write_page.link)}">Copy</button>`) : ''}`
-                  : `<li class="wide"><span class="k">Let anyone write to you<small>${S.me.write_page.name ? 'Your old link stops working for good.' : 'A page where people send you an encrypted message without an account. It shows this username, never your email address.'}</small></span><span class="val"></span></li>
-          <li><form class="inlinef" id="pagef" novalidate><label class="sr" for="pagein">Username</label><input id="pagein" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Username" value="${esc(S.me.write_page.name)}"><button class="pill light sm" type="submit">${S.me.write_page.name ? 'Save' : 'Make my page'}</button>${S.me.write_page.name ? '<button class="pill line sm" type="button" data-set="">Cancel</button>' : ''}</form></li><li class="say-li"><span class="say" id="pagesay" role="alert"></span></li>`
-              }</ul>`,
-              { join: true },
-            )
-          : ''
-      }
       ${group(
         'h-news',
         'From foldoy',
@@ -8626,20 +8712,22 @@ function drawSettings(sec) {
       ${group(
         'h-note',
         'Notifications',
-        `<ul class="kv">${row(
-          'On this device',
-          perm === 'denied'
-            ? '<b>Blocked in this browser</b>'
-            : perm === 'unsupported'
-              ? '<b>Not in this browser</b>'
-              : notifyOn()
-                ? '<b class="mint">On</b>'
-                : '<b>Off</b>',
-          perm === 'granted' || perm === 'default'
-            ? btn('notify', notifyOn() ? 'Turn off' : 'Turn on')
-            : '',
-          'While foldoy is open in the background.',
-        )}</ul>`,
+        S.me.alerts
+          ? alertsRow()
+          : `<ul class="kv">${row(
+              'On this device',
+              perm === 'denied'
+                ? '<b>Blocked in this browser</b>'
+                : perm === 'unsupported'
+                  ? '<b>Not in this browser</b>'
+                  : notifyOn()
+                    ? '<b class="mint">On</b>'
+                    : '<b>Off</b>',
+              perm === 'granted' || perm === 'default'
+                ? btn('notify', notifyOn() ? 'Turn off' : 'Turn on')
+                : '',
+              'While foldoy is open in the background.',
+            )}</ul>`,
       )}
       ${group('h-sidx', 'Search', `<ul class="kv">${searchIndexRow(row, btn)}</ul>`)}
       ${group(
@@ -8742,6 +8830,29 @@ function drawSettings(sec) {
         </div>`,
         { sr: true },
       )}`,
+    page: () => {
+      const w = S.me.write_page;
+      if (!w) return '';
+      const form = `<li><form class="inlinef" id="pagef" novalidate><label class="sr" for="pagein">Username</label><input id="pagein" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Username" value="${esc(w.name)}"><button class="pill light sm" type="submit">${w.name ? 'Save' : 'Make my page'}</button>${w.name ? '<button class="pill line sm" type="button" data-set="">Cancel</button>' : ''}</form></li><li class="say-li"><span class="say" id="pagesay" role="alert"></span></li>`;
+      if (!w.name || setMode === 'pagename')
+        return group(
+          'h-page',
+          w.name ? 'Change your username' : 'Let anyone write to you',
+          `<ul class="kv">${form}</ul>`,
+          {
+            lede: w.name
+              ? 'Your old link stops working for good.'
+              : 'A page you design, where people send you an encrypted message without an account. It shows this username, never your email address.',
+          },
+        );
+      return `${group(
+        'h-page',
+        'Your page',
+        `<ul class="kv"><li class="wide"><span class="k" id="pagelab">Let anyone write to you<small id="paged">${w.on ? esc(w.link.replace(/^https?:\/\/|\/$/g, '')) : 'Your page is off. Nobody can open it.'}</small></span>
+          <span class="val">${w.on ? `<button class="pill line sm" type="button" data-copy="${esc(w.link)}">Copy link</button>` : ''}<button class="sw" type="button" role="switch" aria-checked="${w.on === true}" aria-labelledby="pagelab" aria-describedby="paged" data-set="page"></button></span></li>${row('Username', `<b>${esc(w.name)}</b>`, btn('pagename', 'Change'))}</ul>`,
+        { sr: true },
+      )}<div id="pageedit"></div>`;
+    },
     appearance: () => `
       ${group(
         'h-accent',
@@ -9720,7 +9831,7 @@ function drawSettings(sec) {
     </div>
     <div class="rows srows" role="list">${[
       ['Account', ['account', 'plan', 'invite', 'addresses', 'domains']],
-      ['Mail', ['mail', 'screener', 'appearance', 'apps', 'install']],
+      ['Mail', ['mail', 'page', 'screener', 'appearance', 'apps', 'install']],
       ['Privacy and security', ['security', 'privacy', 'pgp']],
       ['Moving your mail', ['import', 'switch', 'export']],
     ]
@@ -9962,6 +10073,22 @@ function drawSettings(sec) {
         $('#sigsay').textContent = x.message;
       }
     });
+  const pged = $('#pageedit');
+  if (pged)
+    import('./pageedit.js')
+      .then(m =>
+        m.pageEditor(pged, {
+          page: S.me.write_page,
+          esc,
+          toast,
+          code: api.pageCode,
+          save: async design => {
+            S.me = await api.preferences({ page_design: design });
+            return S.me.write_page.design;
+          },
+        }),
+      )
+      .catch(() => toast('The editor could not be loaded. Reload the page.'));
   const pgf = $('#pagef');
   if (pgf)
     onSubmit(pgf, async e => {
@@ -10712,6 +10839,16 @@ document.addEventListener('click', async e => {
         await idx.remove();
         toast('Search index removed from this device');
       } else await idx.build();
+      return showSettings();
+    }
+    if (t.dataset.set === 'alerts') {
+      t.setAttribute('aria-busy', 'true');
+      try {
+        if (alertsOn()) await alertsStop();
+        else await alertsStart();
+      } catch {
+        toast('Alerts could not be turned on in this browser.');
+      }
       return showSettings();
     }
     if (t.dataset.set === 'notify') {

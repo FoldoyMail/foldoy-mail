@@ -33,7 +33,7 @@
 {% if fast_boot %}<link rel="modulepreload" href="{% static 'mail/shared/search-index.js' %}">
 <link rel="modulepreload" href="{% static 'mail/shared/search-core.js' %}">
 {% endif %}</head>
-<body>
+<body data-pagelook="{% static 'css/pagelook.css' %}">
 <a class="skip pill light sm" href="#list">Skip to messages</a>
 <div class="app" id="app" data-view="mail" data-depth="list">
   <aside class="rail" id="rail" aria-label="Mailbox">
