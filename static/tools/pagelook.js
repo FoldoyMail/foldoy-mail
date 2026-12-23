@@ -513,7 +513,7 @@ export function html(d, username, esc) {
     if (b.t === 'space')
       return `<div class="pl-b pl-space" data-n="${n}" data-size="${b.size}"></div>`;
     const ideas = IDEAS.map(k => b[k]).filter(Boolean);
-    return `<div class="pl-b pl-main" data-n="${n}"><div class="pl-form">${ideas.length ? `<div class="pl-ideas">${ideas.map(t => `<button type="button" tabindex="-1">${esc(t)}</button>`).join('')}</div>` : ''}<textarea rows="6" tabindex="-1" readonly placeholder="${esc(b.ask || `Write something only ${username} can read`)}"></textarea>${b.mail === 'show' ? '<input tabindex="-1" readonly placeholder="Your email, if you want an answer">' : ''}<button class="pl-go" type="button" tabindex="-1">${esc(b.button || 'Send encrypted')}</button><p class="pl-note">Encrypted. Only ${esc(username)} can read it.</p></div></div>`;
+    return `<div class="pl-b pl-main" data-n="${n}">${first < 0 ? `<p class="pl-user">${esc(username)}</p>` : ''}<div class="pl-form">${ideas.length ? `<div class="pl-ideas">${ideas.map(t => `<button type="button" tabindex="-1">${esc(t)}</button>`).join('')}</div>` : ''}<textarea rows="6" tabindex="-1" readonly placeholder="${esc(b.ask || `Write something only ${username} can read`)}"></textarea>${b.mail === 'show' ? '<input tabindex="-1" readonly placeholder="Your email, if you want an answer">' : ''}<button class="pl-go" type="button" tabindex="-1">${esc(b.button || 'Send encrypted')}</button></div></div>`;
   };
   const all = d.blocks.map(one),
     cols =
