@@ -507,7 +507,7 @@ export function html(d, username, esc) {
     if (b.t === 'text')
       return `<p class="pl-b pl-text" data-n="${n}"${at(b, ['size'], ['w'], to, ['font'])}>${esc(b.text)}</p>`;
     if (b.t === 'link')
-      return `<a class="pl-b pl-link" data-n="${n}"${at(b, ['w'], to)}><span>${esc(b.text || siteOf(b.url) || 'Link')}</span><small>${esc(siteOf(b.url))}</small></a>`;
+      return `<a class="pl-b pl-link" data-n="${n}"${at(b, ['w'], to)}><span>${esc(b.text || siteOf(b.url) || 'Link')}</span>${b.text && b.text !== siteOf(b.url) ? `<small>${esc(siteOf(b.url))}</small>` : ''}</a>`;
     if (b.t === 'line')
       return `<div class="pl-b pl-rule" data-n="${n}" data-kind="${b.kind}"></div>`;
     if (b.t === 'space')
