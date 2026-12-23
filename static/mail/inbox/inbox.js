@@ -107,15 +107,16 @@ const gb = b =>
     : `${Math.max(0.1, b / 1e6)
         .toFixed(1)
         .replace(/\.0$/, '')} MB`;
+function storageSays() {
+  const u = gb(S.me.storage.used_bytes),
+    q = gb(S.me.storage.quota_bytes);
+  return u.slice(-2) === q.slice(-2) ? `${u.slice(0, -3)} of ${q}` : `${u} of ${q}`;
+}
 function meter() {
   const st = S.me.storage;
   if (!st) return '';
   const pc = Math.min(100, (st.used_bytes / st.quota_bytes) * 100);
-  return `<div class="meter" title="Storage"><span class="bar"><i data-w="${Math.max(1.5, pc)}"></i></span><span class="mt">${(() => {
-    const u = gb(st.used_bytes),
-      q = gb(st.quota_bytes);
-    return u.slice(-2) === q.slice(-2) ? `${u.slice(0, -3)} of ${q}` : `${u} of ${q}`;
-  })()}</span></div>`;
+  return `<div class="meter" title="Storage"><span class="bar"><i data-w="${Math.max(1.5, pc)}"></i></span><span class="mt">${storageSays()}</span></div>`;
 }
 
 async function copyAddr() {
@@ -425,7 +426,7 @@ const device = () =>
       : 'computer';
 let installAsk = null;
 const installRedraw = () => {
-  if (S.sd && /^#\/settings\/install/.test(location.hash)) drawSettings('install');
+  if (S.sd && onSec('install')) drawSettings('install');
 };
 addEventListener('beforeinstallprompt', e => {
   e.preventDefault();
@@ -1343,49 +1344,68 @@ function renderRail() {
   const rows = [...ordered.filter(f => f.role || f.view).map(f => ({ f, d: 1 })), ...railTree()];
   const parents = new Set(S.folders.filter(f => f.parent && !f.role).map(f => f.parent)),
     fs = folded();
-  $('#folders').innerHTML = rows
-    .map(({ f, d }) => {
-      const n = COUNTED.includes(f.role)
-        ? f.total
-        : f.role === 'sent' || f.role === 'all'
-          ? 0
-          : f.unread;
-      const cur =
-        !S.q &&
-        (h.startsWith(`#/f/${f.id}`) ||
-          (f.id === 'inbox' && (h === '' || h === '#/')) ||
-          (h.startsWith('#/compose') && !phone() && f.id === S.folder));
-      const kids = !f.role && parents.has(f.id);
-      const a = `<a href="#/f/${f.id}" class="${pend ? 'off' : ''}${d > 1 ? ' sub' : ''}${kids ? ' kids' : ''}"${d > 1 ? ` style="--d:${d - 1}"` : ''} ${cur ? 'aria-current="page"' : ''}>${icon(FOLDER_ICON[f.role] || 'folder')}<span>${esc(f.name)}</span>${n ? `<span class="n ${!COUNTED.includes(f.role) ? 'unread' : ''}">${n}</span>` : ''}</a>`;
-      const row =
-        cur && !pend
-          ? `<div class="navcur">${a}<button class="iconbtn railrf" type="button" data-act="refresh" title="Check for new mail" aria-label="Check for new mail"${S.refreshing ? ' aria-busy="true"' : ''}>${icon('refresh')}</button></div>`
-          : a;
-      if (!kids) return row;
-      const shut = fs.has(f.id);
-      return `<div class="navp">${row}<button class="fold" type="button" data-act="foldtoggle" data-fid="${esc(f.id)}" aria-expanded="${!shut}" aria-label="${shut ? 'Show' : 'Hide'} the folders in ${esc(f.name)}" title="${shut ? 'Show' : 'Hide'} subfolders"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M5 3.5L8.5 7 5 10.5"/></svg></button></div>`;
-    })
-    .join('');
+  const setMenu = h.startsWith('#/settings') && !phone(),
+    at = setMenu && (setOf(h.split('/')[2]) || 'account');
+  $('#folders').setAttribute('aria-label', setMenu ? 'Settings' : 'Folders');
+  $('#folders').innerHTML = setMenu
+    ? `<a href="#/f/${esc(S.folder || 'inbox')}">${icon('back')}<span>Back to mail</span></a><p class="seth">Settings</p>${[
+        0, 1, 2, 3,
+      ]
+        .map(
+          g =>
+            `<div class="sgrp">${SECS.filter(x => x[3] === g)
+              .map(
+                ([k, n, ic]) =>
+                  `<a href="#/settings/${k}" ${k === at ? 'aria-current="page"' : ''}>${icon(ic)}<span>${n}</span></a>`,
+              )
+              .join('')}</div>`,
+        )
+        .join('')}`
+    : rows
+        .map(({ f, d }) => {
+          const n = COUNTED.includes(f.role)
+            ? f.total
+            : f.role === 'sent' || f.role === 'all'
+              ? 0
+              : f.unread;
+          const cur =
+            !S.q &&
+            (h.startsWith(`#/f/${f.id}`) ||
+              (f.id === 'inbox' && (h === '' || h === '#/')) ||
+              (h.startsWith('#/compose') && !phone() && f.id === S.folder));
+          const kids = !f.role && parents.has(f.id);
+          const a = `<a href="#/f/${f.id}" class="${pend ? 'off' : ''}${d > 1 ? ' sub' : ''}${kids ? ' kids' : ''}"${d > 1 ? ` style="--d:${d - 1}"` : ''} ${cur ? 'aria-current="page"' : ''}>${icon(FOLDER_ICON[f.role] || 'folder')}<span>${esc(f.name)}</span>${n ? `<span class="n ${!COUNTED.includes(f.role) ? 'unread' : ''}">${n}</span>` : ''}</a>`;
+          const row =
+            cur && !pend
+              ? `<div class="navcur">${a}<button class="iconbtn railrf" type="button" data-act="refresh" title="Check for new mail" aria-label="Check for new mail"${S.refreshing ? ' aria-busy="true"' : ''}>${icon('refresh')}</button></div>`
+              : a;
+          if (!kids) return row;
+          const shut = fs.has(f.id);
+          return `<div class="navp">${row}<button class="fold" type="button" data-act="foldtoggle" data-fid="${esc(f.id)}" aria-expanded="${!shut}" aria-label="${shut ? 'Show' : 'Hide'} the folders in ${esc(f.name)}" title="${shut ? 'Show' : 'Hide'} subfolders"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M5 3.5L8.5 7 5 10.5"/></svg></button></div>`;
+        })
+        .join('');
   const nc = $('#folders .navcur'),
     lab = nc && nc.querySelector('a > span:not(.n)');
   if (lab && lab.offsetWidth)
     nc.style.setProperty('--rl', `${lab.offsetLeft + lab.offsetWidth + 2}px`);
   setTitle();
   const standing = S.me.plan_detail?.summary?.standing;
-  $('#nav3').innerHTML = standing
-    ? `${
-        standing.manage
-          ? `
+  if (setMenu) $('#nav3').innerHTML = $('#nav2').innerHTML = '';
+  else {
+    $('#nav3').innerHTML = standing
+      ? `${
+          standing.manage
+            ? `
     <a class="two" href="#/settings/plan">${icon('plans')}<span class="two-t">Manage subscription${standing.hint ? `<small>${esc(standing.hint)}</small>` : ''}</span></a>`
-          : ''
-      }${
-        standing.funds
-          ? `
+            : ''
+        }${
+          standing.funds
+            ? `
     <a href="${DEPOSIT_URL}">${icon('addfunds')}<span>Add funds</span><span class="n due">${esc(standing.funds)}</span></a>`
-          : ''
-      }`
-    : '';
-  $('#nav2').innerHTML = `
+            : ''
+        }`
+      : '';
+    $('#nav2').innerHTML = `
 ${
   S.me.invite?.share
     ? `
@@ -1393,7 +1413,9 @@ ${
     : ''
 }
     <a href="#/aliases" ${h.startsWith('#/aliases') ? 'aria-current="page"' : ''}>${icon('at')}<span>Aliases</span><span class="n">${ofLim(S.me.alias_count, S.me.alias_limit, 'aliases')}</span></a>
+    ${S.me.write_page ? `<a href="#/settings/page">${icon('page')}<span>Your page</span></a>` : ''}
     <a href="#/settings" ${h.startsWith('#/settings') && !h.startsWith('#/settings/invite') ? 'aria-current="page"' : ''}>${icon('gear')}<span>Settings</span></a>`;
+  }
   const dm = document.querySelector('.demo-mark');
   if (dm) document.body.append(dm);
   $('#me').innerHTML = `
@@ -1478,6 +1500,9 @@ function placeSplit() {
 }
 new ResizeObserver(() => placeSplit()).observe(list);
 addEventListener('resize', placeSplit);
+matchMedia('(min-width: 1024px)').addEventListener('change', () => {
+  if (S.me && app.dataset.view === 'settings' && !S.setKey) showSettings({ instant: true });
+});
 split.addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
   e.preventDefault();
@@ -2083,6 +2108,7 @@ function renderList() {
     ${chipsHtml(f)}
     ${locked ? `<div class="lockbar"><span>${icon('key')}Your own key isn't loaded</span><button class="pill soft sm" type="button" data-act="unlock">Load</button></div>` : ''}
     <div class="rows" data-k="${esc(S.key)}" role="list" ${S.picked.size ? 'data-picking="1"' : ''}>${S.q ? '' : bigTitle(f) + rcNoticeHtml()}${rowsInner()}</div>`;
+  pagePop();
   $('#searchf').addEventListener('submit', e => {
     e.preventDefault();
     const v = $('#q').value.trim(),
@@ -4492,43 +4518,6 @@ const sendWait = () =>
       : 'New accounts made over a VPN or Tor are reviewed before they can send.'
     : `Sending opens on ${dayMonth(S.me.send_opens)}, or now with the $${Number(S.me.sending?.unlock_price || 5).toFixed(0)} unlock.`;
 const cantSend = () => !!(S.me.send_opens || S.me.sending?.hold || S.me.sending?.suspended);
-function sendingGroup(
-  limitNote = '',
-  btn = (set, t, cls = 'line') =>
-    `<button class="pill ${cls} sm" type="button" data-set="${set}">${t}</button>`,
-) {
-  const s = S.me.sending;
-  if (!s) return '';
-  const tierLine =
-    {
-      plan: `Your plan: ${s.messages} messages and ${s.recipients} recipients a day`,
-      unlocked: `Unlocked: ${s.recipients} recipients a day`,
-      invited: `${s.messages} messages and ${s.recipients} recipients a day`,
-      free: `${s.messages} messages and ${s.recipients} recipients a day`,
-      waiting: `Receive only until ${S.me.send_opens ? dayMonth(S.me.send_opens) : 'sending opens'}`,
-      hold: s.rejected
-        ? "Sending isn't available for this account."
-        : s.applied
-          ? 'Your application is waiting for review.'
-          : s.can_apply
-            ? 'Accounts made over a VPN or Tor are reviewed before they can send. You can apply now.'
-            : `Accounts made over a VPN or Tor are reviewed before they can send. You can apply from ${s.opens ? dayMonth(s.opens) : 'two days after signing up'}.`,
-    }[s.tier] || '';
-  const canUnlock = !s.unlocked && s.tier !== 'plan';
-  const price = Number(s.unlock_price).toFixed(0);
-  return `<section aria-labelledby="h-send"><h3 tabindex="-1" id="h-send">Sending</h3><div class="box"><ul class="kv">
-    <li class="wide"><span class="k">${s.suspended ? 'Paused' : 'Today'}<small>${esc(s.suspended ? (s.bounced ? 'Messages bounced. Write to support@foldoy.com to ask for a review.' : 'We are looking at unusual activity. Write to support@foldoy.com.') : tierLine)}</small></span>
-      <span class="val">${s.recipients ? `<b>${Math.round(s.recipients_used)} of ${s.recipients} recipients</b>` : ''}</span></li>
-    ${limitNote ? `<li class="impnote">${limitNote}</li>` : ''}
-    ${s.can_apply ? `<li class="wide"><span class="k">Apply to send<small>We look at it and let you know in your inbox.</small></span><span class="val">${btn('apply-send', 'Apply', 'light')}</span></li>` : ''}
-    ${
-      canUnlock
-        ? `<li class="wide stack"><span class="k">Unlock sending<small>$${price} once, from a crypto balance: 50 recipients a day. A paid plan sends more.</small></span>
-      <span class="val">${Number(S.me.balance_usd) >= Number(s.unlock_price) ? btn('unlock', `Unlock for $${price}`, 'light') : S.me.plans_open ? `<a class="pill line sm" href="${DEPOSIT_URL}">Add funds</a>` : '<span class="nobuy">Paid plans can\'t be bought yet.</span>'}</span></li>`
-        : ''
-    }
-  </ul></div></section>`;
-}
 function rcNoticeHtml() {
   const rc = S.me.recovery;
   if (!rc || rc.set || !S.me.e2e || S.me.key?.own) return '';
@@ -4539,6 +4528,22 @@ function rcNoticeHtml() {
   return `<div class="rcnote" id="rcnote"><a class="rc-go" href="#/settings/security" data-act="rcnew"><span class="rc-ic" aria-hidden="true">${icon('key')}</span>
     <span class="rc-t"><strong>Make a recovery code</strong><span>With it you can reset your password and keep all your mail.</span></span></a>
     <button class="iconbtn rc-x" type="button" data-act="rc-later" aria-label="Not now">${icon('close')}</button></div>`;
+}
+function pagePop() {
+  const on = S.me.page_card && !S.cardGone && S.folder === 'inbox' && !S.q && !rcNoticeHtml(),
+    el = $('#pgpop');
+  if (!on) return el?.remove();
+  if (el) return;
+  document.body.insertAdjacentHTML(
+    'beforeend',
+    `<section class="pgpop" id="pgpop" aria-labelledby="pgpoph">
+      <div class="pgp-pic" aria-hidden="true"><div><b>${esc([...S.me.address][0].toUpperCase())}</b><strong>Write to me</strong><span><i></i><em>Send</em></span></div></div>
+      <h2 id="pgpoph">Pages now available</h2>
+      <p>Your own page where anyone can send you an encrypted message, without an account. Pick a username, design it and share the link.</p>
+      <button class="pgp-go" type="button" data-act="pgpop-go">Jump to Pages</button>
+      <button class="pgp-x" type="button" data-act="pgpop-x" aria-label="Close" title="Close">${icon('close')}</button>
+    </section>`,
+  );
 }
 const twoLines = c => c.replace(/^((?:.{4}-){3}.{4})-/, '$1\n');
 
@@ -7467,7 +7472,7 @@ function moveMenu(bulkMode, at) {
   const order = new Map(ownTree().map((x, i) => [x.f.id, i]));
   targets.sort((a, b) => rank(a) - rank(b) || (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
   const html = `<div class="snz movemenu" role="menu" aria-label="Move to">${targets.map(f => `<button type="button" role="menuitem" data-moveto="${esc(f.id)}"><span>${icon(FOLDER_ICON[f.role] || 'folder')}${esc(folderLabel(f.id))}</span></button>`).join('')}
-    <a class="mm-new" href="#/settings/mail" data-goto-folders>New folder</a></div>`;
+    <a class="mm-new" href="#/settings/filters" data-act="newfolder">New folder</a></div>`;
   if (bulkMode && at) {
     list.insertAdjacentHTML('beforeend', html);
     floatMenu(list.querySelector('.movemenu'), at);
@@ -8141,7 +8146,102 @@ function newAlias() {
   });
 }
 
+const SECS = [
+  ['account', 'Account', 'person', 0],
+  ['addresses', 'Addresses and domains', 'at', 0],
+  ['plan', 'Plan and storage', 'plans', 0],
+  ['mail', 'Mail', 'mailclosed', 1],
+  ['filters', 'Folders and rules', 'folder', 1],
+  ['appearance', 'Appearance', 'half', 1],
+  ['security', 'Security and privacy', 'shield', 2],
+  ['apps', 'Apps and devices', 'laptop', 2],
+  ['move', 'Import and export', 'swap', 3],
+];
+const SET_AT = {
+  account: ['account'],
+  page: ['account', 'h-page'],
+  addresses: ['addresses'],
+  extra: ['addresses', 'h-addr'],
+  domains: ['addresses', 'h-dom'],
+  plan: ['plan'],
+  invite: ['plan', 'h-invp', 'h-ref', 'h-inv'],
+  mail: ['mail'],
+  filters: ['filters'],
+  screener: ['filters', 'h-scr'],
+  appearance: ['appearance'],
+  security: ['security'],
+  privacy: ['security', 'h-pp'],
+  pgp: ['security', 'h-key'],
+  apps: ['apps', 'h-apps-any', 'h-apps'],
+  devices: ['apps'],
+  install: ['apps', 'h-inst'],
+  move: ['move'],
+  import: ['move', 'h-impm'],
+  switch: ['move', 'h-sw'],
+  export: ['move', 'h-exp'],
+};
+const setOf = k => (k ? SET_AT[k]?.[0] || 'account' : null);
+const onSec = k => /^#\/settings\b/.test(location.hash) && S.lastSec === setOf(k);
+let setAsk = null;
+let setGo = null;
+for (const ev of ['wheel', 'touchstart', 'pointerdown', 'keydown'])
+  document.addEventListener(ev, () => (setGo = null), { passive: true, capture: true });
+function openSet(key, mode) {
+  setMode = mode;
+  S.setKey = key;
+  S.lastSec = setOf(key);
+}
+let ssAll = false,
+  recNote = '';
+const STANDING = ['sigf', 'dnamef', 'payf', 'impf', 'expf'];
+function keepTyped() {
+  const a = document.activeElement,
+    same = drawSettings.mode === setMode,
+    out = {
+      fields: [],
+      says: STANDING.flatMap(id => $$(`#${id} .say.bad[id]`, pane)).map(x => [x.id, x.textContent]),
+      open: $$('details[id][open]', pane).map(d => d.id),
+      focus: null,
+    };
+  drawSettings.mode = setMode;
+  for (const f of $$('input[id], textarea[id], select[id]', pane)) {
+    if (f.type === 'file' || f.id === 'undosel' || !(same || STANDING.includes(f.form?.id)))
+      continue;
+    const def = f.options
+      ? ([...f.options].find(o => o.defaultSelected)?.value ?? f.options[0]?.value)
+      : f.defaultValue;
+    if (f.value !== def) out.fields.push([f.id, f.value]);
+    if (f === a) {
+      out.focus = [f.id, null, null];
+      try {
+        out.focus = [f.id, f.selectionStart, f.selectionEnd];
+      } catch {}
+    }
+  }
+  const on = same && $('#aron');
+  if (on) out.aron = on.getAttribute('aria-checked');
+  return out;
+}
+function putTyped(k) {
+  for (const id of k.open) $('#' + id)?.setAttribute('open', '');
+  for (const [id, v] of k.fields) {
+    const f = $('#' + id, pane);
+    if (!f || (f.options && ![...f.options].some(o => o.value === v))) continue;
+    f.value = v;
+    f.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  for (const [id, t] of k.says) if (t && $('#' + id, pane)) $('#' + id, pane).textContent = t;
+  if (k.aron) $('#aron')?.setAttribute('aria-checked', k.aron);
+  const f = k.focus && $('#' + k.focus[0], pane);
+  if (!f) return false;
+  f.focus({ preventScroll: true });
+  try {
+    if (k.focus[1] !== null) f.setSelectionRange(k.focus[1], k.focus[2]);
+  } catch {}
+  return true;
+}
 let setMode = null;
+let formAt = 0;
 let freshRC = null;
 let ppBackup = null;
 let freshCodes = null,
@@ -8168,14 +8268,12 @@ function pollExport() {
   clearTimeout(expTimer);
   if (S.exp?.status !== 'running') return;
   expTimer = setTimeout(async () => {
-    if (!/^#\/settings\/export\b/.test(location.hash)) return;
+    if (!onSec('export')) return;
     try {
       S.exp = (await api.exportState()).job;
       S.expAt = Date.now();
     } catch {}
-    if (S.lastSec === 'export' && !pane.contains(document.activeElement?.closest('input') || null))
-      drawSettings('export');
-    else pollExport();
+    redrawQuiet('export');
   }, 2000);
 }
 async function checkDom(id, quiet = false) {
@@ -8190,22 +8288,39 @@ async function checkDom(id, quiet = false) {
       toast(`${d.domain} is ready. Add an address on it next.`);
     }
   }
-  if (S.lastSec === 'domains') {
+  if (onSec('domains')) {
     S.focusSec = 'h-dom';
     drawSettings('domains');
   }
+}
+function redrawQuiet(sec) {
+  if (!onSec(sec)) return;
+  const a = document.activeElement,
+    sel = getSelection();
+  if (
+    pane.contains(a?.closest('input, textarea, select') || null) ||
+    $('[aria-busy="true"], [aria-expanded="true"]', pane) ||
+    document.querySelector('dialog[open]') ||
+    (!sel.isCollapsed && pane.contains(sel.anchorNode))
+  ) {
+    clearTimeout(redrawQuiet.t);
+    redrawQuiet.t = setTimeout(redrawQuiet, 1000, sec);
+    return;
+  }
+  const all = () => $$('a[href], button, summary, [tabindex]', pane),
+    n = all().indexOf(a);
+  drawSettings(sec);
+  (n >= 0 ? all()[n] : a)?.focus({ preventScroll: true });
 }
 function pollImport() {
   clearTimeout(impTimer);
   if (S.imp?.status !== 'running') return;
   impTimer = setTimeout(async () => {
-    if (!/^#\/settings\/(import|switch)\b/.test(location.hash)) return;
+    if (!onSec('import')) return;
     try {
       S.imp = (await api.importState()).job;
     } catch {}
-    if (S.lastSec === 'import' && !pane.contains(document.activeElement?.closest('input') || null))
-      drawSettings('import');
-    else pollImport();
+    redrawQuiet('import');
   }, 2000);
 }
 let warmAt = 0;
@@ -8244,7 +8359,10 @@ async function fetchSettings() {
     S.me.address_limit ? api.addresses().catch(() => []) : null,
     S.me.plan !== 'free' ? api.invites().catch(() => null) : null,
   ]);
-  if (inv) S.invites = inv.invites;
+  if (inv) {
+    S.invites = inv.invites;
+    S.invitesPaused = inv.blocked_until;
+  }
   if (me.admin) {
     const working = new Set(
       (me.keys || []).filter(k => k.alias && k.current && !k.stale).map(k => k.alias),
@@ -8263,19 +8381,26 @@ const settled = () =>
   !newApp &&
   !appKeyPass &&
   !ppBackup &&
+  !document.querySelector('dialog[open]') &&
   !pane.contains(document.activeElement?.closest('input, textarea, select') || null);
 async function showSettings({ instant = false } = {}) {
-  const sec = location.hash.replace(/^#\/?/, '').split('/')[1] || null;
-  if (sec !== S.lastSec) {
-    setMode = null;
-    S.lastSec = sec;
-  }
+  const key = location.hash.replace(/^#\/?/, '').split('/')[1] || null,
+    sec = setOf(key) || (phone() ? null : 'account');
+  if (sec !== S.lastSec || key !== S.setKey) setMode = null;
+  if (sec !== S.lastSec) ssAll = false;
+  if (key !== drawSettings.key)
+    setGo = { ids: SET_AT[key]?.slice(1) || [], until: Date.now() + 2500 };
+  S.lastSec = sec;
+  S.setKey = drawSettings.key = key;
   const gen = (S.setGen = (S.setGen || 0) + 1);
   const drawn = instant && !!S.sd;
   if (drawn) drawSettings(sec);
   else if (!S.sd) loadingView('settings', 'Settings', sec ? 'pane' : 'list');
   if (drawn && Date.now() - (S.sdAt || 0) < 30000) return;
-  const d = await fetchSettings().catch(() => null);
+  const asked = Date.now(),
+    d = await (
+      drawn ? fetchSettings() : (setAsk ||= fetchSettings().finally(() => (setAsk = null)))
+    ).catch(() => null);
   if (d) S.sdAt = Date.now();
   if (gen !== S.setGen) return;
   if (!d && drawn) return;
@@ -8288,7 +8413,10 @@ async function showSettings({ instant = false } = {}) {
       doms: null,
       extras: null,
     };
-  const changed = JSON.stringify(fresh) !== JSON.stringify(S.sd);
+  if (S.pageAt > asked && fresh.me !== S.me)
+    fresh.me = { ...fresh.me, write_page: S.me.write_page };
+  const same = x => JSON.stringify(x && { ...x, me: { ...x.me, csrf_token: '' } }),
+    changed = same(fresh) !== same(S.sd);
   S.sd = fresh;
   S.me = fresh.me;
   if (fresh.extras) S.addresses = fresh.extras;
@@ -8309,7 +8437,7 @@ function searchIndexRow(row, btn) {
   if (!idx.eligible(S.me) && !x?.off) {
     return row(
       'Search index',
-      '<b>Not kept</b>',
+      'Not kept',
       '',
       S.me.privacy_plus?.on
         ? 'With privacy+ on, search reads each message as it looks.'
@@ -8321,7 +8449,7 @@ function searchIndexRow(row, btn) {
   if (x?.off)
     return row(
       'Search index',
-      '<b>Off on this device</b>',
+      'Off on this device',
       btn('sidx-build', 'Build search index'),
       'Search reads each message as it looks, which takes longer in a large mailbox.',
     );
@@ -8330,7 +8458,6 @@ function searchIndexRow(row, btn) {
     '',
     btn('sidx-rm', 'Remove'),
     `${what} <span id="sidxv">${sidxSays(x)}</span>`,
-    'stack',
   );
 }
 const sidxSays = x =>
@@ -8343,16 +8470,18 @@ idx.on(x => {
   const v = $('#sidxv');
   if (v && x && !x.off) v.textContent = sidxSays(x);
 });
-function drawSettings(sec) {
+function drawSettings(key) {
+  const sec = setOf(key) || (phone() ? null : 'account');
+  if (sec !== S.lastSec) return;
   if (!/^#\/settings/.test(location.hash)) return;
   const used = document.activeElement?.closest?.('.pane [data-set]')?.dataset.set,
-    keepTop = used ? pane.scrollTop : null;
+    keepTop = pane.scrollTop;
   if (sec !== drawSettings.last) {
     drawSettings.last = sec;
     pane.scrollTop = 0;
     list.scrollTop = 0;
     requestAnimationFrame(() => {
-      pane.scrollTop = 0;
+      if (!setGo?.ids.length) pane.scrollTop = 0;
     });
   }
   const { tfs, sess, apps, doms, extras } = S.sd;
@@ -8383,44 +8512,29 @@ function drawSettings(sec) {
   const acts = (go, cls = 'light') =>
     `<div class="acts"><button class="pill ${cls} md" type="submit">${go}</button><button class="pill ghost md" type="button" data-set="">Cancel</button></div>`;
   const err = id => `<p class="say bad" id="${id}" aria-live="assertive"></p>`;
-  const SECS = [
-    ['account', 'Account'],
-    ['mail', 'Mail'],
-    ['screener', 'Screener'],
-    ['import', 'Import mail'],
-    ['switch', 'Switch from Gmail'],
-    ['export', 'Export mail'],
-    ...(installed() ? [] : [['install', 'Install foldoy']]),
-    ['appearance', 'Appearance'],
-    ...(S.me.write_page ? [['page', 'Your page']] : []),
-    ['security', 'Security'],
-    ['privacy', 'privacy+'],
-    ['plan', 'Plan and storage'],
-    ...(S.me.invite ? [['invite', 'Invite rewards']] : []),
-    ['addresses', 'Addresses and aliases'],
-    ['domains', 'Domains'],
-    ...(S.me.mail_hosts && apps ? [['apps', 'Mail apps']] : []),
-    ['pgp', 'PGP info'],
-  ];
-  const index = !sec,
-    cur = SECS.some(([k]) => k === sec) ? sec : 'account';
-  const listOnly = index && phone();
+  const cur = sec || 'account',
+    listOnly = !sec;
   const row = (k, v = '', act = '', sub = '', cls = '') =>
-    `<li class="${sub ? 'wide ' : ''}${cls}"><span class="k">${k}${sub ? `<small>${sub}</small>` : ''}</span><span class="val">${v}${act}</span></li>`;
+    `<li class="r${cls ? ` ${cls}` : ''}"><div class="t"><b>${k}</b>${sub ? `<p>${sub}</p>` : ''}</div>${v || act ? `<div class="v">${v ? `<span class="x">${v}</span>` : ''}${act}</div>` : ''}</li>`;
+  const lng = v => (String(v).length > 17 ? 'stack' : '');
   const busy = !!(setMode || freshRC || freshCodes || keyPass || newApp || appKeyPass);
   const btn = (set, t, cls = 'line') =>
     `<button class="pill ${busy && cls === 'light' ? 'line' : cls} sm" type="button" data-set="${set}">${t}</button>`;
-  const group = (
-    id,
-    title,
-    inner,
-    { lede = '', sr = false, box = '', head = '', join = false } = {},
-  ) => `
-      <section aria-labelledby="${id}" ${join ? 'class="j"' : ''}>
-        ${head ? `<div class="gh"><h3 tabindex="-1" id="${id}">${title}</h3>${head}</div>` : `<h3 ${sr || join ? 'class="sr" ' : ''}tabindex="-1" id="${id}">${title}</h3>`}
-        ${lede ? `<p class="gd">${lede}</p>` : ''}
-        ${inner ? `<div class="box ${box}">${inner}</div>` : ''}
+  const group = (id, title, inner, { lede = '', sr = false, box = '', head = '' } = {}) => `
+      <section aria-labelledby="${id}">
+        ${sr ? `<h2 class="sr" tabindex="-1" id="${id}">${title}</h2>` : `<div class="sh"><div><h2 tabindex="-1" id="${id}">${title}</h2>${lede ? `<p>${lede}</p>` : ''}</div>${head}</div>`}
+        ${(Array.isArray(inner) ? inner : [inner]).map(x => (x ? `<div class="bx ${box}">${x}</div>` : '')).join('')}
       </section>`;
+  const ul = inner => `<ul class="sl">${inner}</ul>`;
+  const sw = (id, k, on, set, sub = '', more = '') =>
+    `<li class="r"><div class="t"><b id="${id}lab">${k}</b>${sub ? `<p id="${id}d">${sub}</p>` : ''}</div><div class="v">${more}<button class="sw" type="button" role="switch" aria-checked="${!!on}" aria-labelledby="${id}lab"${sub ? ` aria-describedby="${id}d"` : ''} ${set}></button></div></li>`;
+  const chev = icon('next', 'i chev');
+  const lrow = (href, k, v = '', sub = '', attr = '') =>
+    `<li class="r lk"><a href="${href}" ${attr}><div class="t"><b>${k}</b>${sub ? `<p>${sub}</p>` : ''}</div><div class="v">${v ? `<span class="x">${v}</span>` : ''}${chev}</div></a></li>`;
+  const more = (id, title, inner, open = false) =>
+    `<details class="dt" id="${id}"${open ? ' open' : ''}><summary class="r"><div class="t"><b>${title}</b></div><div class="v">${chev}</div></summary><div class="dti">${inner}</div></details>`;
+  const cpy = (v, label = '') =>
+    `<button class="pill line sm" type="button" data-copy="${esc(v)}"${label ? ` aria-label="${label}"` : ''}>Copy</button>`;
   const held = `<p class="plain held-line">Paused: over your plan. It takes no mail in and can't send until you pay for the plan again. <a href="${PLANS_URL}">See plans</a></p>`;
   const paused = '<span class="tagx">Paused</span>';
   const again = () => {
@@ -8455,7 +8569,7 @@ function drawSettings(sec) {
     };
     const asking = setMode === 'plan-cancel' && sm.cancel;
     return `<section class="psum${sm.tone ? ` psum-${esc(sm.tone)}` : ''}" aria-labelledby="h-plan">
-        <h3 class="sr" tabindex="-1" id="h-plan">Your plan</h3>
+        <h2 class="sr" tabindex="-1" id="h-plan">Your plan</h2>
         <div class="psum-box">
           <p class="psum-name">${esc(sm.name)}${sm.tag ? `<span class="psum-tag">${esc(sm.tag)}</span>` : ''}</p>
           ${sm.terms ? `<p class="psum-terms">${esc(sm.terms)}</p>` : ''}
@@ -8478,66 +8592,39 @@ function drawSettings(sec) {
         </div>
       </section>`;
   };
-  if (sec === 'plan' && !S.activity) {
-    S.activity = { rows: null };
-    api
-      .activity()
+  const load = (ask, keep) =>
+    ask
       .then(d => {
-        S.activity = d;
-        if (S.lastSec === 'plan') drawSettings('plan');
-      })
-      .catch(() => {
-        S.activity = { rows: [] };
-      });
-  }
-  if (sec === 'mail' && !S.blockedList)
-    api
-      .blocked()
-      .then(l => {
-        S.blockedList = l;
-        if (S.lastSec === 'mail') drawSettings('mail');
-      })
-      .catch(() => {});
-  if (sec === 'mail' && !S.rulesList)
-    api
-      .rules()
-      .then(l => {
-        S.rulesList = l;
-        if (S.lastSec === 'mail') drawSettings('mail');
-      })
-      .catch(() => {});
-  if ((sec === 'import' || sec === 'switch') && S.imp === undefined) {
-    S.imp = null;
-    api
-      .importState()
-      .then(d => {
-        S.imp = d.job;
+        keep(d);
         if (S.lastSec === sec) drawSettings(sec);
       })
       .catch(() => {});
+  if (sec === 'plan' && !S.activity) {
+    S.activity = { rows: null };
+    load(
+      api.activity().catch(() => ({ rows: [] })),
+      d => (S.activity = d),
+    );
   }
-  if (sec === 'switch' && !S.swDone)
-    api
-      .switchList()
-      .then(d => {
-        S.swDone = d.done;
-        if (S.lastSec === 'switch') drawSettings('switch');
-      })
-      .catch(() => {});
-  if (sec === 'import' || sec === 'switch') pollImport();
-  if (sec === 'export' && (S.exp === undefined || Date.now() - (S.expAt || 0) > 5000)) {
-    S.expAt = Date.now();
-    S.exp = S.exp || null;
-    api
-      .exportState()
-      .then(d => {
+  if (sec === 'filters' && !S.blockedList) load(api.blocked(), l => (S.blockedList = l));
+  if (sec === 'filters' && !S.rulesList) load(api.rules(), l => (S.rulesList = l));
+  if (sec === 'move') {
+    if (S.imp === undefined) {
+      S.imp = null;
+      load(api.importState(), d => (S.imp = d.job));
+    }
+    if (!S.swDone) load(api.switchList(), d => (S.swDone = d.done));
+    if (S.exp === undefined || Date.now() - (S.expAt || 0) > 5000) {
+      S.expAt = Date.now();
+      S.exp = S.exp || null;
+      load(api.exportState(), d => {
         S.exp = d.job;
         S.expAt = Date.now();
-        if (S.lastSec === 'export') drawSettings('export');
-      })
-      .catch(() => {});
+      });
+    }
+    pollImport();
+    pollExport();
   }
-  if (sec === 'export') pollExport();
   const boxFull = !!(S.me.storage && S.me.storage.used_bytes >= S.me.storage.quota_bytes);
   const sentToday = !!(
     S.me.sending?.messages && S.me.sending.messages_used >= S.me.sending.messages
@@ -8581,8 +8668,6 @@ function drawSettings(sec) {
     }[job.status];
   const ownF = S.folders.filter(f => !f.role && !f.view),
     ar = S.me.autoreply || {};
-  const ruleSays = r =>
-    `${r.field === 'from' ? 'From' : 'Sent to'} <b>${esc(r.value)}</b>: ${r.action === 'move' ? `move to ${esc(folderLabel(r.folder))}` : r.action === 'star' ? 'star it' : 'mark it read'}`;
   const dayVal = iso => {
     const d = iso ? new Date(iso) : null;
     return d && !isNaN(d)
@@ -8593,7 +8678,7 @@ function drawSettings(sec) {
   const alertsRow = () => {
     const can = alertsCan(),
       on = alertsOn();
-    return `<ul class="kv">${row(
+    return row(
       'New mail alerts on this device',
       can === 'blocked'
         ? '<b>Blocked in this browser</b>'
@@ -8612,400 +8697,104 @@ function drawSettings(sec) {
       can === 'install'
         ? 'Add foldoy to your Home Screen first, then turn alerts on there.'
         : 'Also when foldoy is closed. Apple, Google or your browser’s maker delivers them. They say only “New mail”.',
-    )}</ul>`;
+    );
   };
-  const body = {
-    screener: () => screenerSettings({ group, row }),
-    mail: () => `
-      ${group(
-        'h-sig',
-        'Signature',
-        `<form class="form sigf" id="sigf" novalidate>
-          <label class="label sr" for="sigin">Signature</label>
-          <textarea class="sigta" id="sigin" rows="4" maxlength="2000" placeholder="Your name, or a line about you">${esc(S.me.signature || '')}</textarea>
-          <div class="acts"><button class="pill ${busy ? 'line' : 'light'} md" type="submit">Save</button><span class="say" id="sigsay" aria-live="polite"></span></div>
-        </form>${
-          S.me.footer_offered
-            ? `<ul class="kv"><li class="wide"><span class="k" id="footlab">Add "Sent with foldoy" under new mail</span>
-          <span class="val"><button class="sw" type="button" role="switch" aria-checked="${S.me.footer_on !== false}" aria-labelledby="footlab" data-set="footer"></button></span></li></ul>`
-            : ''
-        }`,
-      )}
-      ${group(
-        'h-undo',
-        'Undo send',
-        `<div class="swatches" role="radiogroup" aria-labelledby="h-undo">${[0, 5, 10, 20, 30]
-          .map(v => {
-            const on = (S.me.undo_seconds ?? 10) === v;
-            return `<button class="swatch plainsw" type="button" role="radio" aria-checked="${on}" data-set="undo-${v}">${v ? `${v} seconds` : 'Off'}</button>`;
-          })
-          .join('')}</div>`,
-      )}
-      ${group(
-        'h-img',
-        'Images',
-        `<ul class="kv"><li class="wide"><span class="k" id="imglab">Load images from the web<small id="imgd">Through foldoy, so senders never see your IP address. Off: each message asks first.</small></span>
-          <span class="val"><button class="sw" type="button" role="switch" aria-checked="${S.me.images !== false}" aria-labelledby="imglab" aria-describedby="imgd" data-set="images"></button></span></li></ul>`,
-        { join: true },
-      )}
-      ${group(
-        'h-conv',
-        'Conversations',
-        `<ul class="kv"><li class="wide"><span class="k" id="convlab">Group conversations</span>
-          <span class="val"><button class="sw" type="button" role="switch" aria-checked="${S.me.threads !== false}" aria-labelledby="convlab" data-set="threads"></button></span></li></ul>`,
-        { join: true },
-      )}
-      ${group(
-        'h-news',
-        'From foldoy',
-        `<ul class="kv"><li class="wide"><span class="k" id="newslab">News from foldoy<small id="newsd">What is new, and ways to help. Messages about your account, security and payments always arrive.</small></span>
-          <span class="val"><button class="sw" type="button" role="switch" aria-checked="${S.me.news_on !== false}" aria-labelledby="newslab" aria-describedby="newsd" data-set="news"></button></span></li></ul>`,
-        { join: true },
-      )}
-      ${group(
-        'h-folders',
-        'Folders',
-        `<ul class="kv">${ownTree()
-          .map(({ f, d }) =>
-            setMode === `fren-${f.id}`
-              ? `<li><form class="inlinef" id="frenf" data-id="${esc(f.id)}"><label class="sr" for="frenin">New name</label><input id="frenin" value="${esc(f.name)}" maxlength="60"><button class="pill light sm" type="submit">Save</button><button class="pill line sm" type="button" data-set="">Cancel</button></form></li>`
-              : row(
-                  `<span class="fdepth" style="--d:${d - 1}">${icon('folder')}<b class="strong">${esc(f.name)}</b></span>`,
-                  '',
-                  setMode === `fdel-${f.id}`
-                    ? `<button class="pill danger sm" type="button" data-fdelok="${esc(f.id)}">Delete for good</button>${btn('', 'Cancel')}`
-                    : btn(`fren-${f.id}`, 'Rename') + btn(`fdel-${f.id}`, 'Delete'),
-                  setMode === `fdel-${f.id}` ? `Its mail moves to Archive.${ruleGoes(f.id)}` : '',
-                ),
-          )
-          .join('')}
-          <li><form class="inlinef" id="nff"><label class="sr" for="nfname">New folder</label><input id="nfname" maxlength="60" placeholder="New folder">${
-            ownF.length
-              ? `<label class="sr" for="nfparent">Inside</label><select id="nfparent"><option value="">At the top</option>${ownTree()
-                  .filter(x => x.d < 3)
-                  .map(
-                    x =>
-                      `<option value="${esc(x.f.id)}">Inside ${esc(folderPath(x.f.id))}</option>`,
-                  )
-                  .join('')}</select>`
-              : ''
-          }<button class="pill line sm" type="submit">Add</button></form></li></ul>`,
-      )}
-      ${group(
-        'h-rules',
-        'Rules',
-        `<ul class="kv">${(S.rulesList || []).map(r => row(`<span class="rule-s">${ruleSays(r)}</span>`, '', `<button class="pill line sm" type="button" data-rdel="${esc(r.id)}">Delete</button>`)).join('')}
-          <li><form class="inlinef rulef" id="rulef">
-            <label class="sr" for="rfield">Look at</label><select id="rfield"><option value="from">From</option><option value="to">Sent to</option></select>
-            <label class="sr" for="rvalue">Address</label><input id="rvalue" maxlength="254" placeholder="an address or @domain">
-            <label class="sr" for="raction">Then</label><select id="raction">${[['move:archive', 'Move to Archive'], ...ownF.map(f => [`move:${f.id}`, `Move to ${f.name}`]), ['move:junk', 'Move to Junk'], ['move:trash', 'Move to Trash'], ['star', 'Star it'], ['read', 'Mark it read']].map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select>
-            <button class="pill line sm" type="submit">Add</button>
-          </form></li></ul><p class="say bad" id="rerr" aria-live="assertive"></p>`,
-        { lede: 'For new mail in your inbox.' },
-      )}
-      ${group(
-        'h-ar',
-        'Auto-reply',
-        `<form class="form arf" id="arf" novalidate>
-          <ul class="kv"><li class="wide"><span class="k" id="arlab">Answer new mail<small>Once per sender, while it is on.</small></span><span class="val"><button class="sw" type="button" role="switch" aria-checked="${!!ar.enabled}" aria-labelledby="arlab" id="aron"></button></span></li></ul>
-          <label class="label" for="arsub">Subject</label><div class="field"><input id="arsub" maxlength="200" value="${esc(ar.subject || '')}" placeholder="Away until Monday"></div>
-          <label class="label" for="artext">Reply</label><textarea class="sigta" id="artext" rows="4" maxlength="4000">${esc(ar.text || '')}</textarea>
-          <div class="ar-dates"><label class="label" for="arfrom">From <span>optional</span></label><input type="date" id="arfrom" value="${dayVal(ar.from)}">
-            <label class="label" for="arto">Until <span>optional</span></label><input type="date" id="arto" value="${dayVal(ar.to)}"></div>
-          <div class="acts"><button class="pill light md" type="submit">Save</button><span class="say" id="arsay" aria-live="polite"></span></div>
-        </form>`,
-        { lede: 'This reply is not encrypted, because our server sends it for you.' },
-      )}
-      ${group(
-        'h-note',
-        'Notifications',
-        S.me.alerts
-          ? alertsRow()
-          : `<ul class="kv">${row(
-              'On this device',
-              perm === 'denied'
-                ? '<b>Blocked in this browser</b>'
-                : perm === 'unsupported'
-                  ? '<b>Not in this browser</b>'
-                  : notifyOn()
-                    ? '<b class="mint">On</b>'
-                    : '<b>Off</b>',
-              perm === 'granted' || perm === 'default'
-                ? btn('notify', notifyOn() ? 'Turn off' : 'Turn on')
-                : '',
-              'While foldoy is open in the background.',
-            )}</ul>`,
-      )}
-      ${group('h-sidx', 'Search', `<ul class="kv">${searchIndexRow(row, btn)}</ul>`)}
-      ${group(
-        'h-block',
-        'Blocked senders',
-        S.blockedList?.length
-          ? `<ul class="kv">${S.blockedList.map(b => row(`<b class="strong long">${esc(b.address)}</b>`, '', `<button class="pill line sm" type="button" data-unblock="${esc(b.id)}">Unblock</button>`)).join('')}</ul>`
-          : '',
-        {
-          lede: S.blockedList
-            ? S.blockedList.length
-              ? 'Their mail goes to Junk.'
-              : 'No one. Block a sender from any message they sent.'
-            : '',
-        },
-      )}`,
-    import: () => `
-      ${
-        job
-          ? group(
-              'h-impjob',
-              running ? 'Copying now' : 'Last import',
-              `<ul class="kv">
-          ${row(
-            'Status',
-            `<b class="${running || job.status === 'done' ? 'mint' : job.status === 'cancelled' ? '' : 'warn'}">${impStatus}</b>`,
-            running && !job.cancelling ? btn('imp-cancel', 'Cancel') : '',
-          )}
-          ${job.status === 'full' ? `<li class="impnote">${wall('storage', job.error || 'Your mailbox is full.', again)}</li>` : job.error ? `<li class="impnote">${esc(job.error)}</li>` : ''}
-          ${row('From', `<b>${esc(job.host)}</b>`)}
-          ${row('Folders', `<b>${job.folders_total ? `${num(job.folders_done)} of ${num(job.folders_total)}` : running ? 'Looking' : '0'}</b>`, '', running && job.folder ? `Now copying ${esc(job.folder)}` : '')}
-          ${row('Messages copied', `<b class="strong">${num(job.copied)}</b>`)}
-          ${row('Messages skipped', `<b>${num(job.skipped)}</b>`, '', 'Already in this mailbox')}
-          ${job.failed ? row('Not copied', `<b>${num(job.failed)}</b>`, '', 'Over 30 MB, or the other server would not send them') : ''}
-        </ul>`,
-            )
-          : ''
-      }
-      ${
-        running
-          ? ''
-          : `${group(
-              'h-impfrom',
-              'Import from',
-              `<div class="swatches" role="radiogroup" aria-labelledby="h-impfrom">
-          <button class="swatch plainsw" type="button" role="radio" aria-checked="${gm}" data-set="imp-gmail">Gmail</button>
-          <button class="swatch plainsw" type="button" role="radio" aria-checked="${!gm}" data-set="imp-other">Another provider</button></div>`,
-              { lede: 'Mail already here is skipped.' },
-            )}
-      ${group(
-        'h-impform',
-        gm ? 'Gmail' : 'Another provider',
-        `<form class="form" id="impf" novalidate>
-          ${
-            gm
-              ? `<div class="step"><span class="n" aria-hidden="true">1</span><div><h4>Turn on 2-Step Verification</h4>
-              <p class="t">Google makes app passwords only for accounts with it on. ${ext('https://myaccount.google.com/signinoptions/twosv', 'Open 2-Step Verification')}</p></div></div>
-            <div class="step"><span class="n" aria-hidden="true">2</span><div><h4>Make an app password</h4>
-              <p class="t">Open ${ext('https://myaccount.google.com/apppasswords', 'myaccount.google.com/apppasswords')}, type <b>foldoy</b> as the name and press <b>Create</b>. Google shows a password of 16 letters. Work and school accounts may not offer this page.</p></div></div>
-            <div class="step"><span class="n" aria-hidden="true">3</span><div><h4>Copy your mail</h4>
-              <label class="label" for="impu">Gmail address</label><div class="field"><input id="impu" type="email" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="you@gmail.com"></div>
-              <label class="label" for="impp">App password</label><div class="field"><input id="impp" type="password" autocomplete="off" spellcheck="false"></div>
-              <p class="t u-mt8">When the copy is done, delete it on the same Google page.</p>
-              ${err('imperr')}
-              <div class="acts"><button class="pill ${job?.status === 'full' ? 'line' : 'light'} md" type="submit">Start import</button></div></div></div>`
-              : `<label class="label" for="imph">Server</label><div class="field"><input id="imph" autocapitalize="none" spellcheck="false" placeholder="imap.example.com"></div>
-            <label class="label" for="impo">Port</label><div class="field port"><input id="impo" inputmode="numeric" maxlength="5" value="993"></div>
-            <label class="label" for="impu">Username</label><div class="field"><input id="impu" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Often your email address"></div>
-            <label class="label" for="impp">Password</label><div class="field"><input id="impp" type="password" autocomplete="off" spellcheck="false"></div>
-            <p class="t u-mt8">If your provider offers app passwords, use one.</p>
-            ${err('imperr')}
-            <div class="acts"><button class="pill ${job?.status === 'full' ? 'line' : 'light'} md" type="submit">Start import</button></div>`
-          }
-        </form>`,
-      )}`
-      }`,
-    switch: () => `
-      ${group(
-        'h-sw',
-        'Switch from Gmail',
-        `<div class="form swg">
-          <div class="step"><span class="n" aria-hidden="true">1</span><div><h4>Import your old mail</h4>
-            ${running ? `<p class="t">Copying now: ${num(job.copied)} messages so far.</p>` : job?.status === 'done' ? `<p class="t">Done: ${num(job.copied)} messages copied.</p>` : ''}
-            <div class="acts"><a class="pill line sm" href="#/settings/import">Import mail</a></div></div></div>
-          <div class="step"><span class="n" aria-hidden="true">2</span><div><h4>Forward new mail to foldoy</h4>
-            <ol class="howto">
-              <li>In Gmail on a computer, open Settings (the gear) and press <b>See all settings</b>.</li>
-              <li>Open <b>Forwarding and POP/IMAP</b> and press <b>Add a forwarding address</b>.</li>
-              <li>Type <b>${esc(myAddr)}</b>, then press <b>Next</b>, <b>Proceed</b> and <b>OK</b>.</li>
-              <li>Gmail sends a confirmation code to your foldoy inbox. Open it here and click its link, or type the code into Gmail.</li>
-              <li>Back in Gmail, reload the page, choose <b>Forward a copy of incoming mail to</b> your foldoy address, and press <b>Save Changes</b>.</li>
-            </ol>
-            <div class="acts"><button class="pill line sm" type="button" data-copy="${esc(myAddr)}">Copy your address</button>${`<a class="pill line sm" href="https://mail.google.com/mail/u/0/#settings/fwdandpop" target="_blank" rel="noopener noreferrer">Open Gmail settings</a>`}</div></div></div>
-          <div class="step"><span class="n" aria-hidden="true">3</span><div><h4>Move your accounts</h4>
-            ${
-              movingStep(myAddr) ??
-              `<p class="t">Change the email address on each to ${esc(myAddr)}. ${S.swDone ? `${S.swDone.length} of ${SWITCH_ITEMS.length} done.` : ''}</p>
-            <ul class="swl">${SWITCH_ITEMS.map(([k, n]) => `<li><label><input type="checkbox" data-sw="${k}" ${S.swDone?.includes(k) ? 'checked' : ''} ${S.swDone ? '' : 'disabled'}><span>${n}</span></label></li>`).join('')}</ul>`
-            }</div></div>
-        </div>`,
-        { sr: true },
-      )}`,
-    page: () => {
-      const w = S.me.write_page;
-      if (!w) return '';
-      const form = `<li><form class="inlinef" id="pagef" novalidate><label class="sr" for="pagein">Username</label><input id="pagein" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Username" value="${esc(w.name)}"><button class="pill light sm" type="submit">${w.name ? 'Save' : 'Make my page'}</button>${w.name ? '<button class="pill line sm" type="button" data-set="">Cancel</button>' : ''}</form></li><li class="say-li"><span class="say" id="pagesay" role="alert"></span></li>`;
-      if (!w.name || setMode === 'pagename')
-        return group(
-          'h-page',
-          w.name ? 'Change your username' : 'Let anyone write to you',
-          `<ul class="kv">${form}</ul>`,
-          {
-            lede: w.name
-              ? 'Your old link stops working for good.'
-              : 'A page you design, where people send you an encrypted message without an account. It shows this username, never your email address.',
-          },
-        );
-      return `${group(
+  const pageGroup = () => {
+    const w = S.me.write_page;
+    if (!w) return '';
+    const naming = setMode === 'pagename' || (!w.name && S.setKey === 'page');
+    const form = naming
+      ? `<form class="sf" id="pagef" novalidate><label class="label" for="pagein">Username</label><div class="field"><input id="pagein" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(w.name)}"></div>
+          ${w.name ? '<p class="hint">Your old link stops working for good.</p>' : ''}
+          <p class="say bad" id="pagesay" role="alert"></p>
+          <div class="acts"><button class="pill light md" type="submit">${w.name ? 'Save' : 'Make my page'}</button><button class="pill ghost md" type="button" data-set="pagename-no">Cancel</button></div></form>`
+      : '';
+    if (!w.name)
+      return group(
         'h-page',
         'Your page',
-        `<ul class="kv"><li class="wide"><span class="k" id="pagelab">Let anyone write to you<small id="paged">${w.on ? esc(w.link.replace(/^https?:\/\/|\/$/g, '')) : 'Your page is off. Nobody can open it.'}</small></span>
-          <span class="val">${w.on ? `<button class="pill line sm" type="button" data-copy="${esc(w.link)}">Copy link</button>` : ''}<button class="sw" type="button" role="switch" aria-checked="${w.on === true}" aria-labelledby="pagelab" aria-describedby="paged" data-set="page"></button></span></li>${row('Username', `<b>${esc(w.name)}</b>`, btn('pagename', 'Change'))}</ul>`,
-        { sr: true },
-      )}<div id="pageedit"></div>`;
-    },
-    appearance: () => `
-      ${group(
-        'h-accent',
-        'Accent',
-        `<div class="swatches" role="radiogroup" aria-labelledby="h-accent">${ACCENTS.map(
-          ([k, n]) => {
-            const on = (S.me.accent || 'blue') === k;
-            return `<button class="swatch" type="button" role="radio" aria-checked="${on}" data-set="accent-${k}"><span class="dot" data-a="${k}"></span>${n}</button>`;
-          },
-        ).join('')}</div>`,
-      )}
-      ${group(
-        'h-theme',
-        'Theme',
-        `<div class="swatches" role="radiogroup" aria-labelledby="h-theme">${THEMES.map(
-          ([k, n]) => {
-            const on = (S.me.theme || 'dark') === k;
-            return `<button class="swatch" type="button" role="radio" aria-checked="${on}" data-set="theme-${k}"><span class="dot" data-t="${k}"></span>${n}</button>`;
-          },
-        ).join('')}</div>`,
-      )}
-      ${group(
-        'h-fbar',
-        'Mail list on phones',
-        `<ul class="kv"><li class="wide"><span class="k" id="fbarlab">Folder bar<small>The row of folders across the top. They are in the menu too.</small></span><span class="val"><button class="sw" type="button" role="switch" aria-checked="${S.me.folder_bar === true}" aria-labelledby="fbarlab" data-set="folderbar"></button></span></li></ul>`,
-      )}`,
-    account: () => `
-      ${group('h-name', 'Your name', `<ul class="kv">${row('Your name', '', `<form class="dname" id="dnamef"><div class="field"><input id="dname" maxlength="64" autocomplete="name" value="${esc(S.me.display || '')}" placeholder="${esc((S.me.address || '').split('@')[0])}" aria-labelledby="h-name"></div><button class="pill sm" type="submit" hidden>Save</button></form>`, 'Shown on mail you send.', 'nmrow')}</ul>`, { join: true })}
-      ${group('h-acc', 'Address', `<ul class="kv">${row('Address', `<b class="strong long">${esc(S.me.address)}</b>`, `<button class="pill line sm" type="button" data-copy="${esc(S.me.address)}">Copy</button>`)}</ul>`, { join: true })}
-      ${group(
-        'h-rec',
-        'Recovery email',
-        `<ul class="kv">
-          ${row(
-            'Recovery email',
-            rec.address ? `<b class="strong long">${esc(rec.address)}</b>` : '<b>None</b>',
-            rec.address
-              ? btn('rec', 'Change') + btn('rec-rm', 'Remove', 'ghost')
-              : btn('rec', 'Add'),
-            rec.address
-              ? rc?.set
-                ? 'A reset by email makes a new key. Older mail opens again with your recovery code.'
-                : 'A reset by email makes a new key.'
-              : rc?.set
-                ? 'Without one, a forgotten password can be reset only with your recovery code.'
-                : "Without one, a forgotten password can't be reset.",
-          )}
-          ${rec.address ? row('Password reset', rec.confirmed ? '<b class="mint">Available</b>' : '<b>Waiting for the code</b>', rec.confirmed ? '' : btn('rec-code', 'Enter code')) : ''}
-        </ul>
-        ${
-          setMode === 'rec' || setMode === 'rec-rm' || setMode === 'rec-code'
-            ? `
-        <form class="form" id="recf" novalidate>
+        `${ul(row('Let anyone write to you', '', naming ? '' : btn('pagename', 'Make my page'), 'A page you design, where people send you an encrypted message without an account. It shows this username, never your email address.', 'stack'))}${form}`,
+      );
+    return group(
+      'h-page',
+      'Your page',
+      `<div class="pgr">${ul(`${sw('page', 'Let anyone write to you', w.on === true, 'data-set="page"', w.on ? '' : 'Your page is off. Nobody can open it.')}
+        ${w.on ? row('Link', `<b class="long">${esc(w.link.replace(/^https?:\/\/|\/$/g, ''))}</b>`, cpy(w.link), '', lng(w.link.replace(/^https?:\/\/|\/$/g, ''))) : ''}
+        ${naming ? '' : row('Username', esc(w.name), btn('pagename', 'Change'))}`)}${form}</div><div id="pageedit"></div>`,
+      { box: 'pg' },
+    );
+  };
+  const recoveryForm = () =>
+    setMode === 'rec' || setMode === 'rec-rm' || setMode === 'rec-code'
+      ? `<form class="sf" id="recf" novalidate>
           ${setMode === 'rec' ? `<label class="label" for="recin">${rec.address ? 'New recovery email' : 'Recovery email'}</label><div class="field"><input id="recin" type="email" autocomplete="email" autocapitalize="none" value="${esc(rec.address || '')}"></div>` : ''}
           ${setMode === 'rec-rm' ? '<p class="t">Password reset by email stops working.</p>' : ''}
-          ${setMode === 'rec-code' ? `<p class="t">We sent a 6-digit code to <b>${esc(rec.address)}</b>.</p><label class="label" for="reccode">Code</label><div class="field"><input id="reccode" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div>` : pw('recpw')}
+          ${setMode === 'rec-code' ? `<p class="t">${recNote ? esc(recNote) : `We sent a 6-digit code to <b>${esc(rec.address)}</b>.`}</p><label class="label" for="reccode">Code</label><div class="field"><input id="reccode" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div>` : pw('recpw')}
           ${err('recerr')}
           ${acts({ rec: 'Send code', 'rec-rm': 'Remove', 'rec-code': 'Confirm' }[setMode], setMode === 'rec-rm' ? 'danger' : 'light')}
         </form>`
-            : ''
-        }`,
-        { join: true },
-      )}
-      <section aria-labelledby="h-out">
-        <h3 class="sr" tabindex="-1" id="h-out">Log out</h3>
-        <div class="box"><ul class="kv">
-          ${row('Log out', '', `<button class="pill ghost sm" type="button" data-act="logout">Log out</button>`)}
-        </ul></div>
-      </section>
-      <section aria-labelledby="h-del">
-        <h3 class="sr" tabindex="-1" id="h-del">Delete your account</h3>
-        <div class="box"><ul class="kv">
-          ${row('Delete account', '', btn('del', 'Delete account', 'danger'), 'Your mail, address, aliases and keys are erased for good.')}
-        </ul></div>
-        ${
-          setMode === 'del'
-            ? `<dialog class="sdlg" id="deldlg" aria-labelledby="delh"><form id="delf" novalidate>
-          <h2 id="delh">Delete your account?</h2>
-          <ul class="what">
-            <li><span>Your mail</span><span>Erased</span></li>
-            <li><span>${esc(S.me.address)}${S.me.alias_count ? ` and ${S.me.alias_count} ${S.me.alias_count === 1 ? 'alias' : 'aliases'}` : ''}</span><span>Retired for good</span></li>
-            <li><span>Your keys</span><span>Erased</span></li>
-            ${apps?.length ? `<li><span>${apps.length === 1 ? 'Your app password' : `${apps.length} app passwords`}</span><span>Revoked</span></li>` : ''}
-          </ul>
-          <p class="t">This can't be undone.</p>
-          ${pw('delpw')}
-          ${err('delerr')}
-          <div class="acts"><button class="pill ghost md" type="button" data-set="">Cancel</button><button class="pill kill md" type="submit">Delete my account</button></div>
-        </form></dialog>`
-            : ''
-        }
-      </section>`,
-    security: () => `
-      ${group(
-        'h-pw',
-        'Password',
-        `<ul class="kv">${row('Login password', '', btn('pw', 'Change'), `Changing it signs out every other device.${S.me.mail_hosts ? ' App passwords keep working.' : ''}`)}</ul>
-        ${
-          setMode === 'pw'
-            ? `<form class="form" id="pwf" novalidate>
+      : '';
+  const mySess = sess.find(x => x.current);
+  const deviceIcon = x =>
+    icon(/iphone|ipad|android|phone/i.test(x.device || '') ? 'phone' : 'laptop', 'i fi');
+  const sessRow = x =>
+    `<li class="r dv">${deviceIcon(x)}<div class="t"><b>${esc(x.device)}</b><p>${esc(
+      [
+        x.country,
+        `since ${new Date(x.since).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`,
+        x.current ? '' : `last seen ${when(x.seen)}`,
+      ]
+        .filter(Boolean)
+        .join(', '),
+    ).replace(/^./, c =>
+      c.toUpperCase(),
+    )}</p></div><div class="v">${x.current ? '<span class="x">This device</span>' : `<button class="pill line sm" type="button" data-endsess="${esc(x.id)}">Sign out</button>`}</div></li>`;
+  const sessions = () => {
+    const all = [...sess.filter(x => x.current), ...sess.filter(x => !x.current)],
+      cut = !ssAll && all.length > 7;
+    return `${(cut ? all.slice(0, 6) : all).map(sessRow).join('')}${cut ? `<li class="r all"><button class="pill ghost sm" type="button" data-set="ss-all">Show all ${all.length}</button></li>` : ''}`;
+  };
+  const pwForm = () =>
+    setMode === 'pw'
+      ? `<form class="sf" id="pwf" novalidate>
           <label class="label" for="pwc">Current password</label><div class="field"><input id="pwc" type="password" autocomplete="current-password"></div>
           <label class="label" for="pwn">New password</label><div class="field"><input id="pwn" type="password" autocomplete="new-password"></div>
           ${tf}
           ${err('pwerr')}
           ${acts('Change password')}
         </form>`
-            : ''
-        }`,
-        { join: true },
-      )}
-      ${group(
-        'h-tf',
-        'Two-factor',
-        `<ul class="kv">
+      : '';
+  const twoFactor = () => `${ul(`
           ${row(
             'Two-factor',
             tfs.enabled
-              ? '<b class="mint">On</b>'
+              ? 'On'
               : setup && !setup.error
-                ? '<b>Setting up</b>'
+                ? 'Setting up'
                 : tfs.available
-                  ? '<b>Off</b>'
-                  : '<b>Not available yet</b>',
+                  ? 'Off'
+                  : 'Not available yet',
             tfs.enabled
               ? setMode === 'tf-off'
                 ? ''
                 : btn('tf-off', 'Turn off')
               : tfs.available && setMode !== 'tf-on'
-                ? btn('tf-on', 'Turn on', rc && !rc.set ? 'line' : 'light')
+                ? btn('tf-on', 'Turn on')
                 : '',
-            '',
-          )}
-          ${tfs.enabled ? row('Backup codes', `<b>${tfs.recovery_left} unused</b>`, setMode === 'tf-new' ? '' : btn('tf-new', 'New codes')) : ''}
-        </ul>
+          ).replace('<b>', '<b id="h-tf" tabindex="-1">')}
+          ${tfs.enabled ? row('Backup codes', `${tfs.recovery_left} unused`, setMode === 'tf-new' ? '' : btn('tf-new', 'New codes')) : ''}`)}
         ${
           freshCodes
-            ? `<div class="form">
+            ? `<div class="sf on">
           <p class="t"><b>Your backup codes.</b> Each works once, in place of the code from your app. They show only now.</p>
           <ul class="codes">${freshCodes.map(c => `<li>${esc(c)}</li>`).join('')}</ul>
-          <div class="acts"><button class="pill line md" type="button" data-set="tf-dl">Download</button><button class="pill line md" type="button" data-copy="${esc(freshCodes.join('\n'))}">Copy</button><button class="pill light md" type="button" data-set="tf-done">I've saved them</button></div>
+          <div class="acts"><button class="pill light md" type="button" data-set="tf-done">I've saved them</button><button class="pill line md" type="button" data-set="tf-dl">Download</button><button class="pill line md" type="button" data-copy="${esc(freshCodes.join('\n'))}">Copy</button></div>
         </div>`
             : ''
         }
         ${
           setMode === 'tf-on' && !setup
-            ? `<form class="form" id="tff" novalidate>
+            ? `<form class="sf" id="tff" novalidate>
           ${pw('tfpw').replace(tf, '')}
           ${err('tferr')}
           ${acts('Continue')}
@@ -9014,7 +8803,7 @@ function drawSettings(sec) {
         }
         ${
           setMode === 'tf-on' && setup && !setup.error
-            ? `<form class="form" id="tff" novalidate>
+            ? `<form class="sf on" id="tff" novalidate>
           <div class="step"><span class="n" aria-hidden="true">1</span><div><h4>Scan the code</h4><p class="t">Open your authenticator app and scan this, or type the key.</p>
             <div class="qr"><img alt="QR code for your authenticator app" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(setup.qr_svg)}">
               <div><p class="t">Key</p><p class="secret">${esc(setup.secret)}</p><button class="pill line sm u-mt8" type="button" data-copy="${esc(setup.secret.replace(/ /g, ''))}">Copy key</button></div></div></div></div>
@@ -9024,12 +8813,12 @@ function drawSettings(sec) {
             ${acts('Turn on')}</div></div>
         </form>`
             : setup?.error
-              ? `<div class="form"><p class="say bad">${esc(setup.error)}</p></div>`
+              ? `<div class="sf on"><p class="say bad">${esc(setup.error)}</p></div>`
               : ''
         }
         ${
           setMode === 'tf-off' || setMode === 'tf-new'
-            ? `<form class="form" id="tff" novalidate>
+            ? `<form class="sf" id="tff" novalidate>
           ${setMode === 'tf-new' ? '<p class="t">New codes replace the old ones. The old codes stop working.</p>' : '<p class="t">Log-in then needs only your password.</p>'}
           <label class="label" for="tfpw">Your login password</label><div class="field"><input id="tfpw" type="password" autocomplete="current-password"></div>
           <label class="label" for="tfc">Code from your authenticator app</label><div class="field"><input id="tfc" autocomplete="one-time-code" maxlength="20" placeholder="Or a backup code"></div>
@@ -9037,39 +8826,36 @@ function drawSettings(sec) {
           ${acts(setMode === 'tf-off' ? 'Turn off' : 'Make new codes', setMode === 'tf-off' ? 'danger' : 'light')}
         </form>`
             : ''
-        }`,
-        { join: true },
-      )}
-      ${
+        }`;
+  const recoveryGroup = () =>
+    group(
+      'h-rc',
+      'If you forget your password',
+      `${
         rc
-          ? group(
-              'h-rc',
-              'Recovery code',
-              `<ul class="kv">
+          ? `${ul(`
           ${row(
             'Recovery code',
-            rc.set ? '<b class="mint">Set</b>' : '<b>Not set</b>',
+            rc.set ? 'Set' : 'Not set',
             setMode === 'rc' || freshRC
               ? ''
               : btn('rc', rc.set ? 'New code' : 'Make a code', rc.set ? 'line' : 'light'),
             pp.on
               ? 'While privacy+ is on, it changes your password only.'
               : 'Resets your password and keeps all your mail.',
-          )}
-          ${older ? row('Older mail', '<b>Encrypted</b>', setMode === 'rc-unlock' ? '' : btn('rc-unlock', 'Unlock'), 'From before your reset by email. Your recovery code opens it.') : ''}
-        </ul>
+          )}`)}
         ${
           freshRC
-            ? `<div class="form rcform">
+            ? `<div class="sf on rcform">
           <p class="t"><b>Your recovery code.</b> With it you can reset your password and keep all your mail. We can't show it again.</p>
           <p class="rcode" id="rcv">${esc(twoLines(freshRC))}</p>
-          <div class="acts"><button class="pill line md" type="button" data-set="rc-save">Save as a file</button><button class="pill line md" type="button" data-copy="${esc(freshRC)}">Copy</button><button class="pill light md" type="button" data-set="rc-done">I've saved it</button></div>
+          <div class="acts"><button class="pill light md" type="button" data-set="rc-done">I've saved it</button><button class="pill line md" type="button" data-set="rc-save">Save as a file</button><button class="pill line md" type="button" data-copy="${esc(freshRC)}">Copy</button></div>
         </div>`
             : ''
         }
         ${
           setMode === 'rc'
-            ? `<form class="form" id="rcf" novalidate>
+            ? `<form class="sf" id="rcf" novalidate>
           ${rc.set ? '<p class="t">The old code stops working.</p>' : ''}
           ${pw('rcpw')}
           ${err('rcerr')}
@@ -9077,138 +8863,48 @@ function drawSettings(sec) {
         </form>`
             : ''
         }
+        ${older ? ul(row('Older mail', 'Encrypted', setMode === 'rc-unlock' ? '' : btn('rc-unlock', 'Unlock'), 'From before your reset by email. Your recovery code opens it.')) : ''}
         ${
           setMode === 'rc-unlock'
-            ? `<form class="form" id="ruf" novalidate>
+            ? `<form class="sf" id="ruf" novalidate>
           <label class="label" for="rcin">Recovery code</label><div class="field"><input id="rcin" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="8 groups of 4"></div>
           ${err('ruerr')}
           ${acts('Unlock')}
         </form>`
             : ''
-        }`,
-              { join: true },
-            )
+        }`
           : ''
       }
-      ${group(
-        'h-ss',
-        'Signed in',
-        `${
-          setMode === 'sess-others'
-            ? `<div class="form">
-          <p class="t">Every other device and browser signs out${S.me.mail_hosts ? ', and every app password is revoked, so mail apps stop signing in' : ''}.</p>
-          <div class="acts"><button class="pill danger md" type="button" data-set="sess-others-ok">Sign out everywhere else</button><button class="pill ghost md" type="button" data-set="">Cancel</button></div>
-        </div>`
-            : ''
-        }
-        ${
-          S.me.device_kept
-            ? `<ul class="kv">${row('This device stays unlocked', '', '<button class="pill line sm" type="button" data-act="lockdevice">Lock this device</button>')}</ul>`
-            : ''
-        }
-        <ul class="kv sess">${sess
-          .map(x =>
-            row(
-              `<b>${esc(x.device)}</b>`,
-              x.current ? '<b class="mint">This device</b>' : '',
-              x.current
-                ? ''
-                : `<button class="pill line sm" type="button" data-endsess="${esc(x.id)}">Sign out</button>`,
-              esc(
-                [
-                  x.country,
-                  `since ${new Date(x.since).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`,
-                  x.current ? '' : `last seen ${when(x.seen)}`,
-                ]
-                  .filter(Boolean)
-                  .join(', '),
-              ),
-            ),
-          )
-          .join('')}</ul>
-`,
-        {
-          head:
-            (sess.some(x => !x.current) || S.me.mail_hosts) && setMode !== 'sess-others'
-              ? btn('sess-others', 'Sign out everywhere else')
-              : '',
-        },
-      )}`,
-    pgp: () => `
-      ${
-        S.officialNoKey?.length
-          ? group(
-              'h-official',
-              'Official addresses',
-              `<ul class="kv">${row(
-                `<b class="strong">${S.officialNoKey.length} without a key of their own</b>`,
-                '',
-                `<button class="pill light sm" type="button" data-act="officialkeys"${S.officialBusy ? ' aria-busy="true"' : ''}>Make their keys</button>`,
-                `${esc(S.officialNoKey.slice(0, 3).join(', '))}${S.officialNoKey.length > 3 ? ' and more' : ''} use your account's key. Each gets one of its own, made on this device, so people outside foldoy can write to them encrypted.`,
-              )}</ul>`,
-            )
-          : ''
-      }
-      ${group(
-        'h-key',
-        'Your keys',
-        `<ul class="kv">
-          ${
-            own
-              ? `${row('Your own key', '<b class="fp" id="fp"></b>', setMode === 'key-here' ? '' : btn('key-here', 'Switch back'), 'Mail to you is encrypted to your own public key.')}
-            ${row('This tab', pgp.ownLoaded() ? '<b class="mint">Loaded</b>' : '<b>Not loaded</b>', pgp.ownLoaded() ? '<button class="pill line sm" type="button" data-act="lock">Unload</button>' : '')}`
-              : `${row('Your public key', '', btn('pubfile', 'Download'), 'Share it freely.')}
-            ${row('Your private key', '', btn('keyfile', 'Download'), 'Never share it. Encrypted with a passphrase we show you once.')}
-            ${row('Use your own PGP key', '', setMode === 'pp-own' ? '' : btn('pp-own', 'Use it'), 'Mail to you is then encrypted to a public key you already have.')}`
-          }
-        </ul>
-        ${
-          keyPass
-            ? `<div class="form">
-          <p class="t"><b>The passphrase for the file.</b> Your PGP app asks for it. It shows only now.</p>
-          <p class="kc">${esc(keyPass)}</p>
-          <div class="acts"><button class="pill line md" type="button" data-copy="${esc(keyPass)}">Copy</button><button class="pill light md" type="button" data-set="keyfile-done">Done</button></div>
-        </div>`
-            : ''
-        }
-        ${
-          setMode === 'pp-own'
-            ? `<form class="form" id="ppx" novalidate>
-          <label class="label" for="pkey">Your public key</label>
-          <textarea class="keybox" id="pkey" spellcheck="false" placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----"></textarea>
-          <div class="u-mt8 acts"><label class="u-ptr pill line sm">Upload a file<input type="file" id="pkfile" accept=".asc,.gpg,.pgp,.txt,.key" hidden></label></div>
-          <p class="t">The webmail then shows that mail as encrypted until you load your private key for the tab. Nobody can recover it for you.</p>
-          ${pw('ppw')}
-          ${err('pperr')}
-          ${acts('Use this key')}
-        </form>`
-            : ''
-        }
-        ${
-          setMode === 'key-here'
-            ? `<form class="form" id="ppx" novalidate>
-          <p class="t">A new key is made in this browser and encrypted with your password. Mail sent to your own key still opens only with it.</p>
-          ${pw('ppw')}
-          ${err('pperr')}
-          ${acts('Make a key here')}
-        </form>`
-            : ''
-        }`,
-        { sr: true, lede: 'For people who also use PGP in other apps.' },
-      )}
-      `,
-    privacy: () => `
-      ${group(
-        'h-pp',
-        'privacy+',
-        `<ul class="kv">
-          <li class="wide pprow"><span class="k"><span id="pplab">privacy+ is ${pp.on ? 'on' : 'off'}</span><small id="ppd">${pp.on ? "Your mail opens only with the privacy+ key you set. We can't reset it." : 'Your mail is encrypted by default. With privacy+, you set the key yourself, and only that key opens it.'}</small></span>
-            <span class="val"><button class="sw" type="button" role="switch" aria-checked="${!!pp.on}" aria-labelledby="pplab" aria-describedby="ppd" data-set="${pp.on ? 'pp-off' : 'pp-on'}"></button></span></li>
-          ${pp.on ? row('privacy+ backup file', '', btn('pp-backup', 'Download', ppBackup ? 'light' : 'line'), 'Your keys, encrypted with your privacy+ key. Any PGP app opens it with that key.') : ''}
-        </ul>
+      ${ul(`
+          ${row(
+            'Recovery email',
+            rec.address ? `<b class="long">${esc(rec.address)}</b>` : 'None',
+            setMode === 'rec' || setMode === 'rec-rm'
+              ? ''
+              : rec.address
+                ? btn('rec-rm', 'Remove', 'ghost') + btn('rec', 'Change')
+                : btn('rec', 'Add'),
+            rec.address
+              ? rc?.set
+                ? 'A reset by email makes a new key. Older mail opens again with your recovery code.'
+                : 'A reset by email makes a new key.'
+              : rc?.set
+                ? 'Without one, a forgotten password can be reset only with your recovery code.'
+                : "Without one, a forgotten password can't be reset.",
+          )}
+          ${rec.address && setMode !== 'rec' && setMode !== 'rec-rm' ? row('Password reset', rec.confirmed ? 'Available' : 'Waiting for the code', rec.confirmed || setMode === 'rec-code' ? '' : btn('rec-code', 'Enter code')) : ''}`)}
+      ${recoveryForm()}`,
+    );
+  const privacyGroup = () =>
+    group(
+      'h-pp',
+      'privacy+',
+      `${ul(`
+          ${sw('pp', `privacy+ is ${pp.on ? 'on' : 'off'}`, pp.on, `data-set="${pp.on ? 'pp-off' : 'pp-on'}"`, pp.on ? "Your mail opens only with the privacy+ key you set. We can't reset it." : 'Your mail is encrypted by default. With privacy+, you set the key yourself, and only that key opens it.')}
+          ${pp.on ? row('privacy+ backup file', '', btn('pp-backup', 'Download', ppBackup ? 'light' : 'line'), 'Your keys, encrypted with your privacy+ key. Any PGP app opens it with that key.') : ''}`)}
         ${
           ppBackup
-            ? `<div class="form">
+            ? `<div class="sf on">
           <p class="t"><b>privacy+ is on.</b> Download the backup file now and keep it with your privacy+ key.</p>
           <div class="acts"><button class="pill line md" type="button" data-set="pp-done">Done</button></div>
         </div>`
@@ -9216,7 +8912,7 @@ function drawSettings(sec) {
         }
         ${
           setMode === 'pp-on'
-            ? `<form class="form" id="ppf" novalidate>
+            ? `<form class="sf" id="ppf" novalidate>
           <label class="label" for="ppk1">Set your privacy+ key</label><div class="field"><input id="ppk1" type="password" autocomplete="new-password" spellcheck="false"></div>
           <label class="label" for="ppk2">Type it again</label><div class="field"><input id="ppk2" type="password" autocomplete="new-password" spellcheck="false"></div>
           <p class="t ppwarn">Only you know this key. Lose it and the mail it encrypts can't be opened. We can't reset it.</p>
@@ -9228,7 +8924,7 @@ function drawSettings(sec) {
         }
         ${
           setMode === 'pp-off'
-            ? `<form class="form" id="ppf" novalidate>
+            ? `<form class="sf" id="ppf" novalidate>
           <label class="label" for="ppk1">Your privacy+ key</label><div class="field"><input id="ppk1" type="password" autocomplete="off" spellcheck="false"></div>
           ${pw('ppw')}
           ${err('pperr')}
@@ -9238,231 +8934,257 @@ function drawSettings(sec) {
         }
         ${
           setMode === 'pp-bk'
-            ? `<form class="form" id="ppbf" novalidate>
+            ? `<form class="sf" id="ppbf" novalidate>
           <label class="label" for="ppbk">Your privacy+ key</label><div class="field"><input id="ppbk" type="password" autocomplete="off" spellcheck="false"></div>
           ${err('ppberr')}
           ${acts('Download')}
         </form>`
             : ''
         }`,
-        { sr: true, box: 'ppcard' },
-      )}
-      ${group(
-        'h-sees',
-        'What our server sees',
-        `<ul class="kv">
-          ${row('Always', '<b>Who mail is from and to</b>')}
-          ${S.me.mail_subjects_locked ? '' : row('Mail encrypted on arrival', '<b>The subject line too</b>')}
-        </ul>`,
-        { head: `<a class="pill line sm" href="${SEES_URL}">Everything it stores</a>` },
-      )}`,
-    plan: () => `
-      ${planSummary()}
+    );
+  const keysGroup = () => `
       ${
-        S.me.storage
+        S.officialNoKey?.length
           ? group(
-              'h-stor',
-              'Storage',
-              `<ul class="kv">
-          ${row('Storage', meter())}
-          ${boxFull ? `<li class="impnote">${wall('storage', 'Your mailbox is full. Delete some mail or move to a bigger plan.', again)}</li>` : ''}
-        </ul>`,
-              { sr: true },
-            )
-          : ''
-      }
-      ${
-        S.activity?.rows?.length
-          ? group(
-              'h-act',
-              'Balance activity',
-              `<ul class="kv act">
-          ${S.activity.rows
-            .map(a =>
-              row(
-                esc(a.what),
-                `<b>${esc(/^[+-]/.test(a.usd) ? `${a.usd[0]}$${a.usd.slice(1)}` : `$${a.usd}`)}</b>`,
-                a.href
-                  ? `<a class="pill ${a.status === 'Waiting for payment' ? 'light' : 'line'} sm" href="${siteUrl(a.href)}">Open</a>`
-                  : '',
-                `${dayMonth(a.date)}${a.status ? `, ${esc(a.status)}` : ''}`,
+              'h-official',
+              'Official addresses',
+              ul(
+                row(
+                  `${S.officialNoKey.length} without a key of their own`,
+                  '',
+                  `<button class="pill line sm" type="button" data-act="officialkeys"${S.officialBusy ? ' aria-busy="true"' : ''}>Make their keys</button>`,
+                  `${esc(S.officialNoKey.slice(0, 3).join(', '))}${S.officialNoKey.length > 3 ? ' and more' : ''} use your account's key. Each gets one of its own, made on this device, so people outside foldoy can write to them encrypted.`,
+                ),
               ),
             )
-            .join('')}
-        </ul>`,
-            )
           : ''
       }
-      ${sendingGroup(sentToday && S.me.sending.tier !== 'hold' ? wall('sending', `That's the most mail for a day (${S.me.sending.messages}). Try again tomorrow.`, again) : '', btn)}
+      ${group(
+        'h-key',
+        'PGP keys',
+        `${ul(
+          own
+            ? `${row('Your own key', '<b class="fp" id="fp"></b>', setMode === 'key-here' ? '' : btn('key-here', 'Switch back'), 'Mail to you is encrypted to your own public key.')}
+            ${row('This tab', pgp.ownLoaded() ? 'Loaded' : 'Not loaded', pgp.ownLoaded() ? '<button class="pill line sm" type="button" data-act="lock">Unload</button>' : '')}`
+            : `${row('Your public key', '', btn('pubfile', 'Download'), 'Share it freely.')}
+            ${row('Your private key', '', btn('keyfile', 'Download'), 'Never share it. Encrypted with a passphrase we show you once.')}`,
+        )}
+        ${
+          keyPass
+            ? `<div class="sf on">
+          <p class="t"><b>The passphrase for the file.</b> Your PGP app asks for it. It shows only now.</p>
+          <p class="kc">${esc(keyPass)}</p>
+          <div class="acts"><button class="pill light md" type="button" data-set="keyfile-done">Done</button><button class="pill line md" type="button" data-copy="${esc(keyPass)}">Copy</button></div>
+        </div>`
+            : ''
+        }
+        ${own ? '' : ul(row('Use your own PGP key', '', setMode === 'pp-own' ? '' : btn('pp-own', 'Use it'), 'Mail to you is then encrypted to a public key you already have.'))}
+        ${
+          setMode === 'pp-own'
+            ? `<form class="sf" id="ppx" novalidate>
+          <label class="label" for="pkey">Your public key</label>
+          <div class="fcol"><textarea class="keybox" id="pkey" spellcheck="false" placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----"></textarea>
+          <label class="u-ptr pill line sm u-mt8">Upload a file<input type="file" id="pkfile" accept=".asc,.gpg,.pgp,.txt,.key" hidden></label></div>
+          <p class="t">The webmail then shows that mail as encrypted until you load your private key for the tab. Nobody can recover it for you.</p>
+          ${pw('ppw')}
+          ${err('pperr')}
+          ${acts('Use this key')}
+        </form>`
+            : ''
+        }
+        ${
+          setMode === 'key-here'
+            ? `<form class="sf" id="ppx" novalidate>
+          <p class="t">A new key is made in this browser and encrypted with your password. Mail sent to your own key still opens only with it.</p>
+          ${pw('ppw')}
+          ${err('pperr')}
+          ${acts('Make a key here')}
+        </form>`
+            : ''
+        }`,
+        { lede: 'For people who also use PGP in other apps.' },
+      )}`;
+  const usageGroup = () => {
+    const st = S.me.storage,
+      s = S.me.sending || {};
+    const tierLine =
+      {
+        plan: `Your plan: ${s.messages} messages and ${s.recipients} recipients a day`,
+        unlocked: `Unlocked: ${s.recipients} recipients a day`,
+        invited: `${s.messages} messages and ${s.recipients} recipients a day`,
+        free: `${s.messages} messages and ${s.recipients} recipients a day`,
+        waiting: `Receive only until ${S.me.send_opens ? dayMonth(S.me.send_opens) : 'sending opens'}`,
+        hold: s.rejected
+          ? "Sending isn't available for this account."
+          : s.applied
+            ? 'Your application is waiting for review.'
+            : s.can_apply
+              ? 'Accounts made over a VPN or Tor are reviewed before they can send. You can apply now.'
+              : `Accounts made over a VPN or Tor are reviewed before they can send. You can apply from ${s.opens ? dayMonth(s.opens) : 'two days after signing up'}.`,
+      }[s.tier] || '';
+    const price = Number(s.unlock_price).toFixed(0);
+    return group(
+      'h-stor',
+      'Usage',
+      ul(`
+        ${
+          st
+            ? `<li class="r cols${boxFull ? ' full' : ''}"><div class="ln"><b>Storage</b><span class="x">${storageSays()}</span></div><span class="bar"><i data-w="${Math.max(0.6, Math.min(100, (st.used_bytes / st.quota_bytes) * 100))}"></i></span></li>`
+            : ''
+        }
+        ${boxFull ? `<li class="r note">${wall('storage', 'Your mailbox is full. Delete some mail or move to a bigger plan.', again)}</li>` : ''}
+        ${
+          S.me.sending
+            ? row(
+                s.suspended ? 'Sending is paused' : 'Sent today',
+                s.recipients
+                  ? `${Math.round(s.recipients_used)} of ${s.recipients} recipients`
+                  : '',
+                s.can_apply ? '<a class="pill line sm" href="#/f/inbox">Apply</a>' : '',
+                esc(
+                  s.suspended
+                    ? s.bounced
+                      ? 'Messages bounced. Write to support@foldoy.com to ask for a review.'
+                      : 'We are looking at unusual activity. Write to support@foldoy.com.'
+                    : tierLine,
+                ),
+              )
+            : ''
+        }
+        ${sentToday && s.tier !== 'hold' ? `<li class="r note">${wall('sending', `That's the most mail for a day (${s.messages}). Try again tomorrow.`, again)}</li>` : ''}
+        ${
+          S.me.sending && !s.unlocked && s.tier !== 'plan'
+            ? row(
+                'Unlock sending',
+                '',
+                Number(S.me.balance_usd) >= Number(s.unlock_price)
+                  ? btn('unlock', `Unlock for $${price}`)
+                  : S.me.plans_open
+                    ? `<a class="pill line sm" href="${DEPOSIT_URL}">Add funds</a>`
+                    : '<span class="x">Paid plans can\'t be bought yet.</span>',
+                `$${price} once, from a crypto balance: 50 recipients a day. A paid plan sends more.`,
+              )
+            : ''
+        }
+        ${lrow('#/aliases', 'Aliases', ofLim(S.me.alias_count, S.me.alias_limit, 'aliases'))}
+        ${extras ? lrow('#/settings/extra', 'Extra addresses', `${extras.length} of ${S.me.address_limit}`) : ''}
+        ${doms ? lrow('#/settings/domains', 'Custom domains', ofLim(doms.length, S.me.domain_limit, 'domains')) : ''}`),
+    );
+  };
+  const inviteGroup = () => {
+    const iv = S.me.invite,
+      paid = S.me.plan !== 'free';
+    if (!iv && !paid) return '';
+    const pausedTill =
+      S.invitesPaused && new Date(S.invitesPaused) > new Date() ? S.invitesPaused : null;
+    return group(
+      iv?.share ? 'h-invp' : iv ? 'h-ref' : 'h-inv',
+      'Invite friends',
+      `${
+        iv
+          ? ul(`
+        ${
+          iv.share
+            ? row(
+                `You keep ${esc(iv.share)}% of what your friends pay`,
+                `<b class="long grow">${esc(iv.link)}</b>`,
+                `<a class="pill line sm" href="${siteUrl('/terms/')}">The rule in full</a>${cpy(iv.link, 'Copy your link')}`,
+                `For ${esc(iv.what || 'foldoy+ or Polar')}${iv.span ? `, in their ${esc(iv.span)}` : ', for as long as they pay'}. They sign up through your link. Each share is added to your balance as credit ${esc(String(iv.hold_days))} days after the payment${iv.hold_card ? ` (${esc(String(iv.hold_card))} days after a card payment)` : ''}.${iv.payout.open ? ' A share from a crypto payment can also be paid to you in Monero.' : ''} You see the amounts, never their mail.`,
+                'stack',
+              )
+            : row(
+                'Reward link',
+                `<b class="long grow">${esc(iv.link)}</b>`,
+                cpy(iv.link),
+                `When someone signs up through it and deposits $${esc(iv.min)} in crypto, you get $${esc(iv.bonus)}${iv.payout.open ? ', once per person: as credit, or paid to you in Monero.' : ' of credit, once per person.'}`,
+                'stack',
+              )
+        }
+        ${row('Friends who joined', esc(String(iv.joined)))}
+        ${row('Reward earned', `$${esc(iv.earned)}`)}
+        ${iv.share && +iv.waiting ? row('On its way', `$${esc(iv.waiting)}`) : ''}
+        ${iv.payout.rows.map(p => row(p.status === 'paid' ? 'Paid in Monero' : p.status === 'refused' ? 'Payout not sent' : 'Payout requested', `$${esc(p.usd)}`)).join('')}`)
+          : ''
+      }
       ${
-        S.me.plan !== 'free'
-          ? group(
-              'h-inv',
-              'Invites',
-              `<ul class="kv">
-          ${row('Invite a friend', `<b>${S.me.invites_left ? '1 this month' : 'Used this month'}</b>`, S.me.invites_left ? btn('invite', 'Make a link') : '', 'Their free account can send from day one. If it is suspended for abuse in its first 90 days, your invites pause.')}
+        iv?.payout.open && iv.payout.can
+          ? `${ul(row('Get paid in Monero', '', '', `$${esc(iv.payout.payable)} can be paid out. We send it within a week.`))}
+        <form class="sf" id="payf" novalidate><label class="label" for="payaddr">Your Monero address</label><div class="field"><input id="payaddr" maxlength="120" autocomplete="off" spellcheck="false"></div><div class="acts"><button class="pill line md" type="submit">Request payout</button></div></form>`
+          : ''
+      }
+      ${
+        paid
+          ? ul(`${row(
+              'Sign-up link',
+              S.me.invites_left
+                ? '1 this month'
+                : pausedTill
+                  ? `Paused until ${dayMonth(pausedTill)}`
+                  : 'Used this month',
+              S.me.invites_left ? btn('invite', 'Make a link') : '',
+              'Their free account can send from day one. If it is suspended for abuse in its first 90 days, your invites pause.',
+            )}
           ${(S.invites || [])
             .filter(i => !i.used)
             .map(i =>
               row(
                 'Unused link',
-                `<b class="strong long">${esc(i.link)}</b>`,
-                `<button class="pill line sm" type="button" data-copy="${esc(i.link)}">Copy</button>`,
-              ),
-            )
-            .join('')}
-        </ul>`,
-            )
-          : ''
-      }
-      ${group(
-        'h-inc',
-        `Included with ${planName()}`,
-        `<ul class="kv">
-          ${row('Aliases', `<b>${ofLim(S.me.alias_count, S.me.alias_limit, 'aliases')}</b>`, '<a class="pill line sm" href="#/aliases">Manage</a>')}
-          ${extras ? row('Extra addresses', `<b>${extras.length} of ${S.me.address_limit}</b>`, '<a class="pill line sm" href="#/settings/addresses">Manage</a>') : ''}
-          ${doms ? row('Custom domains', `<b>${ofLim(doms.length, S.me.domain_limit, 'domains')}</b>`, '<a class="pill line sm" href="#/settings/domains">Manage</a>') : ''}
-        </ul>`,
-      )}
-      ${
-        S.me.early_offer
-          ? group(
-              'h-early',
-              'Early supporter',
-              `<ul class="kv">${row('Paid once, for life', `<b>$${esc(S.me.early_offer.price)}</b>`, `<a class="pill line sm" href="${siteUrl('/pricing/early/')}">See it</a>`, `Everything in foldoy+ with ${esc(S.me.early_offer.storage)}${S.me.early_offer.domain ? ` and @${esc(S.me.early_offer.domain)} addresses` : ''}`)}</ul>`,
-            )
-          : ''
-      }`,
-    invite: () => `
-      ${
-        S.me.invite?.share
-          ? `<section class="psum invp" aria-labelledby="h-invp">
-        <div class="psum-box">
-          <h3 class="psum-name" tabindex="-1" id="h-invp">You keep ${esc(S.me.invite.share)}% of what your friends pay</h3>
-          <p class="psum-terms">For ${esc(S.me.invite.what || 'foldoy+ or Polar')}${S.me.invite.span ? `, in their ${esc(S.me.invite.span)}` : ', for as long as they pay'}. They sign up through your link.</p>
-          <p class="psum-note">Each share is added to your balance as credit ${esc(String(S.me.invite.hold_days))} days after the payment${S.me.invite.hold_card ? ` (${esc(String(S.me.invite.hold_card))} days after a card payment)` : ''}.${S.me.invite.payout.open ? ' A share from a crypto payment can also be paid to you in Monero.' : ''} You see the amounts, never their mail.</p>
-          <p class="psum-when invp-link">${esc(S.me.invite.link)}</p>
-          <div class="psum-acts"><button class="pill light md" type="button" data-copy="${esc(S.me.invite.link)}">Copy your link</button><a class="pill line md" href="${siteUrl('/terms/')}">The rule in full</a></div>
-        </div>
-      </section>`
-          : ''
-      }
-      ${
-        S.me.invite
-          ? group(
-              'h-ref',
-              S.me.invite.share ? 'Your rewards' : 'Invite link',
-              `<ul class="kv">
-          ${S.me.invite.share ? '' : row('Your link', `<b class="strong long">${esc(S.me.invite.link)}</b>`, `<button class="pill line sm" type="button" data-copy="${esc(S.me.invite.link)}">Copy</button>`, S.me.invite.share ? `You keep ${esc(S.me.invite.share)}% of what a friend pays for ${esc(S.me.invite.what || 'foldoy+ or Polar')}${S.me.invite.span ? ` in their ${esc(S.me.invite.span)}` : S.me.invite.what ? '' : ' in their first year'}. It is added to your balance ${esc(String(S.me.invite.hold_days))} days after each payment${S.me.invite.payout.open ? ', as credit or paid to you in Monero' : ''}. You see the amounts, never their mail.` : `When someone signs up through it and deposits $${esc(S.me.invite.min)} in crypto, you get $${esc(S.me.invite.bonus)}${S.me.invite.payout.open ? ', once per person: as credit, or paid to you in Monero.' : ' of credit, once per person.'}`)}
-          ${row('Friends who joined', `<b>${esc(String(S.me.invite.joined))}</b>`, '')}
-          ${row('Reward earned', `<b>$${esc(S.me.invite.earned)}</b>`, '')}
-          ${S.me.invite.share && +S.me.invite.waiting ? row('On its way', `<b>$${esc(S.me.invite.waiting)}</b>`, '') : ''}
-          ${
-            S.me.invite.payout.open && S.me.invite.payout.can
-              ? row(
-                  'Get paid in Monero',
-                  '',
-                  `<form class="inlinef" id="payf"><label class="sr" for="payaddr">Your Monero address</label><input id="payaddr" maxlength="120" placeholder="Your Monero address" autocomplete="off" spellcheck="false"><button class="pill line sm" type="submit">Request payout</button></form>`,
-                  `$${esc(S.me.invite.payout.payable)} can be paid out. We send it within a week.`,
-                )
-              : ''
-          }
-          ${S.me.invite.payout.rows
-            .map(p =>
-              row(
-                p.status === 'paid'
-                  ? 'Paid in Monero'
-                  : p.status === 'refused'
-                    ? 'Payout not sent'
-                    : 'Payout requested',
-                `<b>$${esc(p.usd)}</b>`,
+                `<b class="long grow">${esc(i.link)}</b>`,
+                cpy(i.link),
                 '',
+                'stack',
               ),
             )
-            .join('')}
-        </ul>`,
-            )
+            .join('')}`)
           : ''
       }`,
-    addresses: () => `
-      ${group(
-        'h-al',
-        'Aliases',
-        `<ul class="kv">
-          ${S.me.primary_address ? row('Your @foldoy.com address', `<b class="strong long">${esc(S.me.primary_address)}</b>`, `<button class="pill line sm" type="button" data-copy="${esc(S.me.primary_address)}">Copy</button>`) : ''}
-          ${S.me.can_claim_address && setMode !== 'claim' ? row('Your @foldoy.com address', '', btn('claim', 'Claim', 'light'), `Comes with ${planName()}. ${esc(S.me.address)} keeps working.`) : ''}
-          ${row('Your address', `<b class="strong long">${esc(S.me.address)}</b>`, `<button class="pill line sm" type="button" data-copy="${esc(S.me.address)}">Copy</button>`)}
-          ${row('Aliases', `<b>${ofLim(S.me.alias_count, S.me.alias_limit, 'aliases')}</b>`, '<a class="pill line sm" href="#/aliases">Manage</a>')}
-        </ul>`,
-        { sr: true },
-      )}
-      ${
-        extras
-          ? `${group(
-              'h-addr',
-              'Extra addresses',
-              `${extras.length ? `<ul class="kv">${extras.map(a => `<li class="wide"><span class="k">${esc(a.address)}${a.held ? paused : ''}</span><span class="val"><button class="pill line sm" type="button" data-copy="${esc(a.address)}">Copy</button><button class="pill line sm" type="button" data-addr-del="${esc(a.id)}">Remove</button></span></li>`).join('')}</ul>` : ''}
-        ${
-          setMode === 'claim'
-            ? `<form class="form newa" id="claimf" novalidate>
-          <label class="label">Your @foldoy.com address</label><div id="claimpick"></div>
-          <p class="t">Mail you send goes out from it. ${esc(S.me.address)} keeps receiving.</p>
-          ${err('claimerr')}
-          ${acts('Claim it')}
-        </form>`
-            : ''
-        }
-        ${
-          setMode === 'addr-add'
-            ? `<form class="form newa" id="addrf" novalidate>
-          <label class="label">Address</label><div id="addrpick"></div>
-          ${err('addrerr')}
-          ${acts('Add address')}
-        </form>`
-            : ''
-        }`,
-              { lede: `${extras.length} of ${S.me.address_limit} on ${planName()}.` },
-            )}
-        ${extras.some(a => a.held) ? held : ''}
-        ${setMode !== 'addr-add' && extras.length < S.me.address_limit ? `<div class="a-acts"><button class="pill line md" type="button" data-set="addr-add">Add an address</button></div>` : ''}`
-          : ''
-      }`,
-    domains: () => {
-      if (!doms) {
-        return `${group('h-dom', 'Custom domains', '', { lede: 'Mail to the addresses you add on your own domain, like you@yourname.com, arrives in this mailbox.' })}
-          ${wall('domains', `${planText()} has no custom domains.`, again)}`;
-      }
-      const open = doms.find(x => x.id === openDom);
-      const sub = d =>
-        d.held
-          ? 'Paused: over your plan.'
-          : d.status === 'active'
-            ? d.ready
-              ? `Mail to the addresses you add on ${esc(d.domain)} arrives here.`
-              : d.receiving === false && need(d).length && right(d) === need(d).length
-                ? 'Records are right. Mail for this domain starts arriving within the hour.'
-                : d.checked_at
-                  ? `${right(d)} of ${need(d).length} records right.`
-                  : 'Check its records.'
-            : {
-                verified: 'Yours. Waiting for the mail server to take it on.',
-                unverified: 'Waiting for the DNS records.',
-              }[d.status] || '';
-      const warn = (d, w) =>
-        w.kind === 'mx_elsewhere'
-          ? w.has_ours
-            ? `<p class="t dnswarn"><b>Its MX records point at foldoy and at ${esc(w.hosts.join(', '))}.</b> Mail goes to either one. Delete the other MX records.</p>`
-            : `<p class="t dnswarn"><b>Mail to ${esc(d.domain)} goes to ${esc(w.hosts.join(', '))} now.</b> Once its MX record points at foldoy, new mail to it arrives here instead. <a href="#/settings/import">Import your old mail</a> first, then replace the old MX records with foldoy's.</p>`
-          : w.kind === 'no_domain'
-            ? `<p class="t dnswarn"><b>Public DNS has no domain called ${esc(d.domain)}.</b> Check the spelling. A domain registered in the last few hours may not show yet.</p>`
-            : w.kind === 'spf_many'
-              ? `<p class="t dnswarn"><b>${esc(d.domain)} has ${w.count} SPF records.</b> A domain may have only one: with more, SPF checks fail. Keep one, with foldoy's include in it, and delete the others.</p>`
-              : '';
-      const cell = (v, label, pre = '') =>
-        `<span>${pre}${esc(v)}</span><button class="cp" type="button" data-copy="${esc(v)}" aria-label="${label}">${icon('copy')}</button>`;
-      const wizard = d => {
-        const h = d.dns_host;
-        return `<div class="form dnsbox">
+    );
+  };
+  const domainsGroup = () => {
+    if (!doms)
+      return group(
+        'h-dom',
+        'Domains',
+        ul(
+          row(
+            `${planText()} has no custom domains.`,
+            '',
+            wall('domains', '', again),
+            'Mail to the addresses you add on your own domain, like you@yourname.com, arrives in this mailbox.',
+          ),
+        ),
+      );
+    const open = doms.find(x => x.id === openDom);
+    const sub = d =>
+      d.held
+        ? 'Paused: over your plan.'
+        : d.status === 'active'
+          ? d.ready
+            ? `Mail to the addresses you add on ${esc(d.domain)} arrives here.`
+            : d.receiving === false && need(d).length && right(d) === need(d).length
+              ? 'Records are right. Mail for this domain starts arriving within the hour.'
+              : d.checked_at
+                ? `${right(d)} of ${need(d).length} records right.`
+                : 'Check its records.'
+          : {
+              verified: 'Yours. Waiting for the mail server to take it on.',
+              unverified: 'Waiting for the DNS records.',
+            }[d.status] || '';
+    const warn = (d, w) =>
+      w.kind === 'mx_elsewhere'
+        ? w.has_ours
+          ? `<p class="t dnswarn"><b>Its MX records point at foldoy and at ${esc(w.hosts.join(', '))}.</b> Mail goes to either one. Delete the other MX records.</p>`
+          : `<p class="t dnswarn"><b>Mail to ${esc(d.domain)} goes to ${esc(w.hosts.join(', '))} now.</b> Once its MX record points at foldoy, new mail to it arrives here instead. <a href="#/settings/import">Import your old mail</a> first, then replace the old MX records with foldoy's.</p>`
+        : w.kind === 'no_domain'
+          ? `<p class="t dnswarn"><b>Public DNS has no domain called ${esc(d.domain)}.</b> Check the spelling. A domain registered in the last few hours may not show yet.</p>`
+          : w.kind === 'spf_many'
+            ? `<p class="t dnswarn"><b>${esc(d.domain)} has ${w.count} SPF records.</b> A domain may have only one: with more, SPF checks fail. Keep one, with foldoy's include in it, and delete the others.</p>`
+            : '';
+    const cell = (v, label, pre = '') =>
+      `<span>${pre}${esc(v)}</span><button class="cp" type="button" data-copy="${esc(v)}" aria-label="${label}">${icon('copy')}</button>`;
+    const wizard = d => {
+      const h = d.dns_host;
+      return `<div class="sf on dnsbox">
           ${
             h
               ? `<div class="step"><span class="n" aria-hidden="true">1</span><div><h4>${h.name ? `Its DNS is at ${esc(h.name)}` : 'Find where its DNS is managed'}</h4>
@@ -9486,200 +9208,244 @@ function drawSettings(sec) {
             </div>
             <p class="t u-mt8">${d.checked_at ? `${right(d)} of ${need(d).length} records right. Checked ${when(new Date(d.checked_at * 1000).toISOString())}.` : 'Not checked yet.'} New records can take a few hours to show.</p>
             ${domNote ? `<p class="say bad">${esc(domNote)}</p>` : ''}
-            <div class="acts"><button class="pill light md" type="button" data-dom-check="${esc(d.id)}">Check again</button><button class="pill line md" type="button" data-dom-close>Close</button></div></div></div>
+            <div class="acts"><button class="pill light md" type="button" data-dom-check="${esc(d.id)}">Check again</button><button class="pill ghost md" type="button" data-dom-close>Close</button></div></div></div>
         </div>`;
-      };
-      return `
-      ${group(
-        'h-dom',
-        'Custom domains',
-        `${
-          doms.length
-            ? `<ul class="kv">${doms
-                .map(d =>
-                  row(
-                    `<b>${esc(d.domain)}</b>${d.held ? paused : ''}`,
-                    d.status === 'active' && !d.held && d.ready ? '<b class="mint">Active</b>' : '',
-                    (d.status === 'active' && !d.held && d.ready
-                      ? `<button class="pill light sm" type="button" data-dom-addr="${esc(d.domain)}">Add an address</button>`
-                      : '') +
-                      (openDom === d.id
-                        ? ''
-                        : `<button class="pill line sm" type="button" data-dom-show="${esc(d.id)}">Records</button>`) +
-                      `<button class="pill line sm" type="button" data-dom-del="${esc(d.id)}">Remove</button>`,
-                    sub(d),
-                  ),
-                )
-                .join('')}</ul>`
-            : ''
-        }
-        ${open ? wizard(open) : ''}
+    };
+    const drow = d =>
+      row(
+        `${esc(d.domain)}${d.held ? paused : ''}`,
+        d.status === 'active' && !d.held && d.ready ? 'Active' : '',
+        `<button class="pill ghost sm" type="button" data-dom-del="${esc(d.id)}">Remove</button>` +
+          (openDom === d.id
+            ? ''
+            : `<button class="pill line sm" type="button" data-dom-show="${esc(d.id)}">Records</button>`) +
+          (d.status === 'active' && !d.held && d.ready
+            ? `<button class="pill line sm" type="button" data-dom-addr="${esc(d.domain)}">Add an address</button>`
+            : ''),
+        sub(d),
+        'wrap',
+      );
+    const room = doms.length < S.me.domain_limit;
+    return `${group(
+      'h-dom',
+      'Domains',
+      `${doms.length ? doms.map(d => ul(drow(d)) + (open === d ? wizard(d) : '')).join('') : setMode === 'dom-add' ? '' : ul(row('No domains yet', '', '', 'Mail to the addresses you add on your own domain, like you@yourname.com, arrives in this mailbox.'))}
         ${
           setMode === 'dom-add'
-            ? `<form class="form" id="domf" novalidate>
+            ? `<form class="sf" id="domf" novalidate>
           <label class="label" for="domin">Domain</label><div class="field"><input id="domin" placeholder="example.com" autocapitalize="none" spellcheck="false"></div>
           ${err('domerr')}
           ${acts('Add domain')}
         </form>`
             : ''
-        }`,
-        {
-          sr: true,
-          lede: `${ofLim(doms.length, S.me.domain_limit, 'domains')} on ${planName()}.`,
-        },
-      )}
-      ${doms.some(d => d.held) ? held : ''}
+        }
+        ${!room && setMode !== 'dom-add' ? ul(`<li class="r note">${wall('domains', `Your plan holds ${S.me.domain_limit} custom domain${S.me.domain_limit === 1 ? '' : 's'}.`, again)}</li>`) : ''}`,
+      {
+        lede: `${ofLim(doms.length, S.me.domain_limit, 'domains')} on ${planName()}.`,
+        head: room && setMode !== 'dom-add' ? btn('dom-add', 'Add a domain') : '',
+      },
+    )}
+      ${doms.some(d => d.held) ? held : ''}`;
+  };
+  const part = ['import', 'switch', 'export'].includes(S.setKey) ? S.setKey : '';
+  const opener = (k, id, t, v, sub) =>
+    `<li class="r lk"><a href="#/settings/${part === k ? 'move' : k}" aria-expanded="${part === k}"><div class="t"><b id="${id}" tabindex="-1">${t}</b>${sub ? `<p>${sub}</p>` : ''}</div><div class="v">${v ? `<span class="x">${v}</span>` : ''}${chev}</div></a></li>`;
+  const importPart = () => `
       ${
-        setMode !== 'dom-add' && doms.length < S.me.domain_limit
-          ? `<div class="a-acts"><button class="pill line md" type="button" data-set="dom-add">Add a domain</button></div>`
-          : doms.length >= S.me.domain_limit
-            ? wall(
-                'domains',
-                `Your plan holds ${S.me.domain_limit} custom domain${S.me.domain_limit === 1 ? '' : 's'}.`,
-                again,
-              )
-            : ''
+        job
+          ? ul(`
+          ${row(
+            running ? 'Copying now' : 'Last import',
+            `<b class="${running || job.status === 'done' || job.status === 'cancelled' ? '' : 'warn'}">${impStatus}</b>`,
+            running && !job.cancelling ? btn('imp-cancel', 'Cancel') : '',
+          )}
+          ${job.status === 'full' ? `<li class="r note">${wall('storage', job.error || 'Your mailbox is full.', again)}</li>` : job.error ? `<li class="r note"><p>${esc(job.error)}</p></li>` : ''}
+          ${row('From', esc(job.host))}
+          ${row('Folders', job.folders_total ? `${num(job.folders_done)} of ${num(job.folders_total)}` : running ? 'Looking' : '0', '', running && job.folder ? `Now copying ${esc(job.folder)}` : '')}
+          ${row('Messages copied', num(job.copied))}
+          ${row('Messages skipped', num(job.skipped), '', 'Already in this mailbox')}
+          ${job.failed ? row('Not copied', num(job.failed), '', 'Over 30 MB, or the other server would not send them') : ''}`)
+          : ''
+      }
+      ${
+        running
+          ? ''
+          : `${ul(`<li class="r"><div class="t"><b id="h-impfrom">Import from</b></div><div class="v"><div class="seg" role="radiogroup" aria-labelledby="h-impfrom">
+          <button type="button" role="radio" aria-checked="${gm}" data-set="imp-gmail">Gmail</button>
+          <button type="button" role="radio" aria-checked="${!gm}" data-set="imp-other">Another provider</button></div></div></li>`)}
+        <form class="sf${gm ? ' on' : ''}" id="impf" novalidate>
+          ${
+            gm
+              ? `<div class="step"><span class="n" aria-hidden="true">1</span><div><h4>Turn on 2-Step Verification</h4>
+              <p class="t">Google makes app passwords only for accounts with it on. ${ext('https://myaccount.google.com/signinoptions/twosv', 'Open 2-Step Verification')}</p></div></div>
+            <div class="step"><span class="n" aria-hidden="true">2</span><div><h4>Make an app password</h4>
+              <p class="t">Open ${ext('https://myaccount.google.com/apppasswords', 'myaccount.google.com/apppasswords')}, type <b>foldoy</b> as the name and press <b>Create</b>. Google shows a password of 16 letters. Work and school accounts may not offer this page.</p></div></div>
+            <div class="step"><span class="n" aria-hidden="true">3</span><div><h4>Copy your mail</h4>
+              <label class="label" for="impu">Gmail address</label><div class="field"><input id="impu" type="email" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="you@gmail.com"></div>
+              <label class="label" for="impp">App password</label><div class="field"><input id="impp" type="password" autocomplete="off" spellcheck="false"></div>
+              <p class="t u-mt8">When the copy is done, delete it on the same Google page.</p>
+              ${err('imperr')}
+              <div class="acts"><button class="pill ${job?.status === 'full' ? 'line' : 'light'} md" type="submit">Start import</button></div></div></div>`
+              : `<label class="label" for="imph">Server</label><div class="field"><input id="imph" autocapitalize="none" spellcheck="false" placeholder="imap.example.com"></div>
+            <label class="label" for="impo">Port</label><div class="field port"><input id="impo" inputmode="numeric" maxlength="5" value="993"></div>
+            <label class="label" for="impu">Username</label><div class="field"><input id="impu" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Often your email address"></div>
+            <label class="label" for="impp">Password</label><div class="field"><input id="impp" type="password" autocomplete="off" spellcheck="false"></div>
+            <p class="hint">If your provider offers app passwords, use one.</p>
+            ${err('imperr')}
+            <div class="acts"><button class="pill ${job?.status === 'full' ? 'line' : 'light'} md" type="submit">Start import</button></div>`
+          }
+        </form>`
       }`;
-    },
-    export: () => `
+  const switchPart = () => `<div class="sf on swg">
+          <div class="step"><span class="n" aria-hidden="true">1</span><div><h4>Import your old mail</h4>
+            ${running ? `<p class="t">Copying now: ${num(job.copied)} messages so far.</p>` : job?.status === 'done' ? `<p class="t">Done: ${num(job.copied)} messages copied.</p>` : ''}
+            <div class="acts"><a class="pill line sm" href="#/settings/import">Import mail</a></div></div></div>
+          <div class="step"><span class="n" aria-hidden="true">2</span><div><h4>Forward new mail to foldoy</h4>
+            <ol class="howto">
+              <li>In Gmail on a computer, open Settings (the gear) and press <b>See all settings</b>.</li>
+              <li>Open <b>Forwarding and POP/IMAP</b> and press <b>Add a forwarding address</b>.</li>
+              <li>Type <b>${esc(myAddr)}</b>, then press <b>Next</b>, <b>Proceed</b> and <b>OK</b>.</li>
+              <li>Gmail sends a confirmation code to your foldoy inbox. Open it here and click its link, or type the code into Gmail.</li>
+              <li>Back in Gmail, reload the page, choose <b>Forward a copy of incoming mail to</b> your foldoy address, and press <b>Save Changes</b>.</li>
+            </ol>
+            <div class="acts"><button class="pill line sm" type="button" data-copy="${esc(myAddr)}">Copy your address</button>${`<a class="pill line sm" href="https://mail.google.com/mail/u/0/#settings/fwdandpop" target="_blank" rel="noopener noreferrer">Open Gmail settings</a>`}</div></div></div>
+          <div class="step"><span class="n" aria-hidden="true">3</span><div><h4>Move your accounts</h4>
+            ${
+              movingStep(myAddr) ??
+              `<p class="t">Change the email address on each to ${esc(myAddr)}. ${S.swDone ? `${S.swDone.length} of ${SWITCH_ITEMS.length} done.` : ''}</p>
+            <ul class="swl">${SWITCH_ITEMS.map(([k, n]) => `<li><label><input type="checkbox" data-sw="${k}" ${S.swDone?.includes(k) ? 'checked' : ''} ${S.swDone ? '' : 'disabled'}><span>${n}</span></label></li>`).join('')}</ul>`
+            }</div></div>
+        </div>`;
+  const exportPart = () => `
       ${
         xjob
-          ? group(
-              'h-expjob',
-              xrunning ? 'Exporting now' : 'Last export',
-              `<ul class="kv">
+          ? ul(`
           ${row(
-            'Status',
-            `<b class="${xrunning || xjob.status === 'done' ? 'mint' : ['failed'].includes(xjob.status) ? 'warn' : ''}">${xStatus}</b>`,
+            xrunning ? 'Exporting now' : 'Last export',
+            `<b class="${xjob.status === 'failed' ? 'warn' : ''}">${xStatus}</b>`,
             xrunning && !xjob.cancelling ? btn('exp-cancel', 'Cancel') : '',
-          )}
-          ${xjob.error ? `<li class="impnote">${esc(xjob.error)}</li>` : ''}
-          ${row('Folders', `<b>${xjob.folders_total ? `${num(xjob.folders_done)} of ${num(xjob.folders_total)}` : xrunning ? 'Looking' : '0'}</b>`, '', xrunning && xjob.folder ? `Now writing ${esc(xjob.folder)}` : '')}
-          ${row('Messages', `<b class="strong">${num(xjob.messages)}</b>`)}
-          ${xjob.locked ? row('Encrypted messages', `<b>${num(xjob.locked)}</b>`, '', 'Still encrypted in the file, as OpenPGP') : ''}
-          ${xjob.failed ? row('Not exported', `<b>${num(xjob.failed)}</b>`, '', 'The mail server would not send them') : ''}
-          ${row('Size', `<b>${xjob.size ? gb(xjob.size) : '0 MB'}</b>`)}
+          ).replace('<b>', '<b id="h-expjob" tabindex="-1">')}
+          ${xjob.error ? `<li class="r note"><p>${esc(xjob.error)}</p></li>` : ''}
+          ${row('Folders', xjob.folders_total ? `${num(xjob.folders_done)} of ${num(xjob.folders_total)}` : xrunning ? 'Looking' : '0', '', xrunning && xjob.folder ? `Now writing ${esc(xjob.folder)}` : '')}
+          ${row('Messages', num(xjob.messages))}
+          ${xjob.locked ? row('Encrypted messages', num(xjob.locked), '', 'Still encrypted in the file, as OpenPGP') : ''}
+          ${xjob.failed ? row('Not exported', num(xjob.failed), '', 'The mail server would not send them') : ''}
+          ${row('Size', xjob.size ? gb(xjob.size) : '0 MB')}
           ${
             xjob.status === 'done'
               ? row(
                   'File',
                   '',
-                  `<a class="pill light sm" href="/mail/api/export/file" download>Download</a>${btn('exp-del', 'Delete file')}`,
+                  `${btn('exp-del', 'Delete file', 'ghost')}<a class="pill light sm" href="/mail/api/export/file" download>Download</a>`,
                   `Until ${full(xjob.expires)}. Removed from foldoy's server after one download.`,
                 )
               : ''
-          }
-        </ul>`,
-            )
+          }`)
           : ''
       }
       ${
         xrunning
           ? ''
-          : group(
-              'h-exp',
-              'Export mail',
-              `<form class="form" id="expf" novalidate>
-          <p class="t">One .zip file with an .mbox file for each folder.</p>
-          ${S.me.account_key?.id ? `<p class="t u-mt8">Mail encrypted to your key goes into the file still encrypted, as OpenPGP. A mail app that supports OpenPGP, such as Thunderbird, opens it with your private key.${!own && !pp.on ? ' <a href="#/settings/pgp">Your private key is in PGP info.</a>' : ''}</p>` : ''}
-          <p class="t u-mt8">The file waits 24 hours for one download, then it is removed.</p>
+          : `<form class="sf on2" id="expf" novalidate>
+          ${S.me.account_key?.id ? `<p class="t">Mail encrypted to your key goes into the file still encrypted, as OpenPGP. A mail app that supports OpenPGP, such as Thunderbird, opens it with your private key.${!own && !pp.on ? ' <a href="#/settings/pgp">Your private key is in Security and privacy.</a>' : ''}</p>` : ''}
+          <p class="t">The file waits 24 hours for one download, then it is removed.</p>
           ${pw('exppw')}
           ${err('experr')}
           <div class="acts"><button class="pill ${xjob?.status === 'done' ? 'line' : 'light'} md" type="submit">Start export</button></div>
-        </form>`,
-              { sr: true },
-            )
-      }`,
-    install: () => {
-      const HOW = {
-        ios: [
-          'iPhone and iPad',
-          [
-            'Open foldoy in Safari.',
-            "Tap <b>Share</b>. If you don't see it, tap <b>•••</b> first.",
-            'Tap <b>Add to Home Screen</b>, then <b>Add</b>.',
-          ],
+        </form>`
+      }`;
+  const installGroup = () => {
+    if (installed()) return '';
+    const HOW = {
+      ios: [
+        'iPhone and iPad',
+        [
+          'Open foldoy in Safari.',
+          "Tap <b>Share</b>. If you don't see it, tap <b>•••</b> first.",
+          'Tap <b>Add to Home Screen</b>, then <b>Add</b>.',
         ],
-        android: [
-          'Android',
-          [
-            'Open foldoy in Chrome.',
-            'Tap the menu <b>⋮</b> at the top right.',
-            'Tap <b>Install app</b> or <b>Add to Home screen</b>, and confirm.',
-          ],
+      ],
+      android: [
+        'Android',
+        [
+          'Open foldoy in Chrome.',
+          'Tap the menu <b>⋮</b> at the top right.',
+          'Tap <b>Install app</b> or <b>Add to Home screen</b>, and confirm.',
         ],
-        desk: [
-          'Chrome or Edge on a computer',
-          ['Click the install icon at the right end of the address bar.', 'Click <b>Install</b>.'],
+      ],
+      desk: [
+        'Chrome or Edge on a computer',
+        ['Click the install icon at the right end of the address bar.', 'Click <b>Install</b>.'],
+      ],
+      mac: [
+        'Safari on a Mac',
+        [
+          'Choose <b>File</b>, <b>Add to Dock</b>. This needs macOS Sonoma or later.',
+          'Click <b>Add</b>.',
         ],
-        mac: [
-          'Safari on a Mac',
-          [
-            'Choose <b>File</b>, <b>Add to Dock</b>. This needs macOS Sonoma or later.',
-            'Click <b>Add</b>.',
-          ],
-        ],
-      };
-      const here = device(),
-        ua = navigator.userAgent;
-      const macSafari =
-        here === 'computer' &&
-        /Macintosh/.test(ua) &&
-        /Safari\//.test(ua) &&
-        !/Chrome|Chromium|Edg|Firefox/.test(ua);
-      const order = {
-        ios: ['ios', 'android', 'desk', 'mac'],
-        android: ['android', 'ios', 'desk', 'mac'],
-        computer: macSafari ? ['mac', 'desk', 'ios', 'android'] : ['desk', 'mac', 'ios', 'android'],
-      }[here];
-      return `
-      ${installAsk ? group('h-inst-now', 'This browser', `<ul class="kv">${row('Install foldoy', '', '<button class="pill light sm" type="button" data-set="install-now">Install</button>')}</ul>`) : ''}
-      ${order.map(k => group(`h-inst-${k}`, HOW[k][0], `<div class="form"><ol class="howto">${HOW[k][1].map(t => `<li>${t}</li>`).join('')}</ol></div>`)).join('')}`;
-    },
-    apps: () => {
-      const h = S.me.mail_hosts,
-        aps = apps || [],
-        made = d =>
-          new Date(d).toLocaleDateString('en-GB', {
-            day: 'numeric',
-            month: 'short',
-            year: 'numeric',
-          });
-      const cp = (v, what) =>
-        `<button class="pill line sm" type="button" data-copy="${esc(String(v))}" aria-label="Copy the ${what}">Copy</button>`;
-      const servers = `<ul class="kv">
-          ${row('Incoming mail (IMAP)', `<b class="strong long">${esc(h.imap)}</b>`, cp(h.imap, 'IMAP server'), `Port ${h.imap_port}, SSL/TLS`)}
-          ${row('Outgoing mail (SMTP)', `<b class="strong long">${esc(h.smtp)}</b>`, cp(h.smtp, 'SMTP server'), `Port ${h.smtp_port}, SSL/TLS${h.smtp_starttls_port ? `, or port ${h.smtp_starttls_port}, STARTTLS` : ''}`)}
-          ${row('Username', `<b class="strong long">${esc(h.login)}</b>`, cp(h.login, 'username'), 'For incoming and outgoing mail')}
-          ${row('Password', '<b>An app password</b>', '', 'Not your login password')}
-        </ul>`;
-      const aa = S.me.any_app,
-        other = !!aa?.on,
-        asking = setMode === 'aa-on' || setMode === 'aa-off';
-      const chosen = '<span class="tagx">Chosen</span>';
-      const kind = !aa?.available
-        ? ''
-        : group(
-            'h-apps-any',
-            'Your mail app',
-            `<ul class="kv">
-          ${row(`${icon('lock', 'i appico')}<b class="appn">Thunderbird</b>`, '', other ? (asking ? '' : btn('aa-off', 'Choose')) : chosen, 'Your mail stays encrypted. Thunderbird opens it with your key.', 'appr')}
-          ${row(
-            `${icon('mailclosed', 'i appico')}<b class="appn">Any mail app</b>`,
-            '',
+      ],
+    };
+    const here = device(),
+      ua = navigator.userAgent;
+    const macSafari =
+      here === 'computer' &&
+      /Macintosh/.test(ua) &&
+      /Safari\//.test(ua) &&
+      !/Chrome|Chromium|Edg|Firefox/.test(ua);
+    const order = {
+      ios: ['ios', 'android', 'desk', 'mac'],
+      android: ['android', 'ios', 'desk', 'mac'],
+      computer: macSafari ? ['mac', 'desk', 'ios', 'android'] : ['desk', 'mac', 'ios', 'android'],
+    }[here];
+    return group(
+      'h-inst',
+      'Install foldoy',
+      `${installAsk ? ul(row('This browser', '', '<button class="pill line sm" type="button" data-set="install-now">Install</button>', esc(mySess?.device || ''))) : ''}
+      ${order.map((k, i) => more(`dt-${k}`, HOW[k][0], `<ol class="howto">${HOW[k][1].map(t => `<li>${t}</li>`).join('')}</ol>`, !i && !installAsk && S.setKey === 'install')).join('')}`,
+    );
+  };
+  const mailApps = () => {
+    const h = S.me.mail_hosts;
+    if (!h || !apps) return '';
+    const aps = apps,
+      made = d =>
+        new Date(d).toLocaleDateString('en-GB', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        });
+    const cp = (v, what) => cpy(String(v), `Copy the ${what}`);
+    const servers = ul(`
+          ${row('Incoming mail (IMAP)', `<b class="long">${esc(h.imap)}</b>`, cp(h.imap, 'IMAP server'), `Port ${h.imap_port}, SSL/TLS`)}
+          ${row('Outgoing mail (SMTP)', `<b class="long">${esc(h.smtp)}</b>`, cp(h.smtp, 'SMTP server'), `Port ${h.smtp_port}, SSL/TLS${h.smtp_starttls_port ? `, or port ${h.smtp_starttls_port}, STARTTLS` : ''}`)}
+          ${row('Username', `<b class="long">${esc(h.login)}</b>`, cp(h.login, 'username'), 'For incoming and outgoing mail')}
+          ${row('Password', 'An app password', '', 'Not your login password')}`);
+    const aa = S.me.any_app,
+      other = !!aa?.on,
+      asking = setMode === 'aa-on' || setMode === 'aa-off';
+    const pick = (ic, name, act, sub) =>
+      `<li class="r dv">${icon(ic, 'i fi')}<div class="t"><b>${name}</b><p>${sub}</p></div><div class="v">${act}</div></li>`;
+    const chosen = '<span class="x">Chosen</span>';
+    const kind = !aa?.available
+      ? ''
+      : group(
+          'h-apps-any',
+          'Mail apps',
+          `${ul(`
+          ${pick('lock', 'Thunderbird', other ? (asking ? '' : btn('aa-off', 'Choose')) : chosen, 'Your mail stays encrypted. Thunderbird opens it with your key.')}
+          ${pick(
+            'mailclosed',
+            'Any mail app',
             other ? chosen : aa.blocked || asking ? '' : btn('aa-on', 'Choose'),
             aa.blocked === 'privacy'
               ? 'Not with privacy+, which keeps your key on your devices only.'
               : aa.blocked === 'own'
                 ? 'Not with your own PGP key. Add that key to your app instead.'
-                : 'Apple Mail, Outlook or the Gmail app. New mail is stored readable instead of encrypted.',
-            'appr',
-          )}
-        </ul>
-        ${other && !asking ? `<div class="form"><p class="t">Since ${esc(new Date(aa.since).toLocaleDateString())}. Mail you already have stays encrypted.</p></div>` : ''}
+                : `Apple Mail, Outlook or the Gmail app. New mail is stored readable instead of encrypted.${other && !asking ? ` Since ${esc(new Date(aa.since).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}. Mail you already have stays encrypted.` : ''}`,
+          )}`)}
         ${
           asking
-            ? `<form class="form" id="aaf" novalidate>
+            ? `<form class="sf" id="aaf" novalidate>
           <p class="t">${setMode === 'aa-on' ? 'New mail will stay readable on our server.' : 'New mail will be encrypted with your key again.'}</p>
           <label class="label" for="aapw">Your login password</label><div class="field"><input id="aapw" type="password" autocomplete="current-password"></div>
           ${S.me.two_factor ? '<label class="label" for="aac">Code from your authenticator app</label><div class="field"><input id="aac" autocomplete="one-time-code" maxlength="20" placeholder="Or a backup code"></div>' : ''}
@@ -9688,40 +9454,45 @@ function drawSettings(sec) {
         </form>`
             : ''
         }`,
-          );
-      return `
+        );
+    const room = !newApp && setMode !== 'app' && aps.length < 5;
+    return `
       ${kind}
       ${group(
         'h-apps',
         'App passwords',
         `${
           aps.length
-            ? `<ul class="kv">${aps
-                .map(x =>
-                  row(
-                    `<b class="strong">${esc(x.label)}</b>`,
-                    '',
-                    setMode === `app-rv-${x.id}`
-                      ? `<button class="pill danger sm" type="button" data-revoke="${esc(x.id)}">Revoke</button>${btn('', 'Cancel')}`
-                      : btn(`app-rv-${x.id}`, 'Revoke'),
-                    setMode === `app-rv-${x.id}`
-                      ? 'New sign-ins with it stop at once. An app already connected may finish sending what it is sending.'
-                      : `Made ${made(x.created)}`,
-                  ),
-                )
-                .join('')}</ul>`
-            : ''
+            ? ul(
+                aps
+                  .map(x =>
+                    row(
+                      esc(x.label),
+                      '',
+                      setMode === `app-rv-${x.id}`
+                        ? `${btn('', 'Cancel', 'ghost')}<button class="pill danger sm" type="button" data-revoke="${esc(x.id)}">Revoke</button>`
+                        : btn(`app-rv-${x.id}`, 'Revoke'),
+                      setMode === `app-rv-${x.id}`
+                        ? 'New sign-ins with it stop at once. An app already connected may finish sending what it is sending.'
+                        : `Made ${made(x.created)}`,
+                    ),
+                  )
+                  .join(''),
+              )
+            : newApp || setMode === 'app'
+              ? ''
+              : ul(row('No app passwords yet'))
         }
         ${
           newApp
-            ? `<div class="form">
+            ? `<div class="sf on">
           <p class="t"><b>The app password for ${esc(newApp.label)}.</b> It is shown once. Type it into the app as the password, with ${esc(newApp.login || h.login)} as the username.</p>
           <p class="kc">${esc(newApp.secret)}</p>
           ${aa?.available && !other && !aa.blocked ? '<p class="t">Thunderbird also needs your key file, below. For any other app, choose Any mail app above first, or your mail shows there as encrypted files.</p>' : ''}
-          <div class="acts"><button class="pill line md" type="button" data-copy="${esc(newApp.secret)}">Copy</button><button class="pill light md" type="button" data-set="app-done">I've added it</button></div>
+          <div class="acts"><button class="pill light md" type="button" data-set="app-done">I've added it</button><button class="pill line md" type="button" data-copy="${esc(newApp.secret)}">Copy</button></div>
         </div>`
             : setMode === 'app'
-              ? `<form class="form" id="appf" novalidate>
+              ? `<form class="sf" id="appf" novalidate>
           <label class="label" for="appl">Name</label><div class="field"><input id="appl" placeholder="Thunderbird on my laptop" maxlength="60" autocomplete="off"></div>
           ${pw('appw')}
           ${err('apperr')}
@@ -9731,77 +9502,60 @@ function drawSettings(sec) {
         }`,
         {
           lede: 'Up to 5. Changing your password, turning on two-factor, signing out other sessions (in Security), a password reset and deleting the account revoke every app password.',
+          head: room ? btn('app', 'New app password') : '',
         },
       )}
-      ${newApp || setMode === 'app' || aps.length >= 5 ? '' : `<div class="a-acts"><button class="pill ${busy ? 'line' : 'light'} md" type="button" data-set="app">New app password</button></div>`}
-      ${group('h-apps-srv', 'Server settings', servers)}
-      ${
-        aa?.available
-          ? ''
-          : group(
-              'h-apps-lock',
-              'Encrypted mail in apps',
-              `<div class="form"><ul class="howto bul">
-          <li>Your mail stays encrypted on the server. The app decrypts it on your device with your key, which you add to the app once.</li>
-          <li>Without your key, the app lists your mail but can't open it${S.me.mail_subjects_locked ? ', and each encrypted message shows the subject <b>...</b>' : ''}.</li>
-          <li>Apple Mail, Outlook and the Gmail app can't open encrypted mail today.</li>
-        </ul></div>`,
-            )
-      }
-      ${
-        other
-          ? group(
-              'h-apps-other',
-              'Set up your app',
-              `<div class="form"><ol class="howto">
+      ${group(
+        'h-apps-srv',
+        'Set up your app',
+        `${more('dt-srv', 'Server settings', servers)}
+        ${
+          other
+            ? `${more(
+                'dt-other',
+                'Any mail app',
+                `<ol class="howto">
           <li>Make an app password above.</li>
           <li>In your mail app, add an account and choose <b>Other</b> or <b>IMAP</b>.</li>
           <li>Type your name, <b>${esc(h.login)}</b> and the app password.</li>
           <li>If it asks for servers, type <b>${esc(h.imap)}</b> for both incoming and outgoing mail.</li>
-        </ol></div>`,
-            ) +
-            group(
-              'h-apps-ios',
-              'Apple Mail on iPhone',
-              `<div class="form"><ol class="howto">
+        </ol>`,
+              )}
+        ${more(
+          'dt-iosmail',
+          'Apple Mail on iPhone',
+          `<ol class="howto">
           <li>Open <b>Settings</b>, then <b>Apps</b>, <b>Mail</b>, <b>Mail Accounts</b>, and <b>Add Account</b>.</li>
           <li>Choose <b>Other</b>, then <b>Add Mail Account</b>.</li>
           <li>Type your name, <b>${esc(h.login)}</b> and the app password.</li>
           <li>Choose <b>IMAP</b> and type <b>${esc(h.imap)}</b> as both servers.</li>
-        </ol></div>`,
-            )
-          : ''
-      }
-      ${
-        other
-          ? ''
-          : `      ${group(
-              'h-apps-key',
-              'Key file for mail apps',
-              own
-                ? '<ul class="kv">' +
-                    row(
-                      'Your own key',
-                      '',
-                      '',
-                      "Mail to you is encrypted with your own PGP key, which foldoy doesn't have. Add that key to the app.",
-                    ) +
-                    '</ul>'
-                : `<ul class="kv">${row('Key file', '', appKeyPass ? '' : btn('app-key', 'Download'), 'Every private key of your account, for your address and each alias, in one file. Encrypted with a passphrase shown once.')}</ul>
+        </ol>`,
+        )}`
+            : `${
+                own
+                  ? ul(
+                      row(
+                        'Your own key',
+                        '',
+                        '',
+                        "Mail to you is encrypted with your own PGP key, which foldoy doesn't have. Add that key to the app.",
+                      ),
+                    )
+                  : `${ul(row('Key file', '', appKeyPass ? '' : btn('app-key', 'Download'), 'Every private key of your account, for your address and each alias, in one file. Encrypted with a passphrase shown once.').replace('<b>', '<b id="h-apps-key" tabindex="-1">'))}
         ${
           appKeyPass
-            ? `<div class="form">
+            ? `<div class="sf on">
           <p class="t"><b>The passphrase for the key file.</b> The app asks for it when you import the file. It is shown once.</p>
           <p class="kc">${esc(appKeyPass)}</p>
-          <div class="acts"><button class="pill line md" type="button" data-copy="${esc(appKeyPass)}">Copy</button><button class="pill light md" type="button" data-set="app-key-done">Done</button></div>
+          <div class="acts"><button class="pill light md" type="button" data-set="app-key-done">Done</button><button class="pill line md" type="button" data-copy="${esc(appKeyPass)}">Copy</button></div>
         </div>`
             : ''
-        }`,
-            )}
-      ${group(
-        'h-apps-tb',
-        'Thunderbird on a computer',
-        `<div class="form"><ol class="howto">
+        }`
+              }
+        ${more(
+          'dt-tb',
+          'Thunderbird on a computer',
+          `<ol class="howto">
           <li>Make an app password above.</li>
           <li>In Thunderbird, open the menu <b>≡</b> and choose <b>New Account</b>, <b>Email</b>.</li>
           <li>Type your name, <b>${esc(h.login)}</b> and the app password, and press <b>Continue</b>. Thunderbird fills in the server settings. If it doesn't, press <b>Configure manually</b> and type the settings above.</li>
@@ -9814,51 +9568,433 @@ function drawSettings(sec) {
           <li>Choose <b>Import an existing OpenPGP Key</b>, pick the file and type its passphrase.</li>
           <li>Back in <b>End-To-End Encryption</b>, choose the key for ${esc(h.login)}.</li>`
           }
-        </ol></div>`,
-      )}
-      ${group(
-        'h-apps-and',
-        'Thunderbird on Android',
-        `<div class="form"><ol class="howto">
+        </ol>`,
+        )}
+        ${more(
+          'dt-tba',
+          'Thunderbird on Android',
+          `<ol class="howto">
           <li>Install <b>OpenKeychain</b> from Google Play or F-Droid. Thunderbird on Android needs it for encrypted mail.</li>
           <li>${own ? 'Import your own PGP key into OpenKeychain.' : 'In OpenKeychain, import the key file and type its passphrase.'}</li>
           <li>In Thunderbird, add your account with <b>${esc(h.login)}</b> and an app password.</li>
           <li>In the account's settings, open <b>End-to-end encryption</b>, choose OpenKeychain, and pick your key.</li>
-        </ol></div>`,
-      )}`
-      }`;
-    },
+        </ol>`,
+        )}`
+        }
+        ${
+          aa?.available
+            ? ''
+            : more(
+                'dt-lock',
+                'Encrypted mail in apps',
+                `<ul class="howto bul">
+          <li>Your mail stays encrypted on the server. The app decrypts it on your device with your key, which you add to the app once.</li>
+          <li>Without your key, the app lists your mail but can't open it${S.me.mail_subjects_locked ? ', and each encrypted message shows the subject <b>...</b>' : ''}.</li>
+          <li>Apple Mail, Outlook and the Gmail app can't open encrypted mail today.</li>
+        </ul>`,
+              )
+        }`,
+      )}`;
+  };
+  const scene = (g, p, l1, l2, bd, clip = '') =>
+    `<g${clip ? ` clip-path="url(#${clip})"` : ''}><rect width="160" height="98" fill="${g}"/><rect x="38" y="13" width="117" height="80" rx="4" fill="${p}" stroke="${bd}"/><rect x="7" y="6" width="18" height="3" rx="1.5" fill="${l1}"/><rect class="ac" x="7" y="16" width="25" height="7" rx="2"/>${[31, 39, 47, 55].map((y, i) => `<rect x="7" y="${y}" width="${[20, 16, 21, 14][i]}" height="3" rx="1.5" fill="${l2}"/>`).join('')}${[24, 38, 52, 66, 80].map((y, i) => `<rect x="46" y="${y}" width="22" height="3" rx="1.5" fill="${i < 2 ? l1 : l2}"/><rect x="76" y="${y}" width="${[58, 46, 62, 40, 54][i]}" height="3" rx="1.5" fill="${i < 2 ? l1 : l2}"/>`).join('')}</g>`;
+  const dark = c => scene('#101010', '#1a1a1a', '#a0a0a5', '#4a4a4e', '#262626', c),
+    light = c => scene('#ededee', '#ffffff', '#6a6a70', '#c6c6ca', '#dcdcde', c);
+  const SCENES = {
+    dark: dark(),
+    black: scene('#000000', '#000000', '#a0a0a5', '#444448', '#2a2a2a'),
+    light: light(),
+    system: `<defs><clipPath id="thl"><path d="M0 0H80V98H0z"/></clipPath><clipPath id="thr"><path d="M80 0h80v98H80z"/></clipPath></defs>${light('thl')}${dark('thr')}`,
+  };
+  const body = {
+    account: () => `
+      ${group(
+        'h-name',
+        'Your name',
+        ul(`${row('Your name', '', `<form class="dname" id="dnamef"><div class="field"><input id="dname" maxlength="64" autocomplete="name" value="${esc(S.me.display || '')}" placeholder="${esc((S.me.address || '').split('@')[0])}" aria-labelledby="h-name"></div><button class="pill light sm" type="submit" hidden>Save</button></form>`, 'Shown on mail you send.', 'stack nm')}
+        ${row('Address', `<b class="long">${esc(S.me.address)}</b>`, cpy(S.me.address), '', lng(S.me.address))}`),
+        { sr: true },
+      )}
+      ${pageGroup()}
+      ${group(
+        'h-del',
+        'Log out or delete your account',
+        `${ul(`${row('This device', '', '<button class="pill line sm" type="button" data-act="logout">Log out</button>', esc(mySess?.device || ''))}
+        ${row('Delete account', '', btn('del', 'Delete account', 'danger'), 'Your mail, address, aliases and keys are erased for good.')}`)}
+        ${
+          setMode === 'del'
+            ? `<dialog class="sdlg" id="deldlg" aria-labelledby="delh"><form id="delf" novalidate>
+          <h2 id="delh">Delete your account?</h2>
+          <ul class="what">
+            <li><span>Your mail</span><span>Erased</span></li>
+            <li><span>${esc(S.me.address)}${S.me.alias_count ? ` and ${S.me.alias_count} ${S.me.alias_count === 1 ? 'alias' : 'aliases'}` : ''}</span><span>Retired for good</span></li>
+            <li><span>Your keys</span><span>Erased</span></li>
+            ${apps?.length ? `<li><span>${apps.length === 1 ? 'Your app password' : `${apps.length} app passwords`}</span><span>Revoked</span></li>` : ''}
+          </ul>
+          <p class="t">This can't be undone.</p>
+          ${pw('delpw')}
+          ${err('delerr')}
+          <div class="acts"><button class="pill ghost md" type="button" data-set="">Cancel</button><button class="pill kill md" type="submit">Delete my account</button></div>
+        </form></dialog>`
+            : ''
+        }`,
+        { sr: true },
+      )}`,
+    addresses: () => `
+      ${group(
+        'h-al',
+        'Your addresses',
+        `${
+          S.me.can_claim_address
+            ? `${ul(row('Your @foldoy.com address', '', setMode === 'claim' ? '' : btn('claim', 'Claim', 'light'), `Comes with ${planName()}. ${esc(S.me.address)} keeps working.`))}
+        ${
+          setMode === 'claim'
+            ? `<form class="sf" id="claimf" novalidate>
+          <label class="label">Your @foldoy.com address</label><div class="fcol" id="claimpick"></div>
+          <p class="hint">Mail you send goes out from it. ${esc(S.me.address)} keeps receiving.</p>
+          ${err('claimerr')}
+          ${acts('Claim it')}
+        </form>`
+            : ''
+        }`
+            : ''
+        }
+        ${ul(`
+          ${S.me.primary_address ? row('Your @foldoy.com address', `<b class="long">${esc(S.me.primary_address)}</b>`, cpy(S.me.primary_address), '', lng(S.me.primary_address)) : ''}
+          ${row('Your address', `<b class="long">${esc(S.me.address)}</b>`, cpy(S.me.address), '', lng(S.me.address))}
+          ${lrow('#/aliases', 'Aliases', ofLim(S.me.alias_count, S.me.alias_limit, 'aliases'))}`)}`,
+        { sr: true },
+      )}
+      ${
+        extras && (S.me.address_limit || extras.length)
+          ? `${group(
+              'h-addr',
+              'Extra addresses',
+              `${extras.length ? ul(extras.map(a => row(`${esc(a.address)}${a.held ? paused : ''}`, '', `<button class="pill ghost sm" type="button" data-addr-del="${esc(a.id)}">Remove</button>${cpy(a.address)}`)).join('')) : setMode === 'addr-add' ? '' : ul(row('No extra addresses yet'))}
+        ${
+          setMode === 'addr-add'
+            ? `<form class="sf" id="addrf" novalidate>
+          <label class="label">Address</label><div class="fcol" id="addrpick"></div>
+          ${err('addrerr')}
+          ${acts('Add address')}
+        </form>`
+            : ''
+        }`,
+              {
+                lede: `${extras.length} of ${S.me.address_limit} on ${planName()}.`,
+                head:
+                  setMode !== 'addr-add' && extras.length < S.me.address_limit
+                    ? btn('addr-add', 'Add an address')
+                    : '',
+              },
+            )}
+        ${extras.some(a => a.held) ? held : ''}`
+          : ''
+      }
+      ${domainsGroup()}`,
+    plan: () => `
+      ${planSummary()}
+      ${usageGroup()}
+      ${inviteGroup()}
+      ${
+        S.activity?.rows?.length
+          ? group(
+              'h-act',
+              'Balance activity',
+              ul(
+                S.activity.rows
+                  .map(a =>
+                    row(
+                      esc(a.what),
+                      esc(/^[+-]/.test(a.usd) ? `${a.usd[0]}$${a.usd.slice(1)}` : `$${a.usd}`),
+                      a.href
+                        ? `<a class="pill ${a.status === 'Waiting for payment' ? 'light' : 'line'} sm" href="${siteUrl(a.href)}">Open</a>`
+                        : '',
+                      `${dayMonth(a.date)}${a.status ? `, ${esc(a.status)}` : ''}`,
+                    ),
+                  )
+                  .join(''),
+              ),
+            )
+          : ''
+      }
+      ${
+        S.me.early_offer
+          ? group(
+              'h-early',
+              'Early supporter',
+              ul(
+                row(
+                  'Paid once, for life',
+                  `$${esc(S.me.early_offer.price)}`,
+                  `<a class="pill line sm" href="${siteUrl('/pricing/early/')}">See it</a>`,
+                  `Everything in foldoy+ with ${esc(S.me.early_offer.storage)}${S.me.early_offer.domain ? ` and @${esc(S.me.early_offer.domain)} addresses` : ''}`,
+                ),
+              ),
+            )
+          : ''
+      }`,
+    mail: () => `
+      ${group(
+        'h-sig',
+        'Writing',
+        `<form class="sf sigf" id="sigf" novalidate>
+          <label class="label" for="sigin">Signature</label>
+          <div class="fcol"><textarea class="sigta" id="sigin" rows="3" maxlength="2000" placeholder="Your name, or a line about you">${esc(S.me.signature || '')}</textarea></div>
+          <div class="acts" id="sigacts" hidden><button class="pill light md" type="submit">Save</button></div>
+          <p class="say" id="sigsay" aria-live="polite"></p>
+        </form>
+        ${ul(`
+          ${S.me.footer_offered ? sw('foot', 'Add "Sent with foldoy" under new mail', S.me.footer_on !== false, 'data-set="footer"') : ''}
+          <li class="r"><div class="t"><b id="undolab">Undo send</b></div><div class="v"><span class="sel"><select id="undosel" aria-labelledby="undolab">${[0, 5, 10, 20, 30].map(v => `<option value="${v}"${(S.me.undo_seconds ?? 10) === v ? ' selected' : ''}>${v ? `${v} seconds` : 'Off'}</option>`).join('')}</select>${icon('chevd')}</span></div></li>`)}`,
+      )}
+      ${group(
+        'h-img',
+        'Reading',
+        ul(`${sw('img', 'Load images from the web', S.me.images !== false, 'data-set="images"', 'Through foldoy, so senders never see your IP address. Off: each message asks first.')}
+        ${sw('conv', 'Group conversations', S.me.threads !== false, 'data-set="threads"')}`),
+      )}
+      ${group(
+        'h-ar',
+        'Auto-reply',
+        setMode === 'ar'
+          ? `<form id="arf" novalidate>
+          ${ul(sw('ar', 'Answer new mail', ar.enabled, 'id="aron"', 'Once per sender, while it is on.'))}
+          <div class="sf">
+          <label class="label" for="arsub">Subject</label><div class="field"><input id="arsub" maxlength="200" value="${esc(ar.subject || '')}" placeholder="Away until Monday"></div>
+          <label class="label" for="artext">Reply</label><div class="fcol"><textarea class="sigta" id="artext" rows="4" maxlength="4000">${esc(ar.text || '')}</textarea></div>
+          <label class="label" for="arfrom">From <span>optional</span></label><div class="field"><input type="date" id="arfrom" value="${dayVal(ar.from)}"></div>
+          <label class="label" for="arto">Until <span>optional</span></label><div class="field"><input type="date" id="arto" value="${dayVal(ar.to)}"></div>
+          <p class="say bad" id="arsay" aria-live="polite"></p>
+          ${acts('Save')}
+          </div>
+        </form>`
+          : ul(
+              row(
+                'Answer new mail',
+                ar.enabled ? 'On' : 'Off',
+                btn('ar', ar.enabled || ar.text ? 'Change' : 'Set up'),
+                'Once per sender, while it is on.',
+              ),
+            ),
+        { lede: 'This reply is not encrypted, because our server sends it for you.' },
+      )}
+      ${group(
+        'h-news',
+        'From foldoy',
+        ul(
+          sw(
+            'news',
+            'News from foldoy',
+            S.me.news_on !== false,
+            'data-set="news"',
+            'What is new, and ways to help. Messages about your account, security and payments always arrive.',
+          ),
+        ),
+        { sr: true },
+      )}`,
+    filters: () => `
+      ${group(
+        'h-folders',
+        'Folders',
+        `${
+          setMode === 'nf-new'
+            ? `<form class="sf" id="nff" novalidate><label class="label" for="nfname">Name</label><div class="field"><input id="nfname" maxlength="60" autocomplete="off"></div>${
+                ownF.length
+                  ? `<label class="label" for="nfparent">Inside</label><span class="sel wide"><select id="nfparent"><option value="">No other folder</option>${ownTree()
+                      .filter(x => x.d < 3)
+                      .map(
+                        x => `<option value="${esc(x.f.id)}">${esc(folderPath(x.f.id))}</option>`,
+                      )
+                      .join('')}</select>${icon('chevd')}</span>`
+                  : ''
+              }${acts('Add folder')}</form>`
+            : ''
+        }
+        ${ul(
+          ownTree()
+            .map(({ f, d }) =>
+              setMode === `fren-${f.id}`
+                ? `<li><form class="sf" id="frenf" data-id="${esc(f.id)}" novalidate><label class="label" for="frenin">New name</label><div class="field"><input id="frenin" value="${esc(f.name)}" maxlength="60" autocomplete="off"></div>${acts('Save')}</form></li>`
+                : `<li class="r dv" style="--d:${d - 1}">${icon('folder', 'i fi')}<div class="t"><b>${esc(f.name)}</b>${setMode === `fdel-${f.id}` ? `<p>Its mail moves to Archive.${ruleGoes(f.id)}</p>` : ''}</div><div class="v">${
+                    setMode === `fdel-${f.id}`
+                      ? `${btn('', 'Cancel', 'ghost')}<button class="pill danger sm" type="button" data-fdelok="${esc(f.id)}">Delete for good</button>`
+                      : `<button class="pill ghost sm" type="button" data-set="fdel-${esc(f.id)}" aria-label="Delete ${esc(f.name)}">Delete</button><button class="pill line sm" type="button" data-set="fren-${esc(f.id)}" aria-label="Rename ${esc(f.name)}">Rename</button>`
+                  }</div></li>`,
+            )
+            .join('') || (setMode === 'nf-new' ? '' : row('No folders yet')),
+        )}`,
+        { head: setMode === 'nf-new' ? '' : btn('nf-new', 'New folder') },
+      )}
+      ${group(
+        'h-rules',
+        'Rules',
+        `${
+          setMode === 'rule-new'
+            ? `<form class="sf" id="rulef" novalidate>
+            <label class="label" for="rfield">When mail is</label><span class="sel wide"><select id="rfield"><option value="from">From</option><option value="to">Sent to</option></select>${icon('chevd')}</span>
+            <label class="label" for="rvalue">Address</label><div class="field"><input id="rvalue" maxlength="254" placeholder="an address or @domain" autocapitalize="none" spellcheck="false"></div>
+            <label class="label" for="raction">Then</label><span class="sel wide"><select id="raction">${[['move:archive', 'Move to Archive'], ...ownF.map(f => [`move:${f.id}`, `Move to ${f.name}`]), ['move:junk', 'Move to Junk'], ['move:trash', 'Move to Trash'], ['star', 'Star it'], ['read', 'Mark it read']].map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select>${icon('chevd')}</span>
+            <p class="say bad" id="rerr" aria-live="assertive"></p>
+            ${acts('Add rule')}
+          </form>`
+            : ''
+        }
+        ${ul((S.rulesList || []).map(r => row(`${r.field === 'from' ? 'From' : 'Sent to'} ${esc(r.value)}`, '', `<button class="pill line sm" type="button" data-rdel="${esc(r.id)}">Delete</button>`, r.action === 'move' ? `Move to ${esc(folderLabel(r.folder))}` : r.action === 'star' ? 'Star it' : 'Mark it read')).join('') || (setMode === 'rule-new' ? '' : row(S.rulesList ? 'No rules yet' : 'Loading')))}`,
+        {
+          lede: 'For new mail in your inbox.',
+          head: setMode === 'rule-new' ? '' : btn('rule-new', 'New rule'),
+        },
+      )}
+      ${screenerSettings({ group, row, ul, sw })}
+      ${group(
+        'h-block',
+        'Blocked senders',
+        ul(
+          S.blockedList?.length
+            ? S.blockedList
+                .map(b =>
+                  row(
+                    `${esc(b.address)}`,
+                    '',
+                    `<button class="pill line sm" type="button" data-unblock="${esc(b.id)}">Unblock</button>`,
+                  ),
+                )
+                .join('')
+            : row(
+                S.blockedList ? 'No one' : 'Loading',
+                '',
+                '',
+                S.blockedList ? 'Block a sender from any message they sent.' : '',
+              ),
+        ),
+        { lede: S.blockedList?.length ? 'Their mail goes to Junk.' : '' },
+      )}`,
+    appearance: () => `
+      ${group(
+        'h-theme',
+        'Theme',
+        `<div class="themes" role="radiogroup" aria-labelledby="h-theme">${THEMES.map(
+          ([k, n]) =>
+            `<button class="th" type="button" role="radio" aria-checked="${(S.me.theme || 'dark') === k}" data-set="theme-${k}"><span class="p"><svg viewBox="0 0 160 98" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${SCENES[k]}</svg></span>${n}</button>`,
+        ).join('')}</div>`,
+      )}
+      ${group(
+        'h-accent',
+        'Accent',
+        ul(`<li class="r accr"><div class="t"><b id="acclab">Accent</b><p>${(ACCENTS.find(([k]) => k === (S.me.accent || 'blue')) || ACCENTS[0])[1]}</p></div><div class="v"><div class="acc" role="radiogroup" aria-labelledby="acclab">${ACCENTS.map(([k, n]) => `<button class="swatch" type="button" role="radio" aria-checked="${(S.me.accent || 'blue') === k}" aria-label="${n}" title="${n}" data-set="accent-${k}"><span class="dot" data-a="${k}"></span></button>`).join('')}</div></div></li>
+        ${sw('fbar', 'Folder bar on phones', S.me.folder_bar === true, 'data-set="folderbar"', 'The row of folders across the top. They are in the menu too.')}`),
+        { sr: true },
+      )}`,
+    security: () => `
+      ${group('h-pw', 'Logging in', `${ul(row('Login password', '', setMode === 'pw' ? '' : btn('pw', 'Change'), `Changing it signs out every other device${S.me.mail_hosts ? ' and cancels all app passwords' : ''}.`))}${pwForm()}${twoFactor()}`)}
+      ${recoveryGroup()}
+      ${group(
+        'h-ss',
+        'Signed in',
+        `${
+          setMode === 'sess-others'
+            ? `<div class="sf on">
+          <p class="t">Every other device and browser signs out${S.me.mail_hosts ? ', and every app password is revoked, so mail apps stop signing in' : ''}.</p>
+          <div class="acts"><button class="pill danger md" type="button" data-set="sess-others-ok">Sign out everywhere else</button><button class="pill ghost md" type="button" data-set="">Cancel</button></div>
+        </div>`
+            : ''
+        }
+        <ul class="sl sess">${sessions()}</ul>
+        ${S.me.device_kept ? ul(row('This device stays unlocked', '', '<button class="pill line sm" type="button" data-act="lockdevice">Lock this device</button>')) : ''}`,
+        {
+          head:
+            (sess.some(x => !x.current) || S.me.mail_hosts) && setMode !== 'sess-others'
+              ? btn('sess-others', 'Sign out everywhere else')
+              : '',
+        },
+      )}
+      ${privacyGroup()}
+      ${group(
+        'h-sees',
+        'What our server sees',
+        ul(`
+          ${row('Always', 'Who mail is from and to', '', '', 'kv2')}
+          ${S.me.mail_subjects_locked ? '' : row('Mail encrypted on arrival', 'The subject line too', '', '', 'kv2')}
+          ${lrow(SEES_URL, 'Everything it stores')}`),
+      )}
+      ${keysGroup()}`,
+    apps: () => `
+      ${group(
+        'h-note',
+        'Notifications',
+        ul(
+          S.me.alerts
+            ? alertsRow()
+            : row(
+                'On this device',
+                perm === 'denied'
+                  ? 'Blocked in this browser'
+                  : perm === 'unsupported'
+                    ? 'Not in this browser'
+                    : notifyOn()
+                      ? 'On'
+                      : 'Off',
+                perm === 'granted' || perm === 'default'
+                  ? btn('notify', notifyOn() ? 'Turn off' : 'Turn on')
+                  : '',
+                'While foldoy is open in the background.',
+              ),
+        ),
+      )}
+      ${installGroup()}
+      ${group('h-sidx', 'Search on this device', ul(searchIndexRow(row, btn)))}
+      ${mailApps()}`,
+    move: () =>
+      group(
+        'h-move',
+        'Import and export',
+        [
+          `${ul(opener('import', 'h-impm', 'Import mail', job ? impStatus : '', 'Mail already here is skipped.'))}${part === 'import' ? importPart() : ''}`,
+          `${ul(opener('switch', 'h-sw', 'Switch from Gmail', S.swDone?.length ? `${S.swDone.length} of ${SWITCH_ITEMS.length} done` : ''))}${part === 'switch' ? switchPart() : ''}`,
+          `${ul(opener('export', 'h-exp', 'Export mail', xjob ? xStatus : '', 'One .zip file with an .mbox file for each folder.'))}${part === 'export' ? exportPart() : ''}`,
+        ],
+        { sr: true },
+      ),
   };
   const title = SECS.find(([k]) => k === cur)[1];
+  const kept = keepTyped();
   setView('settings', listOnly ? 'list' : 'pane');
+  const says = {
+    account: esc(S.me.address),
+    addresses: S.me.alias_count
+      ? `${S.me.alias_count} ${S.me.alias_count === 1 ? 'alias' : 'aliases'}`
+      : '',
+    plan: S.me.storage ? storageSays() : '',
+    appearance: THEMES.find(([k]) => k === (S.me.theme || 'dark'))?.[1] || '',
+    security: sess.length > 1 ? `${sess.length} devices` : '',
+  };
   const lh = `
     <div class="lh">
       <button class="menu-btn" type="button" data-act="rail" aria-label="Folders and settings">${icon('menu')}</button>
       <h1 tabindex="-1" id="seth">Settings</h1>
     </div>
-    <div class="rows srows" role="list">${[
-      ['Account', ['account', 'plan', 'invite', 'addresses', 'domains']],
-      ['Mail', ['mail', 'page', 'screener', 'appearance', 'apps', 'install']],
-      ['Privacy and security', ['security', 'privacy', 'pgp']],
-      ['Moving your mail', ['import', 'switch', 'export']],
-    ]
-      .map(([g, ks]) => {
-        const items = SECS.filter(([k]) => ks.includes(k));
-        if (!items.length) return '';
-        return `<p class="sgh" role="presentation">${g}</p>${items.map(([k, n]) => `<a class="row srow" role="listitem" href="#/settings/${k}" data-id="${k}"><span class="from">${n}</span>${icon('next')}</a>`).join('')}`;
-      })
+    <div class="rows srows">${[0, 1, 2, 3]
+      .map(
+        g =>
+          `<div class="eg" role="list">${SECS.filter(x => x[3] === g)
+            .map(
+              ([k, n, ic]) =>
+                `<a class="row srow" role="listitem" href="#/settings/${k}" data-id="${k}">${icon(ic, 'i fi')}<span class="from">${n}</span><span class="x">${says[k] || ''}</span>${icon('next', 'i chev')}</a>`,
+            )
+            .join('')}</div>`,
+      )
       .join('')}</div>`;
-  if (lh !== S.setList || !list.querySelector('.srows')) {
-    list.innerHTML = lh;
-    S.setList = lh;
+  if (listOnly ? lh !== S.setList || !list.querySelector('.srows') : S.setList !== '') {
+    list.innerHTML = listOnly ? lh : '';
+    S.setList = listOnly ? lh : '';
   }
-  markCurrent(listOnly ? null : cur);
+  markCurrent(null);
   pane.innerHTML = listOnly
     ? ''
     : `
     <div class="in set" data-sec="${cur}">
-      <div class="tools ph"><button class="iconbtn back" type="button" data-act="sback" aria-label="Back to settings">${icon('back')}</button></div>
-      <h2 tabindex="-1" id="h-sec">${title}</h2>
+      <div class="sph"><button class="iconbtn back" type="button" data-act="sback" aria-label="Back to settings">${icon('back')}</button><h1 tabindex="-1" id="h-sec">${title}</h1></div>
       ${body[cur]()}
     </div>`;
   const payf = $('#payf');
@@ -9869,6 +10005,7 @@ function drawSettings(sec) {
       if (!v) return;
       try {
         S.me = await api.invitePayout(v);
+        payf.reset();
         toast('Payout requested');
       } catch (x) {
         toast(x.message);
@@ -9876,7 +10013,8 @@ function drawSettings(sec) {
       showSettings();
     });
   const nff = $('#nff');
-  if (nff)
+  if (nff) {
+    $('#nfname').focus();
     onSubmit(nff, async e => {
       e.preventDefault();
       const v = $('#nfname').value.trim();
@@ -9885,11 +10023,13 @@ function drawSettings(sec) {
         await api.makeFolder(v, $('#nfparent')?.value || '');
         await railQuiet();
         toast(`Folder ${v} made`);
+        setMode = null;
       } catch (x) {
         toast(x.message);
       }
       showSettings();
     });
+  }
   const frf = $('#frenf');
   if (frf) {
     $('#frenin').focus();
@@ -9912,7 +10052,8 @@ function drawSettings(sec) {
     });
   }
   const rlf = $('#rulef');
-  if (rlf)
+  if (rlf) {
+    $('#rvalue').focus();
     onSubmit(rlf, async e => {
       e.preventDefault();
       const [action, folder] = $('#raction').value.split(':');
@@ -9938,11 +10079,13 @@ function drawSettings(sec) {
           folder,
         });
         toast('Rule added');
+        setMode = null;
         showSettings();
       } catch (x) {
         $('#rerr').textContent = x.message;
       }
     });
+  }
   const arf = $('#arf');
   if (arf) {
     $('#aron').onclick = () =>
@@ -9977,7 +10120,9 @@ function drawSettings(sec) {
           from: day('#arfrom'),
           to: day('#arto', true),
         });
-        $('#arsay').textContent = S.me.autoreply?.enabled ? 'On' : 'Saved';
+        toast(S.me.autoreply?.enabled ? 'Auto-reply is on' : 'Auto-reply is saved and off');
+        setMode = null;
+        redrawSettings();
       } catch (x) {
         $('#arsay').textContent = x.message;
       }
@@ -10074,23 +10219,40 @@ function drawSettings(sec) {
     onSubmit(sf, async e => {
       e.preventDefault();
       try {
-        S.me = await api.preferences({ signature: $('#sigin').value });
+        const sent = $('#sigin').value;
+        S.me = await api.preferences({ signature: sent });
+        $('#sigin').defaultValue = sent;
+        $('#sigacts').hidden = $('#sigin').value === sent;
         $('#sigsay').textContent = 'Saved';
       } catch (x) {
         $('#sigsay').textContent = x.message;
       }
     });
+  const und = $('#undosel');
+  if (und)
+    und.onchange = async () => {
+      try {
+        S.me = await api.preferences({ undo_seconds: +und.value });
+        S.key = '';
+      } catch (x) {
+        toast(x.message);
+      }
+      redrawSettings();
+    };
   const pged = $('#pageedit');
   if (pged)
     import('./pageedit.js')
       .then(m =>
         m.pageEditor(pged, {
           page: S.me.write_page,
+          now: () => S.me.write_page,
           esc,
           toast,
           code: api.pageCode,
           save: async design => {
             S.me = await api.preferences({ page_design: design });
+            S.pageAt = Date.now();
+            if (S.sd) S.sd = { ...S.sd, me: S.me };
             return S.me.write_page.design;
           },
         }),
@@ -10116,7 +10278,11 @@ function drawSettings(sec) {
       e.preventDefault();
       try {
         if (setMode === 'rec') {
-          await api.setRecovery($('#recin').value.trim(), await au('recpw'), tfa());
+          const r = await api.setRecovery($('#recin').value.trim(), await au('recpw'), tfa());
+          recNote =
+            r?.sent === false
+              ? r.message || "The code couldn't be sent. Try again in a few minutes."
+              : '';
           setMode = 'rec-code';
           return showSettings();
         }
@@ -10296,9 +10462,10 @@ function drawSettings(sec) {
         d,
         plan: '',
       })),
-      domain: addrDoms[0],
+      domain: addrDoms.includes(S.addrDom) ? S.addrDom : addrDoms[0],
       placeholder: 'name',
       label: 'Address name',
+      onChange: v => (S.addrDom = v.domain),
     });
     ap.focus();
     onSubmit(addrf, async e => {
@@ -10508,8 +10675,8 @@ function drawSettings(sec) {
     dlg.addEventListener('cancel', e => {
       e.preventDefault();
       setMode = null;
-      S.focusSec = 'h-del';
-      showSettings();
+      drawSettings(S.lastSec);
+      $('.pane [data-set="del"]')?.focus({ preventScroll: true });
     });
     $('#delpw').focus();
     onSubmit(delf, async e => {
@@ -10523,9 +10690,19 @@ function drawSettings(sec) {
       }
     });
   }
-  const back = S.focusSec && $('#' + S.focusSec);
+  const back = S.focusSec && $('#' + S.focusSec),
+    typing = putTyped(kept),
+    goal =
+      setGo && Date.now() < setGo.until && setGo.ids.map(id => $('#' + id, pane)).find(Boolean);
+  if (!listOnly && drawSettings.at === key) pane.scrollTop = keepTop;
+  drawSettings.at = key;
   S.focusSec = null;
   if (
+    !typing &&
+    !nff &&
+    !frf &&
+    !aaf &&
+    !rlf &&
     !pf &&
     !rf &&
     !tff &&
@@ -10547,10 +10724,12 @@ function drawSettings(sec) {
     else if (newApp) $('#h-apps')?.focus({ preventScroll: true });
     else if (appKeyPass) $('#h-apps-key')?.focus({ preventScroll: true });
     else if (openDom) $('#h-dom')?.focus({ preventScroll: true });
-    else if (used && $(`.pane [data-set="${CSS.escape(used)}"]`)) {
+    else if (goal) {
+      goal.focus({ preventScroll: true });
+      goal.scrollIntoView({ block: 'start' });
+    } else if (used && $(`.pane [data-set="${CSS.escape(used)}"]`))
       $(`.pane [data-set="${CSS.escape(used)}"]`).focus({ preventScroll: true });
-      pane.scrollTop = keepTop;
-    } else (back || $(sec ? '#h-sec' : '#seth'))?.focus({ preventScroll: true });
+    else (back || $(sec ? '#h-sec' : '#seth'))?.focus({ preventScroll: true });
   }
 }
 
@@ -10585,6 +10764,11 @@ onSubmit(document, async e => {
   }
 });
 document.addEventListener('input', e => {
+  if (e.target.id === 'sigin') {
+    $('#sigacts').hidden = e.target.value === (S.me.signature || '');
+    $('#sigsay').textContent = '';
+    return;
+  }
   if (e.target.id !== 'dname') return;
   const b = e.target.form?.querySelector('button[type=submit]');
   if (b) b.hidden = e.target.value.trim() === (S.me.display || '').trim();
@@ -10625,6 +10809,7 @@ document.addEventListener('click', async e => {
   }
   const fd = e.target.closest('[data-fdelok]');
   if (fd) {
+    if (Date.now() - formAt < 500) return;
     try {
       const r = await api.deleteFolder(fd.dataset.fdelok),
         n = r?.rules_deleted || 0;
@@ -10704,7 +10889,7 @@ document.addEventListener('click', async e => {
       $$('[data-sure]').forEach(b => {
         delete b.dataset.sure;
         b.textContent = 'Remove';
-        b.className = 'pill line sm';
+        b.className = 'pill ghost sm';
       });
       $$('.rmnote').forEach(n => n.remove());
       t.dataset.sure = '1';
@@ -10712,7 +10897,7 @@ document.addEventListener('click', async e => {
       t.className = 'pill danger sm';
       t.closest('li')?.insertAdjacentHTML(
         'afterend',
-        `<li class="rmnote">${t.dataset.domDel ? 'Mail to every address at this domain stops arriving.' : 'Mail to this address stops arriving and its key is erased.'} Press again to remove it.</li>`,
+        `<li class="r note rmnote"><p>${t.dataset.domDel ? 'Mail to every address at this domain stops arriving.' : 'Mail to this address stops arriving and its key is erased.'} Press again to remove it.</p></li>`,
       );
       return;
     }
@@ -10734,6 +10919,7 @@ document.addEventListener('click', async e => {
     return showSettings();
   }
   if (t.dataset.revoke) {
+    if (Date.now() - formAt < 500) return;
     try {
       await api.revokeAppPassword(t.dataset.revoke);
       setMode = null;
@@ -10761,6 +10947,10 @@ document.addEventListener('click', async e => {
   }
   if (t.dataset.set !== undefined) {
     if (t.dataset.set === 'imp-gmail' || t.dataset.set === 'imp-other') {
+      if (impWho !== t.dataset.set.slice(4)) {
+        for (const f of $$('#impf input', pane)) f.value = '';
+        if ($('#imperr')) $('#imperr').textContent = '';
+      }
       impWho = t.dataset.set.slice(4);
       return drawSettings('import');
     }
@@ -10803,6 +10993,18 @@ document.addEventListener('click', async e => {
         }),
         'foldoy-backup-codes.txt',
       );
+    if (t.dataset.set === 'ss-all') {
+      ssAll = true;
+      return drawSettings('security');
+    }
+    if (t.dataset.set === 'pagename-no') {
+      setMode = null;
+      if (S.setKey === 'page') {
+        history.replaceState(null, '', '#/settings/account');
+        S.setKey = drawSettings.key = 'account';
+      }
+      return drawSettings('account');
+    }
     if (t.dataset.set === 'app-done') {
       newApp = null;
       return showSettings();
@@ -10867,7 +11069,6 @@ document.addEventListener('click', async e => {
       return showSettings();
     }
     if (
-      t.dataset.set.startsWith('undo-') ||
       t.dataset.set === 'threads' ||
       t.dataset.set === 'footer' ||
       t.dataset.set === 'news' ||
@@ -10885,7 +11086,7 @@ document.addEventListener('click', async e => {
                 ? { footer: S.me.footer_on === false }
                 : t.dataset.set === 'images'
                   ? { images: S.me.images === false }
-                  : { undo_seconds: +t.dataset.set.slice(5) };
+                  : {};
       try {
         S.me = await api.preferences(p);
         S.key = '';
@@ -10931,7 +11132,7 @@ document.addEventListener('click', async e => {
           }
           if (S.sd) S.sd = { ...S.sd, me: S.me };
           toast(x.message);
-          if (/^#\/settings\/appearance/.test(location.hash)) drawSettings('appearance');
+          if (onSec('appearance')) drawSettings('appearance');
         }
       }, 500);
       return;
@@ -10966,15 +11167,6 @@ document.addEventListener('click', async e => {
         toast(x.message);
       }
       return redrawSettings();
-    }
-    if (t.dataset.set === 'apply-send') {
-      try {
-        S.me = await api.applyToSend();
-        toast('Application sent');
-      } catch (x) {
-        toast(x.message);
-      }
-      return showSettings();
     }
     if (t.dataset.set === 'unlock') {
       try {
@@ -11026,7 +11218,8 @@ document.addEventListener('click', async e => {
       return showSettings();
     }
     setMode = t.dataset.set || null;
-    return showSettings();
+    formAt = Date.now();
+    return S.sd ? drawSettings(S.lastSec) : showSettings();
   }
   const a = t.dataset.act;
   if (a === 'officialkeys') {
@@ -11236,18 +11429,26 @@ document.addEventListener('click', async e => {
     return;
   }
   if (a === 'ppon') {
-    setMode = 'pp-on';
-    S.lastSec = 'privacy';
+    openSet('privacy', 'pp-on');
+    return;
+  }
+  if (a === 'newfolder') {
+    openSet('filters', 'nf-new');
     return;
   }
   if (a === 'rcnew') {
-    setMode = 'rc';
-    S.lastSec = 'security';
+    openSet('security', 'rc');
     return;
   }
   if (a === 'rcunlock') {
-    setMode = 'rc-unlock';
-    S.lastSec = 'security';
+    openSet('security', 'rc-unlock');
+    return;
+  }
+  if (a === 'pgpop-x' || a === 'pgpop-go') {
+    S.cardGone = true;
+    $('#pgpop')?.remove();
+    api.preferences({ page_card: false }).catch(() => {});
+    if (a === 'pgpop-go') location.hash = '#/settings/page';
     return;
   }
   if (a === 'rc-later') {
@@ -11749,7 +11950,7 @@ function keysHelp(show) {
 }
 let g = 0;
 document.addEventListener('keydown', e => {
-  if (!S.me) return;
+  if (!S.me || document.querySelector('dialog[open]')) return;
   if ($('#keys') && !$('#keys').hidden && e.key !== 'Escape' && e.key !== 'Tab') {
     if (e.key === '?') keysHelp(false);
     e.preventDefault();
@@ -12018,15 +12219,14 @@ function loadMoving(redraw) {
     });
 }
 const mvRedraw = () => {
-  if (S.lastSec === 'switch' && /^#\/settings\/switch\b/.test(location.hash))
-    drawSettings('switch');
+  if (onSec('switch') && S.setKey === 'switch') drawSettings('switch');
 };
 function pollMoving() {
   clearTimeout(mvTimer);
   if (S.mv?.scan?.status !== 'running') return;
   mvTimer = setTimeout(() => {
     mvTimer = 0;
-    if (/^#\/settings\/switch\b/.test(location.hash)) loadMoving(mvRedraw);
+    if (onSec('switch') && S.setKey === 'switch') loadMoving(mvRedraw);
   }, 2500);
 }
 function movingStep(myAddr) {
@@ -12091,11 +12291,10 @@ function loadScreener(redraw) {
   return S.scrAsk;
 }
 const scrDraw = () => {
-  if (/^#\/settings\/screener\b/.test(location.hash) && S.lastSec === 'screener')
-    drawSettings('screener');
+  redrawQuiet('screener');
   if (/^#\/f\/screener\b/.test(location.hash)) drawScreenerList();
 };
-function screenerSettings({ group, row }) {
+function screenerSettings({ group, row, ul, sw }) {
   if (S.scr === undefined) {
     S.scr = null;
     loadScreener(scrDraw);
@@ -12104,21 +12303,18 @@ function screenerSettings({ group, row }) {
     num = v => Number(v || 0).toLocaleString('en-GB');
   if (d && d.on && !d.ready)
     setTimeout(() => {
-      if (/^#\/settings\/screener\b/.test(location.hash)) loadScreener(scrDraw);
+      if (onSec('screener')) loadScreener(scrDraw);
     }, 2000);
   const waiting = d?.waiting?.length || 0;
   return `
     ${group(
       'h-scr',
       'Screener',
-      `<ul class="kv"><li class="wide"><span class="k" id="scrlab">Screen new senders<small id="scrd">Mail from someone you have never had mail from or written to waits in Screener, beside your Inbox, until you say yes or no. Sign-in codes and password resets from a service you haven't used before wait there too.</small></span>
-        <span class="val"><button class="sw" type="button" role="switch" aria-checked="${!!d?.on}" aria-labelledby="scrlab" aria-describedby="scrd" data-scr="toggle" ${d ? '' : 'disabled'}></button></span></li>
-      ${d?.on && !d.ready ? row('Getting ready', `<b>${num(d.looked)} messages looked at</b>`, '', 'Everyone you already have mail from or wrote to is let in. Nothing waits until this is done.') : ''}
-      ${d?.ready ? row('Waiting', `<b>${waiting ? `${num(waiting)} ${waiting === 1 ? 'sender' : 'senders'}` : 'No one'}</b>`, '<a class="pill line sm" href="#/f/screener">Open Screener</a>') : ''}
-      ${d?.ready ? row('Let in', `<b>${num(d.known)} ${d.known === 1 ? 'address' : 'addresses'}</b>`) : ''}
-      </ul>`,
+      ul(`${sw('scr', 'Screen new senders', d?.on, `data-scr="toggle" ${d ? '' : 'disabled'}`, "Mail from someone you have never had mail from or written to waits in Screener, beside your Inbox, until you say yes or no. Sign-in codes and password resets from a service you haven't used before wait there too.")}
+      ${d?.on && !d.ready ? row('Getting ready', `${num(d.looked)} messages looked at`, '', 'Everyone you already have mail from or wrote to is let in. Nothing waits until this is done.') : ''}
+      ${d?.ready ? row('Waiting', waiting ? `${num(waiting)} ${waiting === 1 ? 'sender' : 'senders'}` : 'No one', '<a class="pill line sm" href="#/f/screener">Open Screener</a>') : ''}
+      ${d?.ready ? row('Let in', `${num(d.known)} ${d.known === 1 ? 'address' : 'addresses'}`) : ''}`),
       {
-        sr: true,
         lede: d?.on
           ? 'Senders you say no to are blocked: their mail goes to Junk. Turning the screener off moves waiting mail to your Inbox.'
           : 'Mail between foldoy addresses never waits.',
@@ -12129,7 +12325,17 @@ function screenerSettings({ group, row }) {
         ? group(
             'h-scrdom',
             'Domains let in',
-            `<ul class="kv">${d.domains.map(x => row(`<b class="strong long">${esc(x.domain)}</b>`, '', `<button class="pill line sm" type="button" data-scr-dom="${esc(x.id)}">Remove</button>`)).join('')}</ul>`,
+            ul(
+              d.domains
+                .map(x =>
+                  row(
+                    esc(x.domain),
+                    '',
+                    `<button class="pill line sm" type="button" data-scr-dom="${esc(x.id)}">Remove</button>`,
+                  ),
+                )
+                .join(''),
+            ),
             { lede: 'Every address at these domains is let in.' },
           )
         : ''
@@ -12160,6 +12366,7 @@ async function showScreener(id) {
 }
 function drawScreenerList() {
   if (S.folder !== 'screener') return;
+  pagePop();
   const d = S.scr,
     w = d?.waiting || [];
   const state = !d

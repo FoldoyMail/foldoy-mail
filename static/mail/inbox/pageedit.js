@@ -114,37 +114,39 @@ const sheet = () =>
     document.head.append(l);
   }));
 
-export function pageEditor(root, { page, esc, save, toast, code }) {
-  let d = page.design;
-  const u = page.name;
+let redraw = () => {};
+export function pageEditor(root, { page, now, esc, save, toast, code }) {
+  const u = page.name,
+    design = () => now().design;
   root.innerHTML = `<div class="pe"><button class="pe-frame" type="button" id="peopened" aria-label="Edit page"><span class="pl" data-view="phone" inert></span></button>
-    <div class="acts"><button class="pill light md" type="button" id="pestart">Edit page</button><button class="pill line md" type="button" id="pepic">Share picture</button><a class="pill line md" href="${esc(page.link)}" target="_blank" rel="noopener" id="peopen">Open page</a></div></div>`;
+    <div class="acts"><button class="pill light md" type="button" id="pestart">Edit page</button>${page.on ? `<button class="pill line md" type="button" id="pepic">Share picture</button><a class="pill line md" href="${esc(page.link)}" target="_blank" rel="noopener" id="peopen">Open page</a>` : ''}</div></div>`;
   const see = root.querySelector('.pl');
-  const draw = () => {
-    see.innerHTML = html(d, u, esc);
-    paint(see, d);
-  };
+  const draw = (redraw = () => {
+    see.innerHTML = html(design(), u, esc);
+    paint(see, design());
+  });
   const open = () =>
     build({
-      d,
+      d: design(),
       u,
       link: page.link,
       esc,
       toast,
       save: async x => {
-        d = await save(x);
-        draw();
-        return d;
+        const got = await save(x);
+        redraw();
+        return got;
       },
     });
   root.querySelector('#peopened').onclick = root.querySelector('#pestart').onclick = open;
-  root.querySelector('#pepic').onclick = async () => {
-    try {
-      await picture(d, u, page.link, (await code()).svg);
-    } catch {
-      toast('The picture could not be made in this browser.');
-    }
-  };
+  if (page.on)
+    root.querySelector('#pepic').onclick = async () => {
+      try {
+        await picture(design(), u, page.link, (await code()).svg);
+      } catch {
+        toast('The picture could not be made in this browser.');
+      }
+    };
   draw();
   sheet();
 }
@@ -158,11 +160,15 @@ function build({ d: start, u, link, esc, toast, save }) {
     wide = innerWidth > 1023,
     last = '',
     past = [],
-    next = [];
+    next = [],
+    saving = Promise.resolve(true),
+    letGo = null,
+    done = false;
   const dirty = () => JSON.stringify(d) !== JSON.stringify(kept);
   const dlg = document.createElement('dialog');
   dlg.className = 'pb';
   dlg.setAttribute('aria-label', 'Edit your page');
+  dlg.tabIndex = -1;
   dlg.innerHTML = `
     <header class="pb-top">
       <button class="pb-i" type="button" data-do="close" aria-label="Close">${pic('close')}</button>
@@ -189,7 +195,17 @@ function build({ d: start, u, link, esc, toast, save }) {
   const at = n => see.querySelector(`[data-n="${n}"]`);
   const words = el => el.querySelector('h1, h2, span') || el;
 
+  const hold = () => {
+    if (dlg.open && !dlg.contains(document.activeElement)) dlg.focus({ preventScroll: true });
+  };
+  const caret = w => {
+    w.focus({ preventScroll: true });
+    getSelection().selectAllChildren(w);
+    getSelection().collapseToEnd();
+  };
+
   const draw = () => {
+    letGo?.();
     see.innerHTML = html(d, u, esc);
     paint(see, d);
     if (wide) delete see.dataset.view;
@@ -218,6 +234,7 @@ function build({ d: start, u, link, esc, toast, save }) {
       if (t.t === 'text') w.setAttribute('aria-multiline', 'true');
     }
     state();
+    hold();
   };
   const place = () => {
     const el = at(sel);
@@ -227,8 +244,8 @@ function build({ d: start, u, link, esc, toast, save }) {
       s = stage.getBoundingClientRect(),
       h = tools.offsetHeight,
       over = r.top - s.top - h - 10;
-    tools.style.top = `${(over > 4 ? over : r.bottom - s.top + 10) + stage.scrollTop}px`;
-    tools.style.left = `${Math.max(8, Math.min(r.left - s.left - 4, stage.clientWidth - tools.offsetWidth - 8))}px`;
+    tools.style.top = `${(over > 4 ? over : Math.min(r.bottom - s.top + 10, stage.clientHeight - h - 8)) + stage.scrollTop}px`;
+    tools.style.left = `${Math.max(8, Math.min(r.right - s.left + 4 - tools.offsetWidth, stage.clientWidth - tools.offsetWidth - 8))}px`;
   };
   const state = () => {
     $('[data-do="undo"]').disabled = !past.length;
@@ -256,7 +273,8 @@ function build({ d: start, u, link, esc, toast, save }) {
       if (i && i !== now) i.value = d[k] || c[auto];
     }
     const own = side.querySelector('[data-bc]');
-    if (own && b && own !== now) own.value = b.color || (d.card === 'none' ? c.pi : c.ni);
+    if (own && b && own !== now)
+      own.value = b.color || (d.card === 'none' || d.hold === 'form' ? c.pi : c.ni);
     const tile = side.querySelector('#pbtile'),
       again = side.querySelector('#pbagain');
     if (tile) tile.hidden = d.back !== 'emoji';
@@ -320,6 +338,7 @@ function build({ d: start, u, link, esc, toast, save }) {
       page('btn'),
   };
   const panel = () => {
+    letGo?.();
     const b = d.blocks[sel];
     side.innerHTML = b
       ? `<div class="pb-head"><h3>${PIECES[b.t]}</h3><button class="pill line sm" type="button" data-do="done">Done</button></div><div class="pb-body">${PANELS[b.t]()}</div>`
@@ -342,6 +361,7 @@ function build({ d: start, u, link, esc, toast, save }) {
     tools.innerHTML = b
       ? `<button type="button" data-grip aria-label="Drag to move" title="Drag to move">${pic('grip')}</button>${go('up', 'Move up', !sel)}${go('down', 'Move down', sel === d.blocks.length - 1)}${can ? go('copy', 'Copy') + go('bin', 'Remove') : ''}`
       : '';
+    hold();
   };
 
   const change = (more, name = '') => {
@@ -358,6 +378,7 @@ function build({ d: start, u, link, esc, toast, save }) {
     );
   const step = (from, to) => {
     if (!from.length) return;
+    const typing = see.contains(document.activeElement);
     to.push([d, sel]);
     [d, sel] = from.pop();
     if (sel >= d.blocks.length) sel = -1;
@@ -365,6 +386,8 @@ function build({ d: start, u, link, esc, toast, save }) {
     draw();
     panel();
     state();
+    const b = d.blocks[sel];
+    if (typing && b && 'text' in b && b.t !== 'link') caret(words(at(sel)));
   };
   const select = (n, point) => {
     last = '';
@@ -384,16 +407,16 @@ function build({ d: start, u, link, esc, toast, save }) {
     else if (range && w.contains(range.startContainer)) {
       s.removeAllRanges();
       s.addRange(range);
-    } else {
-      s.selectAllChildren(w);
-      s.collapseToEnd();
-    }
+    } else caret(w);
     place();
   };
   const move = (from, to) => {
     if (to === from || to < 0 || to >= d.blocks.length) return;
     const l = [...d.blocks];
     l.splice(to, 0, ...l.splice(from, 1));
+    const was = document.activeElement,
+      typing = was.isContentEditable,
+      key = tools.contains(was) && was.dataset.do;
     change({ blocks: l });
     sel = to;
     draw();
@@ -401,6 +424,11 @@ function build({ d: start, u, link, esc, toast, save }) {
     state();
     at(sel).scrollIntoView({ block: 'nearest' });
     place();
+    if (typing) caret(words(at(sel)));
+    else
+      ((key && tools.querySelector(`[data-do="${key}"]:enabled`)) || at(sel)).focus({
+        preventScroll: true,
+      });
   };
   const add = (b, where) => {
     if (d.blocks.length >= MOST) return say(`A page holds ${MOST} pieces.`);
@@ -431,7 +459,9 @@ function build({ d: start, u, link, esc, toast, save }) {
       move: of('move'),
     };
   };
-  const keep = async () => {
+  const keep = () => (saving = saving.then(send, send));
+  const send = async () => {
+    if (!dirty() || done) return true;
     const empty = d.blocks.findIndex(b => b.t === 'link' && !b.url);
     if (empty >= 0) {
       select(empty);
@@ -442,29 +472,50 @@ function build({ d: start, u, link, esc, toast, save }) {
     const b = $('[data-do="save"]');
     b.setAttribute('aria-busy', 'true');
     try {
-      kept = d = await save(d);
-      if (sel >= d.blocks.length) sel = -1;
-      last = '';
-      draw();
-      panel();
+      const sent = d;
+      kept = await save(sent);
+      if (d === sent && dirty()) {
+        if (kept.blocks.length !== d.blocks.length) sel = -1;
+        const typing = see.contains(document.activeElement);
+        d = kept;
+        last = '';
+        draw();
+        panel();
+        if (typing && sel >= 0) caret(words(at(sel)));
+      }
       state();
-      say('Saved');
+      if (!dirty()) say('Saved');
       return true;
     } catch (x) {
-      say(x.message);
+      say(
+        x.status === 401
+          ? 'You are signed out. Sign in in another tab, then save again.'
+          : x.status
+            ? x.message
+            : 'No connection. Your changes are still here, save again in a moment.',
+      );
       return false;
     } finally {
       b.removeAttribute('aria-busy');
     }
   };
   const close = () => {
+    done = true;
+    letGo?.();
     removeEventListener('hashchange', leave);
+    removeEventListener('beforeunload', warn);
     watch.disconnect();
     dlg.close();
     dlg.remove();
     document.getElementById('pestart')?.focus();
   };
+  const warn = e => {
+    if (!dirty()) return;
+    e.preventDefault();
+    e.returnValue = '';
+  };
   const leave = () => {
+    if (done) return;
     if (!dirty()) return close();
     $('.pb-ask').hidden = false;
     $('[data-do="saveclose"]').focus();
@@ -472,10 +523,14 @@ function build({ d: start, u, link, esc, toast, save }) {
   const DO = {
     close: leave,
     discard: close,
-    stay: () => ($('.pb-ask').hidden = true),
+    stay: () => {
+      $('.pb-ask').hidden = true;
+      hold();
+    },
     saveclose: async () => {
       $('.pb-ask').hidden = true;
-      if (await keep()) close();
+      hold();
+      if (await keep()) leave();
     },
     save: keep,
     undo: () => step(past, next),
@@ -539,6 +594,8 @@ function build({ d: start, u, link, esc, toast, save }) {
     if (!el) return sel >= 0 ? select(-1) : undefined;
     e.preventDefault();
     if (+el.dataset.n !== sel) select(+el.dataset.n, { x: e.clientX, y: e.clientY });
+    else if (d.blocks[sel].t === 'link' && !d.blocks[sel].text && words(el).contains(e.target))
+      getSelection().selectAllChildren(words(el));
   });
 
   const most = () => WORDS[d.blocks[sel].t];
@@ -570,7 +627,16 @@ function build({ d: start, u, link, esc, toast, save }) {
     if (!t && w.textContent) w.textContent = '';
     if (!t) w.dataset.ph = PIECES[d.blocks[sel].t];
     piece({ text: d.blocks[sel].t === 'text' ? t : t.replace(/\n/g, ' ') }, 'text');
+    const f = side.querySelector('[data-f="text"]');
+    if (f) f.value = d.blocks[sel].text;
     state();
+  });
+  see.addEventListener('compositionend', e => {
+    const w = e.target;
+    if (sel < 0 || w.textContent.length <= most()) return;
+    w.textContent = w.textContent.slice(0, most());
+    caret(w);
+    w.dispatchEvent(new InputEvent('input', { bubbles: true }));
   });
   side.addEventListener('input', e => {
     const i = e.target,
@@ -584,22 +650,37 @@ function build({ d: start, u, link, esc, toast, save }) {
     draw();
   });
   dlg.addEventListener('focusout', () => (last = ''));
-  dlg.addEventListener('cancel', e => {
-    e.preventDefault();
-    if (sel >= 0) select(-1);
+  const back = () => {
+    if (letGo) letGo();
+    else if (!$('.pb-ask').hidden) DO.stay();
+    else if (sel >= 0) select(-1);
     else leave();
+  };
+  dlg.addEventListener('cancel', e => {
+    if (e.target !== dlg) return;
+    e.preventDefault();
+    back();
+  });
+  dlg.addEventListener('close', () => {
+    if (done) return;
+    if (dirty()) dlg.showModal();
+    leave();
   });
   dlg.addEventListener('keydown', e => {
     e.stopPropagation();
     const k = e.key.toLowerCase(),
       typing = e.target.closest('input, [contenteditable]');
+    if (e.key === 'Escape' && !e.isComposing) {
+      e.preventDefault();
+      return back();
+    }
     if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'y') && !e.target.closest('input')) {
       e.preventDefault();
       return k === 'y' || e.shiftKey ? DO.redo() : DO.undo();
     }
     if ((e.ctrlKey || e.metaKey) && k === 's') {
       e.preventDefault();
-      if (dirty()) keep();
+      keep();
       return;
     }
     const t = e.target.closest('[data-tab]'),
@@ -644,15 +725,23 @@ function build({ d: start, u, link, esc, toast, save }) {
     const aim = () => {
       const s = stage.getBoundingClientRect(),
         all = d.blocks.map((_, n) => at(n).getBoundingClientRect()),
-        half = r => r.width < see.querySelector('.pl-col').clientWidth * 0.7;
-      let n = all.findIndex(
-        r =>
-          y < r.top ||
-          (y <= r.bottom && (half(r) ? x < r.left + r.width / 2 : y < r.top + r.height / 2)),
-      );
-      if (n < 0) n = all.length;
-      const r = all[Math.min(n, all.length - 1)],
-        beside = n < all.length && half(r) && y >= r.top;
+        half = r => r.width < see.querySelector('.pl-col').clientWidth * 0.7,
+        [one, two] = [...see.querySelectorAll('.pl-col')].map(c => c.getBoundingClientRect());
+      let list = all.map((_, n) => n);
+      if (two && two.left > one.left + 9 && list.length > 1)
+        list = list.filter(n => d.blocks[n].t !== 'form');
+      const i = list.findIndex(
+          n =>
+            y < all[n].top ||
+            (y <= all[n].bottom &&
+              (half(all[n])
+                ? x < all[n].left + all[n].width / 2
+                : y < all[n].top + all[n].height / 2)),
+        ),
+        end = i < 0,
+        n = end ? list.at(-1) + 1 : list[i],
+        r = all[end ? n - 1 : n],
+        beside = !end && half(r) && y >= r.top;
       drop.hidden = false;
       Object.assign(
         drop.style,
@@ -665,7 +754,7 @@ function build({ d: start, u, link, esc, toast, save }) {
             }
           : {
               left: `${r.left - s.left}px`,
-              top: `${(n < all.length ? r.top - 9 : r.bottom + 6) - s.top + stage.scrollTop}px`,
+              top: `${(!end ? r.top - 9 : r.bottom + 6) - s.top + stage.scrollTop}px`,
               width: `${r.width}px`,
               height: '3px',
             },
@@ -687,6 +776,7 @@ function build({ d: start, u, link, esc, toast, save }) {
       aim();
     };
     const end = m => {
+      letGo = null;
       cancelAnimationFrame(run);
       g.removeEventListener('pointermove', go);
       g.removeEventListener('pointerup', end);
@@ -695,14 +785,21 @@ function build({ d: start, u, link, esc, toast, save }) {
       at(from)?.classList.remove('pb-lift');
       if (m.type === 'pointerup') move(from, to);
     };
+    letGo = () => end({ type: 'pointercancel' });
     g.addEventListener('pointermove', go);
     g.addEventListener('pointerup', end);
     g.addEventListener('pointercancel', end);
   });
-  const watch = new ResizeObserver(place);
+  const watch = new ResizeObserver(() => {
+    if (document.activeElement.isContentEditable && see.contains(document.activeElement))
+      at(sel)?.scrollIntoView({ block: 'nearest' });
+    place();
+  });
+  stage.addEventListener('scroll', () => letGo || place(), { passive: true });
   watch.observe(stage);
   watch.observe(see);
   addEventListener('hashchange', leave);
+  addEventListener('beforeunload', warn);
   draw();
   panel();
   state();

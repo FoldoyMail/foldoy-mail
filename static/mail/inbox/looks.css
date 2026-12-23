@@ -6081,3 +6081,1529 @@ body.locked .lockst .way .acts {
     display: none;
   }
 }
+
+:root[data-look='b'] .app[data-view='settings'] {
+  --st-box: #181818;
+  --st-edge: rgba(255, 255, 255, 0.075);
+  --st-rule: rgba(255, 255, 255, 0.065);
+  --st-in: #121212;
+  --st-in-edge: rgba(255, 255, 255, 0.13);
+  --st-track: #333336;
+  --st-pad: 16px;
+  --st-fields: min(380px, 60%);
+  --ctl: #292929;
+  --ctl-hover: #333333;
+  --ctl-press: #3b3b3b;
+}
+:root[data-look='b'][data-theme-pick='black'] .app[data-view='settings'] {
+  --st-box: #0e0e0e;
+  --st-edge: rgba(255, 255, 255, 0.11);
+  --st-rule: rgba(255, 255, 255, 0.09);
+  --st-in: #000000;
+  --st-in-edge: rgba(255, 255, 255, 0.17);
+  --ctl: #232323;
+  --ctl-hover: #2d2d2d;
+  --ctl-press: #353535;
+}
+:root[data-look='b'][data-theme='light'] .app[data-view='settings'] {
+  --st-box: #ffffff;
+  --st-edge: rgba(0, 0, 0, 0.1);
+  --st-rule: rgba(0, 0, 0, 0.075);
+  --st-in: #ffffff;
+  --st-in-edge: rgba(0, 0, 0, 0.2);
+  --st-track: #e1e1e4;
+  --ctl: #ededef;
+  --ctl-hover: #e1e1e4;
+  --ctl-press: #d7d7db;
+}
+
+:root[data-look='b'] .app[data-view='settings'] .in.set {
+  display: block;
+  width: min(720px, 100%);
+  max-width: none;
+  margin: 0 auto;
+  padding: 48px 0 72px;
+  font-size: 14px;
+  line-height: 20px;
+}
+:root[data-look='b'] .app[data-view='settings'] .sph {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+:root[data-look='b'] .app[data-view='settings'] .sph h1 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  outline: none;
+}
+:root[data-look='b'] .app[data-view='settings'] .sph > .back {
+  display: none;
+}
+:root[data-look='b'] .app[data-view='settings'] .set section {
+  margin: 40px 0 0;
+}
+:root[data-look='b'] .app[data-view='settings'] .set .sph + section {
+  margin-top: 28px;
+}
+:root[data-look='b'] .app[data-view='settings'] .sh {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 22px;
+  margin-bottom: 12px;
+}
+:root[data-look='b'] .app[data-view='settings'] .sh:has(.pill) {
+  align-items: center;
+}
+:root[data-look='b'] .app[data-view='settings'] .sh h2 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+  letter-spacing: 0;
+  outline: none;
+}
+:root[data-look='b'] .app[data-view='settings'] .sh p {
+  max-width: 540px;
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+:root[data-look='b'] .app[data-view='settings'] .sh > .pill {
+  flex: none;
+}
+:root[data-look='b'][data-theme='light'] .app[data-view='settings'] .sh > .pill.line {
+  background: #e4e4e7;
+}
+:root[data-look='b'][data-theme='light'] .app[data-view='settings'] .sh > .pill.line:hover {
+  background: #dadade;
+}
+:root[data-look='b'] .app[data-view='settings'] .set :is(h2, b)[tabindex] {
+  outline: none;
+  scroll-margin-top: 48px;
+}
+:root[data-look='b'] .app[data-view='settings'] .held-line {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-2);
+}
+
+:root[data-look='b'] .app[data-view='settings'] .bx {
+  border-radius: 10px;
+  background: var(--st-box);
+  box-shadow: inset 0 0 0 1px var(--st-edge);
+}
+:root[data-look='b'] .app[data-view='settings'] .sl {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:root[data-look='b'] .app[data-view='settings'] .r {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-height: 52px;
+  padding: 10px var(--st-pad);
+}
+:root[data-look='b']
+  .app[data-view='settings']
+  :is(
+    .sl > li + li,
+    .bx > * + .sl > li:first-child,
+    .bx > * + .dt,
+    .dt + .dt,
+    .bx > .psum-pick
+  )::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: var(--st-pad);
+  right: var(--st-pad);
+  height: 1px;
+  background: var(--st-rule);
+}
+:root[data-look='b'] .app[data-view='settings'] .sl > li {
+  position: relative;
+}
+:root[data-look='b'] .app[data-view='settings'] .r > .t,
+:root[data-look='b'] .app[data-view='settings'] .r > a > .t {
+  flex: 1;
+  min-width: 0;
+}
+:root[data-look='b'] .app[data-view='settings'] .t > b {
+  display: block;
+  font-weight: 500;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+:root[data-look='b'] .app[data-view='settings'] .r .t > p {
+  max-width: 500px;
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-2);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+:root[data-look='b'] .app[data-view='settings'] .v {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: none;
+  max-width: 62%;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+:root[data-look='b'] .app[data-view='settings'] .v > .x {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:root[data-look='b'] .app[data-view='settings'] .v > .x + * {
+  margin-left: 4px;
+}
+:root[data-look='b'] .app[data-view='settings'] .v b {
+  font-weight: 400;
+}
+:root[data-look='b'] .app[data-view='settings'] .v .warn {
+  color: var(--warn);
+}
+:root[data-look='b']
+  .app[data-view='settings']
+  .r:not(:has(> .t > p))
+  > .v
+  > .pill.ghost:last-child {
+  margin-right: 0;
+}
+:root[data-look='b'] .app[data-view='settings'] .r.lk {
+  padding: 0;
+}
+:root[data-look='b'] .app[data-view='settings'] .r.lk > a {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 10px var(--st-pad);
+  color: inherit;
+  text-decoration: none;
+}
+:root[data-look='b'] .app[data-view='settings'] .chev {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  margin-right: -4px;
+  color: var(--ink-2);
+  transition: transform 0.15s;
+}
+:root[data-look='b']
+  .app[data-view='settings']
+  :is([aria-expanded='true'], details[open] > summary)
+  .chev {
+  transform: rotate(90deg);
+}
+:root[data-look='b'] .app[data-view='settings'] .fi {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-right: -6px;
+  color: var(--ink-2);
+}
+:root[data-look='b'] .app[data-view='settings'] .r.dv {
+  padding-left: calc(var(--st-pad) + var(--d, 0) * 26px);
+}
+:root[data-look='b'] .app[data-view='settings'] .r.all {
+  justify-content: flex-start;
+  min-height: 48px;
+  padding: 8px 4px;
+}
+:root[data-look='b'] .app[data-view='settings'] .bx + .bx {
+  margin-top: 12px;
+}
+:root[data-look='b'] .app[data-view='settings'] :is(.sf, .r, .dti) p a:not(.pill) {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--ink-3, var(--ink-2));
+}
+:root[data-look='b'] .app[data-view='settings'] .r.note {
+  min-height: 0;
+  margin: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  padding: 12px var(--st-pad);
+}
+:root[data-look='b'] .app[data-view='settings'] .r.note p {
+  margin: 0;
+  max-width: 560px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-2);
+}
+:root[data-look='b'] .app[data-view='settings'] .r.rmnote {
+  padding-top: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+:root[data-look='b'] .app[data-view='settings'] .r.rmnote::before {
+  display: none;
+}
+:root[data-look='b'] .app[data-view='settings'] .r.rmnote p {
+  color: var(--warn);
+}
+:root[data-look='b'] .app[data-view='settings'] .r.stack:has(> .t > p):has(> .v > .x) {
+  flex-wrap: wrap;
+  row-gap: 10px;
+}
+:root[data-look='b'] .app[data-view='settings'] .r.stack:has(> .t > p):has(> .v > .x) > .t {
+  flex: 1 1 100%;
+}
+:root[data-look='b'] .app[data-view='settings'] .r.stack:has(> .t > p):has(> .v > .x) > .v {
+  flex: 1 1 100%;
+  max-width: none;
+}
+:root[data-look='b'] .app[data-view='settings'] .r.stack:has(> .t > p) > .v > .x {
+  flex: 1;
+}
+:root[data-look='b'] .app[data-view='settings'] .dsteps .t.u-mt8,
+:root[data-look='b'] .app[data-view='settings'] .t.u-mt8 {
+  margin-top: 12px;
+}
+:root[data-look='b'] .app[data-view='settings'] .limit.wall {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+:root[data-look='b'] .app[data-view='settings'] .limit.wall :is(p, .pill) {
+  margin: 0;
+}
+:root[data-look='b'] .app[data-view='settings'] .kv2 > .v {
+  color: var(--ink-2);
+}
+:root[data-look='b'] .app[data-view='settings'] .tagx {
+  margin-left: 8px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
+:root[data-look='b'] .app[data-view='settings'] .r.cols {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 14px var(--st-pad) 16px;
+}
+:root[data-look='b'] .app[data-view='settings'] .ln {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+:root[data-look='b'] .app[data-view='settings'] .ln b {
+  font-weight: 500;
+}
+:root[data-look='b'] .app[data-view='settings'] .ln .x {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+:root[data-look='b'] .app[data-view='settings'] .cols .bar {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--st-track);
+  overflow: hidden;
+}
+:root[data-look='b'] .app[data-view='settings'] .cols .bar i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--ink);
+}
+:root[data-look='b'] .app[data-view='settings'] .cols.full .x {
+  color: var(--warn);
+}
+:root[data-look='b'] .app[data-view='settings'] .cols.full .bar i {
+  background: var(--warn);
+}
+
+:root[data-look='b'] .app[data-view='settings'] .set .pill {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+:root[data-look='b'] .app[data-view='settings'] .set .pill:is(.line, .danger) {
+  background: var(--ctl);
+}
+:root[data-look='b'] .app[data-view='settings'] .set .pill:is(.line, .danger):hover:not(:disabled) {
+  background: var(--ctl-hover);
+}
+:root[data-look='b'] .app[data-view='settings'] .set .pill.light {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+:root[data-look='b'] .app[data-view='settings'] .set .pill.light:hover:not(:disabled) {
+  background: var(--accent-hi);
+}
+:root[data-look='b'] .app[data-view='settings'] .set .pill.ghost {
+  background: none;
+  color: var(--ink-2);
+}
+:root[data-look='b'] .app[data-view='settings'] .set .pill.ghost:hover:not(:disabled) {
+  background: var(--ctl);
+  color: var(--ink);
+}
+:root[data-look='b'] .app[data-view='settings'] .set .pill.danger {
+  color: var(--warn);
+}
+:root[data-look='b'] .app[data-view='settings'] .set .field,
+:root[data-look='b'] .app[data-view='settings'] .set :is(.sigta, .keybox),
+:root[data-look='b'] .app[data-view='settings'] .set .pick-field {
+  border-radius: 8px;
+  background: var(--st-in);
+  box-shadow: inset 0 0 0 1px var(--st-in-edge);
+}
+:root[data-look='b'] .app[data-view='settings'] .set .field {
+  width: 100%;
+  max-width: none;
+  height: 36px;
+  margin: 0;
+}
+:root[data-look='b'] .app[data-view='settings'] .set .field > input {
+  height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+:root[data-look='b'] .app[data-view='settings'] .set :is(.sigta, .keybox) {
+  display: block;
+  width: 100%;
+  min-height: 84px;
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 14px;
+  line-height: 20px;
+  resize: vertical;
+}
+:root[data-look='b']
+  .app[data-view='settings']
+  .set
+  :is(.field:focus-within, .sigta:focus, .keybox:focus) {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+:root[data-look='b'] .app[data-view='settings'] .set .field:has([aria-invalid='true']) {
+  box-shadow: inset 0 0 0 1px var(--warn);
+}
+:root[data-look='b'] .app[data-view='settings'] .set input[type='date'] {
+  width: 100%;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+}
+:root[data-look='b'] .app[data-view='settings'] .sel {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+:root[data-look='b'] .app[data-view='settings'] .sel select {
+  appearance: none;
+  width: 100%;
+  height: 32px;
+  padding: 0 32px 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ctl);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+:root[data-look='b'] .app[data-view='settings'] .sel select:hover {
+  background: var(--ctl-hover);
+}
+:root[data-look='b'] .app[data-view='settings'] .sel.wide select {
+  height: 36px;
+  font-size: 14px;
+  font-weight: 400;
+}
+:root[data-look='b'] .app[data-view='settings'] .sel option {
+  background: var(--pop);
+  color: var(--ink);
+}
+:root[data-look='b'] .app[data-view='settings'] .sel .i {
+  position: absolute;
+  right: 10px;
+  width: 14px;
+  height: 14px;
+  color: var(--ink-2);
+  pointer-events: none;
+}
+:root[data-look='b'] .app[data-view='settings'] .seg {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--st-in);
+  box-shadow: inset 0 0 0 1px var(--st-in-edge);
+}
+:root[data-look='b'] .app[data-view='settings'] .seg button {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 6px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+:root[data-look='b'] .app[data-view='settings'] .seg button[aria-checked='true'] {
+  background: var(--ctl);
+  color: var(--ink);
+}
+:root[data-look='b']
+  .app[data-view='settings']
+  .set
+  :is(button, a, select, summary, .swatch):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+:root[data-look='b'] .app[data-view='settings'] .set .sw {
+  flex: none;
+}
+
+:root[data-look='b'] .app[data-view='settings'] .sf {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--st-fields);
+  column-gap: 20px;
+  row-gap: 12px;
+  align-items: start;
+  margin: 0;
+  padding: 6px var(--st-pad) 18px;
+}
+:root[data-look='b'] .app[data-view='settings'] .bx > .sf:first-child,
+:root[data-look='b'] .app[data-view='settings'] .bx > ul > li:first-child > .sf:first-child {
+  padding-top: 16px;
+}
+:root[data-look='b'] .app[data-view='settings'] .sf > .label > span {
+  margin-left: 4px;
+  opacity: 0.75;
+}
+:root[data-look='b'] .app[data-view='settings'] .sf > * {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+:root[data-look='b'] .app[data-view='settings'] .sf > .label {
+  grid-column: 1;
+  padding-top: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+:root[data-look='b'] .app[data-view='settings'] .sf > :is(.field, .fcol, .sel, .acts, .say, .hint) {
+  grid-column: 2;
+}
+:root[data-look='b'] .app[data-view='settings'] .sf > .field.port {
+  width: 96px;
+}
+:root[data-look='b'] .app[data-view='settings'] .sf .t {
+  max-width: 560px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+:root[data-look='b'] .app[data-view='settings'] .sf .t b {
+  display: inline;
+  font-weight: 500;
+  color: var(--ink);
+}
+:root[data-look='b'] .app[data-view='settings'] .sf .hint {
+  margin: -4px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-2);
+}
+:root[data-look='b'] .app[data-view='settings'] .sf .say {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+}
+:root[data-look='b'] .app[data-view='settings'] .sf .say:empty {
+  display: none;
+}
+:root[data-look='b'] .app[data-view='settings'] .sf .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 0;
+}
+:root[data-look='b'] .app[data-view='settings'] .sf .acts[hidden] {
+  display: none;
+}
+:root[data-look='b'] .app[data-view='settings'] .sf.sigf {
+  padding-top: 14px;
+}
+:root[data-look='b'] .app[data-view='settings'] .sf.sigf > .label {
+  font-weight: 500;
+  color: var(--ink);
+}
+:root[data-look='b'] .app[data-view='settings'] .sf.on2 {
+  row-gap: 10px;
+}
+:root[data-look='b'] .app[data-view='settings'] .sf.on {
+  display: block;
+  padding: 14px var(--st-pad) 18px;
+}
+:root[data-look='b'] .app[data-view='settings'] .bx > * + .sf.on {
+  padding-top: 6px;
+}
+:root[data-look='b'] .app[data-view='settings'] .sf.on > * + * {
+  margin-top: 12px;
+}
+:root[data-look='b'] .app[data-view='settings'] .sf.on .acts {
+  margin-top: 16px;
+}
+:root[data-look='b'] .app[data-view='settings'] .sf.on .label {
+  margin: 12px 0 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+}
+:root[data-look='b'] .app[data-view='settings'] .sf.on .field {
+  max-width: 380px;
+}
+:root[data-look='b'] .app[data-view='settings'] .sf.on .field.code6 {
+  max-width: 160px;
+}
+:root[data-look='b'] .app[data-view='settings'] .sf.on .say {
+  margin-top: 10px;
+}
+:root[data-look='b'] .app[data-view='settings'] .set :is(.kc, .rcode, .codes) {
+  max-width: none;
+  margin: 12px 0 0;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: var(--st-in);
+  box-shadow: inset 0 0 0 1px var(--st-in-edge);
+  font-size: 16px;
+  line-height: 26px;
+  font-weight: 500;
+  color: var(--ink);
+  text-align: left;
+}
+:root[data-look='b'] .app[data-view='settings'] .set .step {
+  padding: 14px 0;
+  box-shadow: none;
+}
+:root[data-look='b'] .app[data-view='settings'] .set .step + .step {
+  border-top: 1px solid var(--st-rule);
+  box-shadow: none;
+}
+:root[data-look='b'] .app[data-view='settings'] .set .step:first-child {
+  padding-top: 0;
+}
+:root[data-look='b'] .app[data-view='settings'] .set .step:last-child {
+  padding-bottom: 0;
+}
+:root[data-look='b'] .app[data-view='settings'] .sf.on > .step + .step {
+  margin-top: 0;
+}
+:root[data-look='b'] .app[data-view='settings'] .set .step .n {
+  background: none;
+  box-shadow: none;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+:root[data-look='b'] .app[data-view='settings'] .set .step .hint {
+  margin-top: 6px;
+}
+:root[data-look='b'] .app[data-view='settings'] .set .step h4 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+:root[data-look='b'] .app[data-view='settings'] .set .howto {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--ink-2);
+}
+:root[data-look='b'] .app[data-view='settings'] .set .howto b {
+  font-weight: 500;
+  color: var(--ink);
+}
+:root[data-look='b'] .app[data-view='settings'] .dt {
+  position: relative;
+}
+:root[data-look='b'] .app[data-view='settings'] .dt > summary {
+  list-style: none;
+  cursor: pointer;
+}
+:root[data-look='b'] .app[data-view='settings'] .bx > :first-child > li:first-child > a,
+:root[data-look='b'] .app[data-view='settings'] .bx > .dt:first-child > summary {
+  border-radius: 10px 10px 0 0;
+}
+:root[data-look='b'] .app[data-view='settings'] .bx > :last-child > li:last-child > a,
+:root[data-look='b'] .app[data-view='settings'] .bx > .dt:last-child:not([open]) > summary {
+  border-bottom-right-radius: 10px;
+  border-bottom-left-radius: 10px;
+}
+:root[data-look='b'] .app[data-view='settings'] .dt > summary::-webkit-details-marker {
+  display: none;
+}
+:root[data-look='b'] .app[data-view='settings'] .dti > .howto {
+  max-width: 580px;
+  padding: 0 var(--st-pad) 16px calc(var(--st-pad) + 20px);
+}
+:root[data-look='b'] .app[data-view='settings'] .dti > .sl {
+  padding-bottom: 6px;
+}
+
+:root[data-look='b'] .app[data-view='settings'] .nm > .v {
+  flex: 0 0 var(--st-fields);
+  max-width: none;
+}
+:root[data-look='b'] .app[data-view='settings'] .dname {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+:root[data-look='b'] .app[data-view='settings'] .dname .field {
+  flex: 1;
+}
+:root[data-look='b'] .app[data-view='settings'] .dname .pill {
+  height: 36px;
+}
+
+:root[data-look='b'] .app[data-view='settings'] .pg {
+  display: grid;
+  grid-template-columns: 164px minmax(0, 1fr);
+  overflow: hidden;
+}
+:root[data-look='b'] .app[data-view='settings'] .pg > .pgr {
+  grid-area: 1 / 2;
+}
+:root[data-look='b'] .app[data-view='settings'] .pg > .pgr > .sl > li {
+  padding-left: 4px;
+}
+:root[data-look='b'] .app[data-view='settings'] .pg > .pgr > .sl > li::before {
+  left: 4px;
+}
+:root[data-look='b'] .app[data-view='settings'] .pg > .pgr > .sf {
+  grid-template-columns: minmax(0, 1fr) 280px;
+  padding-left: 4px;
+}
+:root[data-look='b'] .app[data-view='settings'] #pageedit,
+:root[data-look='b'] .app[data-view='settings'] #pageedit > .pe {
+  display: contents;
+}
+:root[data-look='b'] .app[data-view='settings'] .pe-frame {
+  position: relative;
+  grid-area: 1 / 1 / 3 / 2;
+  align-self: start;
+  width: 132px;
+  max-width: none;
+  height: 176px;
+  margin: 16px;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--st-in-edge);
+}
+:root[data-look='b'] .app[data-view='settings'] .pe-frame > .pl {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 388px;
+  height: 518px;
+  min-height: 0;
+  overflow: hidden;
+  transform: scale(0.3403);
+  transform-origin: 0 0;
+}
+:root[data-look='b'] .app[data-view='settings'] .pe > .acts {
+  position: relative;
+  grid-area: 2 / 2;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px var(--st-pad) 12px 4px;
+}
+:root[data-look='b'] .app[data-view='settings'] .pe > .acts > .pill.light {
+  background: var(--ctl);
+  color: var(--ink);
+  font-weight: 500;
+}
+:root[data-look='b'] .app[data-view='settings'] .pe > .acts > .pill.light:hover:not(:disabled) {
+  background: var(--ctl-hover);
+}
+:root[data-look='b'] .app[data-view='settings'] .pe > .acts::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 4px;
+  right: var(--st-pad);
+  height: 1px;
+  background: var(--st-rule);
+}
+
+:root[data-look='b'] .app[data-view='settings'] .set .psum-box {
+  padding: 16px;
+  border-radius: 10px;
+  background: var(--st-box);
+  box-shadow: inset 0 0 0 1px var(--st-edge);
+}
+:root[data-look='b'] .app[data-view='settings'] .set .psum-name {
+  margin: 0;
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+:root[data-look='b'] .app[data-view='settings'] .set .psum-tag {
+  margin-left: 8px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--ink-2);
+}
+:root[data-look='b'] .app[data-view='settings'] .set .psum-warn .psum-tag {
+  color: var(--warn);
+}
+:root[data-look='b'] .app[data-view='settings'] .set :is(.psum-terms, .psum-when, .psum-note) {
+  max-width: 560px;
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--ink-2);
+}
+:root[data-look='b'] .app[data-view='settings'] .set .psum-when {
+  font-weight: 400;
+}
+:root[data-look='b'] .app[data-view='settings'] .set .psum-name + p {
+  margin-top: 4px;
+}
+:root[data-look='b'] .app[data-view='settings'] .set .psum-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 0;
+}
+:root[data-look='b'] .app[data-view='settings'] .set :is(.psum-ask, .psum-pick) {
+  margin: 16px 0 0;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--st-rule);
+  background: none;
+  box-shadow: none;
+}
+
+:root[data-look='b'] .app[data-view='settings'] .r.stack .grow {
+  color: var(--ink-2);
+}
+:root[data-look='b'] .app[data-view='settings'] .v:has(> .x) {
+  flex-wrap: nowrap;
+}
+
+:root[data-look='b'] .app[data-view='settings'] .themes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  padding: 16px;
+}
+:root[data-look='b'] .app[data-view='settings'] .th {
+  padding: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+:root[data-look='b'] .app[data-view='settings'] .th .p {
+  display: block;
+  height: 98px;
+  margin-bottom: 10px;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--st-in-edge);
+}
+:root[data-look='b'] .app[data-view='settings'] .th svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  stroke-width: 1;
+}
+:root[data-look='b'] .app[data-view='settings'] .th .ac {
+  fill: var(--accent);
+}
+:root[data-look='b'] .app[data-view='settings'] .th[aria-checked='true'] {
+  color: var(--ink);
+}
+:root[data-look='b'] .app[data-view='settings'] .th[aria-checked='true'] .p {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+:root[data-look='b'] .app[data-view='settings'] .acc {
+  display: flex;
+  gap: 4px;
+  margin-right: -7px;
+}
+:root[data-look='b'] .app[data-view='settings'] .acc .swatch {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-width: 0;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+}
+:root[data-look='b'] .app[data-view='settings'] .acc .swatch .dot {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border-radius: 50%;
+  box-shadow: none;
+}
+:root[data-look='b'] .app[data-view='settings'] .acc .swatch[aria-checked='true'] .dot {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+@media (hover: hover), (min-width: 1024px) {
+  :root[data-look='b'] .app[data-view='settings'] .list {
+    grid-column: 2 / -1;
+    margin: 0;
+    background: none;
+    box-shadow: none;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .list > :not(.search) {
+    display: none;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .pane {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    z-index: 2;
+    margin: 0;
+    padding: 0 32px;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    scrollbar-gutter: stable;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r.lk > a:hover,
+  :root[data-look='b'] .app[data-view='settings'] .dt > summary:hover {
+    background: color-mix(in srgb, var(--ink) 3%, transparent);
+  }
+  .rail .seth {
+    margin: 18px 0 8px;
+    padding: 0 12px;
+    font-size: 15px;
+    line-height: 22px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .rail .sgrp {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .rail .sgrp + .sgrp {
+    margin-top: 12px;
+    padding-top: 12px;
+    box-shadow: inset 0 1px 0 var(--hair);
+  }
+  .rail .nav:empty {
+    display: none;
+  }
+  html[data-rail='min'] .rail .seth {
+    height: 0;
+    margin: 6px 0;
+    overflow: hidden;
+  }
+}
+
+@media (max-width: 1023px) and (hover: none) {
+  :root[data-look='b'] .app[data-view='settings'] {
+    --st-box: #131313;
+    --st-edge: transparent;
+    --st-rule: rgba(255, 255, 255, 0.09);
+    --st-in: #1c1c1c;
+    --st-in-edge: rgba(255, 255, 255, 0.12);
+    --ctl: #262626;
+    --ctl-hover: #2f2f2f;
+    --ctl-press: #363636;
+  }
+  :root[data-look='b'][data-theme='light'] .app[data-view='settings'] {
+    --st-box: #f4f4f5;
+    --st-edge: transparent;
+    --st-rule: rgba(0, 0, 0, 0.09);
+    --st-in: #ffffff;
+    --st-in-edge: rgba(0, 0, 0, 0.16);
+    --ctl: #e3e3e6;
+    --ctl-hover: #d9d9dd;
+    --ctl-press: #cfcfd4;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .in.set {
+    width: 100%;
+    max-width: 720px;
+    padding: 10px 16px calc(48px + env(safe-area-inset-bottom));
+    font-size: 16px;
+    line-height: 22px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .sph {
+    height: 44px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .sph > .back {
+    display: grid;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--st-box);
+    box-shadow: inset 0 0 0 1px var(--hair);
+    color: var(--ink);
+  }
+  :root[data-look='b'] .app[data-view='settings'] .sph h1 {
+    font-size: 22px;
+    line-height: 28px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .set section {
+    margin-top: 32px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .set .sph + section {
+    margin-top: 20px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .sh {
+    padding: 0 16px;
+    margin-bottom: 10px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .sh:has(.pill) {
+    padding-right: 0;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .sh:has(> .pill):has(p) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 4px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .sh:has(> .pill) > div:has(p) {
+    display: contents;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .sh:has(> .pill) > div > p {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .sh:has(p) > .pill {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  :root[data-look='b']
+    .app[data-view='settings']
+    .r:not(.stack, .kv2):has(> .t > p):has(> .v > .pill + .pill)
+    > .v
+    > .pill.ghost:is(:first-child, .x + *) {
+    margin-left: -12px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .sh p {
+    font-size: 14px;
+    line-height: 19px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .bx,
+  :root[data-look='b'] .app[data-view='settings'] .set .psum-box {
+    border-radius: 14px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r {
+    gap: 14px;
+    padding: 12px var(--st-pad);
+  }
+  :root[data-look='b']
+    .app[data-view='settings']
+    :is(.sl > li + li, .bx > * + .sl > li:first-child, .bx > * + .dt, .dt + .dt)::before {
+    right: 0;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r .t > p,
+  :root[data-look='b'] .app[data-view='settings'] .r.note p {
+    font-size: 14px;
+    line-height: 19px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .v {
+    font-size: 15px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r:not(.stack):not(:has(> .t > p)) > .t {
+    flex: 1 1 auto;
+    min-width: 84px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r:not(.stack):not(:has(> .t > p)) > .v {
+    flex: 0 1 auto;
+    max-width: none;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r:has(> .t > p) > .v:has(> .sw:only-child) {
+    align-self: flex-start;
+    padding-top: 1px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r.lk > a {
+    gap: 14px;
+    padding: 12px var(--st-pad);
+  }
+  :root[data-look='b'] .app[data-view='settings'] .set .pill {
+    position: relative;
+    height: 36px;
+    min-height: 36px;
+    padding: 0 14px;
+    border-radius: 10px;
+    font-size: 15px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .set .pill::before {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .set .pill.light {
+    background: var(--ink);
+    color: var(--bg);
+  }
+  :root[data-look='b'] .app[data-view='settings'] .set .field {
+    height: 44px;
+    border-radius: 10px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .set .field > input,
+  :root[data-look='b'] .app[data-view='settings'] .set input[type='date'] {
+    height: 44px;
+    font-size: 16px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .set :is(.sigta, .keybox) {
+    border-radius: 10px;
+    font-size: 16px;
+    line-height: 22px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .sel select,
+  :root[data-look='b'] .app[data-view='settings'] .sel.wide select {
+    height: 44px;
+    border-radius: 10px;
+    font-size: 16px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .sel:not(.wide) select {
+    margin: -4px 0;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .sel.wide {
+    display: flex;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .seg button {
+    height: 40px;
+    font-size: 15px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .sf {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 8px;
+    padding-bottom: 16px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .sf > * {
+    grid-column: 1;
+  }
+  :root[data-look='b']
+    .app[data-view='settings']
+    .sf
+    > :is(.field, .fcol, .sel, .acts, .say, .hint) {
+    grid-column: 1;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .sf > :is(.field, .fcol, .sel) + .label {
+    margin-top: 6px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .sf > .label {
+    padding: 0;
+    font-size: 14px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .sf.sigf > .label {
+    font-size: 16px;
+    line-height: 22px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .sf .t,
+  :root[data-look='b'] .app[data-view='settings'] .sf .hint,
+  :root[data-look='b'] .app[data-view='settings'] .sf .say,
+  :root[data-look='b'] .app[data-view='settings'] .set .howto,
+  :root[data-look='b'] .app[data-view='settings'] .set :is(.psum-terms, .psum-when, .psum-note) {
+    font-size: 14px;
+    line-height: 20px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .sf .hint {
+    margin: 0;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .sf > .acts {
+    margin-top: 10px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .sf > .acts > .pill {
+    flex: 1 1 auto;
+    height: 44px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .sf > .acts > .pill.ghost {
+    background: var(--ctl);
+    color: var(--ink);
+  }
+  :root[data-look='b'] .app[data-view='settings'] .sf.on .field,
+  :root[data-look='b'] .app[data-view='settings'] .sf.on .field.code6 {
+    max-width: none;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .set .step h4 {
+    font-size: 16px;
+    line-height: 22px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r.stack {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r.stack > .t {
+    flex: 1 1 100%;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r.stack > .v {
+    flex: 1 1 100%;
+    max-width: none;
+    justify-content: flex-start;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r.stack > .v > .x {
+    flex: 1;
+  }
+  :root[data-look='b']
+    .app[data-view='settings']
+    .r:not(.stack, .kv2, .dv):has(> .v > .pill + .pill),
+  :root[data-look='b']
+    .app[data-view='settings']
+    .r:not(.stack, .kv2):has(> .v > .x + .pill):has(> .t > p) {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+  :root[data-look='b']
+    .app[data-view='settings']
+    .r:not(.stack, .kv2, .dv):has(> .v > .pill + .pill)
+    > .t,
+  :root[data-look='b']
+    .app[data-view='settings']
+    .r:not(.stack, .kv2):has(> .v > .x + .pill):has(> .t > p)
+    > .t {
+    flex: 1 1 100%;
+  }
+  :root[data-look='b']
+    .app[data-view='settings']
+    .r:not(.stack, .kv2, .dv):has(> .v > .pill + .pill)
+    > .v,
+  :root[data-look='b']
+    .app[data-view='settings']
+    .r:not(.stack, .kv2):has(> .v > .x + .pill):has(> .t > p)
+    > .v {
+    flex: 1 1 100%;
+    max-width: none;
+    justify-content: flex-start;
+  }
+  :root[data-look='b']
+    .app[data-view='settings']
+    .r:not(.stack, .kv2):has(> .v > .x + .pill):has(> .t > p)
+    > .v
+    > .x {
+    flex: 1;
+  }
+  :root[data-look='b']
+    .app[data-view='settings']
+    .r:not(.stack, .kv2):has(> .v > .pill + .pill)
+    > .v {
+    flex-wrap: wrap;
+  }
+  :root[data-look='b']
+    .app[data-view='settings']
+    .r:not(.stack, .kv2):has(> .t > p):has(> .v > .pill + .pill)
+    > .v
+    > .x {
+    flex: 1 1 100%;
+  }
+  :root[data-look='b']
+    .app[data-view='settings']
+    .r.dv:has(> .t > p):has(> .v > .pill + .pill)
+    > .v {
+    flex: 1 1 100%;
+    max-width: none;
+    justify-content: flex-start;
+    padding-left: 28px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r:has(> .v .limit) {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r:has(> .v .limit) > :is(.t, .v) {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .limit.wall {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r:has(> .v > .seg) {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r:has(> .v > .seg) > :is(.t, .v) {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r > .v > .seg {
+    flex: 1;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r.dv:not(.lk) {
+    align-items: flex-start;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r.dv > .fi {
+    margin-top: 2px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r.dv:not(:has(> .t > p)) {
+    align-items: center;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r.dv:not(:has(> .t > p)) > .fi {
+    margin-top: 0;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r.dv:has(> .v > .pill + .pill):has(> .t > p) {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+  :root[data-look='b']
+    .app[data-view='settings']
+    .r.dv:has(> .v > .pill + .pill):has(> .t > p)
+    > .t {
+    flex: 1 1 calc(100% - 40px);
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r.kv2 {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r.kv2 > .v {
+    max-width: none;
+    font-size: 14px;
+    line-height: 19px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .dname .pill {
+    height: 44px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .themes {
+    grid-template-columns: 1fr 1fr;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .th {
+    font-size: 15px;
+    line-height: 20px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .th .p {
+    border-radius: 10px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .accr {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .accr > .t {
+    flex: 1 1 100%;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .accr > .v {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .acc {
+    display: grid;
+    grid-template-columns: repeat(5, 44px);
+    justify-content: space-between;
+    width: calc(100% + 22px);
+    margin: 0 -11px;
+    gap: 4px 0;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .acc .swatch {
+    width: 44px;
+    height: 44px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .acc .swatch .dot {
+    width: 22px;
+    height: 22px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .pg {
+    grid-template-columns: 164px minmax(0, 1fr);
+  }
+  :root[data-look='b'] .app[data-view='settings'] .pg > .pgr {
+    grid-area: 1 / 1 / 2 / 3;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .pg > .pgr > .sl > li {
+    padding-left: var(--st-pad);
+  }
+  :root[data-look='b'] .app[data-view='settings'] .pg > .pgr > .sl > li::before {
+    left: var(--st-pad);
+  }
+  :root[data-look='b'] .app[data-view='settings'] .pg > .pgr > .sf {
+    grid-template-columns: minmax(0, 1fr);
+    padding-left: var(--st-pad);
+  }
+  :root[data-look='b'] .app[data-view='settings'] .pe-frame {
+    grid-area: 2 / 1;
+    margin: 16px 0 16px 16px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .pe > .acts {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 16px 16px 16px 0;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .pe > .acts::before {
+    left: -148px;
+    right: 0;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .pe > .acts > .pill {
+    width: 100%;
+  }
+
+  :root[data-look='b'] .app[data-view='settings'] .srows {
+    padding: 8px 16px calc(32px + env(safe-area-inset-bottom));
+  }
+  :root[data-look='b'] .app[data-view='settings'] .srows .eg {
+    border-radius: 14px;
+    background: var(--st-box);
+    overflow: hidden;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .srows .eg + .eg {
+    margin-top: 16px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .srows .row.srow {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    height: auto;
+    min-height: 52px;
+    margin: 0;
+    padding: 0 16px;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .srows .row.srow + .row.srow::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50px;
+    right: 0;
+    height: 1px;
+    background: var(--st-rule);
+    opacity: 1;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .srows .row.srow::after {
+    display: none;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .srows .row.srow:active {
+    background: var(--ctl);
+  }
+  :root[data-look='b'] .app[data-view='settings'] .srows .fi {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .srows :is(.fi, .chev) {
+    opacity: 1;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .lh h1 {
+    font-size: 22px;
+    line-height: 28px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .srows .from {
+    flex: none;
+    font-size: 16px;
+    line-height: 22px;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--ink);
+  }
+  :root[data-look='b'] .app[data-view='settings'] .srows .x {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 15px;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .srows .chev {
+    margin: 0 -4px 0 -6px;
+  }
+}
+@media (max-width: 340px) and (hover: none) {
+  :root[data-look='b'] .app[data-view='settings'] .r:not(.dv):has(> .t > p):has(> .v > .pill) {
+    flex-wrap: wrap;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r.dv {
+    gap: 12px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r:not(.dv):has(> .v > .x > .long) {
+    flex-wrap: wrap;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r:not(.dv):has(> .v > .x > .long) > .t {
+    flex: 1 1 100%;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r:not(.dv):has(> .v > .x > .long) > .v {
+    flex: 1 1 100%;
+    max-width: none;
+    justify-content: space-between;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r:not(.dv):has(> .v > .x > .long) > .v > .x {
+    text-align: left;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .sh h2 {
+    white-space: nowrap;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .sh > .pill {
+    padding-inline: 10px;
+    font-size: 14px;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .srows .x {
+    display: none;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .srows .chev {
+    margin-left: auto;
+  }
+  :root[data-look='b'] .app[data-view='settings'] .r:not(.dv):has(> .t > p):has(> .v > .pill) > .t {
+    flex: 1 1 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-look='b'] .app[data-view='settings'] .chev {
+    transition: none;
+  }
+}

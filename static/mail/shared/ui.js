@@ -52,6 +52,12 @@ const P = {
   sent: '<path d="M3 10l14-6-5 13-2.5-5.5L3 10z"/><path d="M9.5 11.5L17 4"/>',
   junk: '<circle cx="10" cy="10" r="6.5"/><path d="M5.5 14.5l9-9"/>',
   at: '<circle cx="10" cy="10" r="3"/><path d="M13 10v1.2a2.3 2.3 0 004.5 0V10A7.5 7.5 0 1014 16"/>',
+  page: '<rect x="3.5" y="4" width="13" height="12" rx="1.8"/><path d="M3.5 7.4h13M6.8 10.6h6.4M6.8 13.2h3.4"/>',
+  person: '<circle cx="10" cy="7" r="3"/><path d="M4.5 16.5a5.5 5.5 0 0111 0"/>',
+  half: '<circle cx="10" cy="10" r="6.5"/><path d="M10 3.5v13a6.5 6.5 0 000-13z" fill="currentColor"/>',
+  laptop: '<rect x="4" y="4.5" width="12" height="8.5" rx="1.2"/><path d="M2.5 15.7h15"/>',
+  phone: '<rect x="6" y="2.8" width="8" height="14.4" rx="1.8"/><path d="M9.2 14.8h1.6"/>',
+  chevd: '<path d="M6 8l4 4 4-4"/>',
   gear: '<circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"/>',
   key: '<circle cx="7" cy="12.5" r="3.5"/><path d="M9.5 10L16 3.5M13.5 6l2 2M12 7.5l1.5 1.5"/>',
   out: '<path d="M8 4H5a1 1 0 00-1 1v10a1 1 0 001 1h3M12 6.5L15.5 10 12 13.5M15.5 10H8"/>',
@@ -210,7 +216,7 @@ export function picker(
     onPreview = () => {},
   } = {},
 ) {
-  const id = 'p' + Math.random().toString(36).slice(2, 7);
+  const id = 'p' + (host.id || Math.random().toString(36).slice(2, 7));
   host.innerHTML = `
     <div class="field pick-field">
       <input id="${id}" name="name" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" placeholder="${esc(placeholder)}" value="${esc(name)}" aria-label="${esc(label)}">
