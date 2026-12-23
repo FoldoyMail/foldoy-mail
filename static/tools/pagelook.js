@@ -101,11 +101,11 @@ const look = d => ({
 });
 const desk = d => look({ hold: 'form', align: 'center', panel: '#ffffff', ...d });
 export const LOOKS = [
-  ['Plain', desk({ bg: '#f3f3f2', bg2: '#e3e3e1', accent: '#151515', ink: '#151515' })],
   [
     'Dark',
     desk({ bg: '#0e0f10', bg2: '#1d1f21', accent: '#f2f2f0', ink: '#f2f2f0', panel: '#17181a' }),
   ],
+  ['Plain', desk({ bg: '#f3f3f2', bg2: '#e3e3e1', accent: '#151515', ink: '#151515' })],
   [
     'Chambers',
     desk({
