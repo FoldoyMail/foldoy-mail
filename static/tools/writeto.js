@@ -40,7 +40,12 @@ if (form) {
     e.preventDefault();
     if (send.disabled) return;
     const text = $('wt-text').value.trim(),
-      from = $('wt-from')?.value.trim() || '';
+      [name, topic, from] = ['wt-name', 'wt-topic', 'wt-from'].map(
+        i => $(i)?.value.replace(/\s+/g, ' ').trim() || '',
+      );
+    if (!name && $('wt-name')?.required) return say('Add your name.', $('wt-name'));
+    if (!from && $('wt-from')?.required) return say('Add your email address.', $('wt-from'));
+    if (!topic && $('wt-topic')?.required) return say('Add a subject.', $('wt-topic'));
     if (!text) return say('Write a message first.', $('wt-text'));
     if (from && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(from))
       return say('Check the email address.', $('wt-from'));
@@ -51,7 +56,7 @@ if (form) {
       const armored = await sealToBare(
         {
           subject: 'Message from your page',
-          text: `${text}\n\n${from ? `Answer to: ${from} (not checked by foldoy)` : 'No address was left for an answer.'}\n`,
+          text: `${topic && `Subject: ${topic}\n\n`}${text}\n\n${name && `Name: ${name}\n`}${from ? `Answer to: ${from} (not checked by foldoy)` : 'No address was left for an answer.'}\n`,
         },
         d.key,
       );

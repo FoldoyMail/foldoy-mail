@@ -39,7 +39,12 @@ export const LISTS = {
   shape: [
     ['round', 'Round'],
     ['soft', 'Soft'],
+    ['slight', 'Slight'],
     ['square', 'Square'],
+  ],
+  hold: [
+    ['form', 'The form'],
+    ['page', 'Everything'],
   ],
   card: [
     ['solid', 'Panel'],
@@ -89,11 +94,72 @@ const look = d => ({
   back: 'plain',
   font: 'geist',
   shape: 'soft',
+  hold: 'page',
   card: 'solid',
   align: 'left',
   ...d,
 });
+const desk = d => look({ hold: 'form', align: 'center', panel: '#ffffff', ...d });
 export const LOOKS = [
+  ['Plain', desk({ bg: '#f3f3f2', bg2: '#e3e3e1', accent: '#151515', ink: '#151515' })],
+  [
+    'Dark',
+    desk({ bg: '#0e0f10', bg2: '#1d1f21', accent: '#f2f2f0', ink: '#f2f2f0', panel: '#17181a' }),
+  ],
+  [
+    'Chambers',
+    desk({
+      bg: '#efece3',
+      bg2: '#e0dbcc',
+      accent: '#5a1a2b',
+      ink: '#1c1715',
+      font: 'serif',
+      text: 'geist',
+      shape: 'slight',
+    }),
+  ],
+  [
+    'Clinic',
+    desk({ bg: '#e6f2ee', bg2: '#cfe3dd', accent: '#0c6b62', ink: '#10302c', shape: 'round' }),
+  ],
+  [
+    'Newsroom',
+    desk({
+      bg: '#0e0f10',
+      bg2: '#1d1f21',
+      accent: '#f2f2f0',
+      ink: '#f2f2f0',
+      panel: '#17181a',
+      font: 'serif',
+      text: 'geist',
+      shape: 'square',
+    }),
+  ],
+  [
+    'Forest',
+    desk({
+      bg: '#16382c',
+      bg2: '#1f4a3b',
+      accent: '#c79a4b',
+      panel: '#fdfcf8',
+      font: 'serif',
+      text: 'geist',
+      shape: 'slight',
+    }),
+  ],
+  [
+    'Studio',
+    desk({
+      bg: '#ffffff',
+      bg2: '#ececea',
+      accent: '#c8401f',
+      ink: '#151515',
+      font: 'bricolage',
+      text: 'geist',
+      align: 'left',
+    }),
+  ],
+  ['Harbour', desk({ bg: '#e9edf1', bg2: '#d5dce3', accent: '#1f3a55', ink: '#16222e' })],
   ['Night', look({ bg: '#101010', bg2: '#2a2a2e', accent: '#f5f5f7' })],
   [
     'Paper',
@@ -344,13 +410,23 @@ export const TILES = {
 };
 export const SCALE = { small: 0.6, normal: 1, big: 1.8 };
 export const BLOCKS = {
-  icon: { mark: '', size: 'm', align: '', on: 'tile' },
+  icon: { mark: '', name: '', size: 'm', align: '', on: 'tile' },
   title: { text: '', size: 'm', align: '', font: '', color: '', w: 'full' },
   text: { text: '', size: 'm', align: '', font: '', color: '', w: 'full' },
   link: { text: '', url: '', align: '', w: 'full' },
   line: { kind: 'line', color: '' },
   space: { size: 'm' },
-  form: { ask: '', button: '', thanks: '', mail: 'show', t1: '', t2: '', t3: '' },
+  form: {
+    ask: '',
+    button: '',
+    thanks: '',
+    name: 'hide',
+    mail: 'show',
+    topic: 'hide',
+    t1: '',
+    t2: '',
+    t3: '',
+  },
 };
 export const BLOCK_LISTS = {
   size: ['s', 'm', 'l', 'xl'],
@@ -359,10 +435,13 @@ export const BLOCK_LISTS = {
   w: ['full', 'half'],
   on: ['tile', 'plain'],
   kind: ['line', 'dots', 'wave'],
-  mail: ['show', 'hide'],
+  name: ['hide', 'show', 'need'],
+  mail: ['hide', 'show', 'need'],
+  topic: ['hide', 'show', 'need'],
 };
 export const WORDS = {
   title: 80,
+  name: 60,
   text: 400,
   link: 40,
   ask: 80,
@@ -430,27 +509,32 @@ export function colours(d) {
     acc = rgb(d.accent),
     i = d.ink ? near(rgb(d.ink), ink(bg), [bg]) : ink(bg),
     b2 = near(rgb(d.bg2), bg, [i]);
-  let pn, ni, pf;
+  let pn, ni;
   if (d.panel) {
     pn = rgb(d.panel);
     ni = d.ink ? near(rgb(d.ink), ink(pn), [pn]) : ink(pn);
-    pf = near(ni, pn, [ni], [4, 0]);
   } else {
     ni = i;
     pn = ['solid', 'lift'].includes(d.card || 'solid') ? near(i, bg, [i], [5, 0]) : bg;
-    pf = near(i, bg, [i], [4, 0]);
   }
-  const quiet = [24, 18, 12, 6, 0],
+  const quiet = [34, 28, 24, 18, 12, 6, 0],
     ps = near(bg, i, [bg, b2], quiet),
-    ns = near(pn, ni, [pn, pf], quiet);
+    ns = near(pn, ni, [pn], quiet);
   return Object.fromEntries(
-    Object.entries({ pb: bg, p2: b2, pi: i, ps, pa: acc, pai: ink(acc), pn, ni, ns, pf }).map(
+    Object.entries({ pb: bg, p2: b2, pi: i, ps, pa: acc, pai: ink(acc), pn, ni, ns }).map(
       ([k, v]) => [k, hex(v)],
     ),
   );
 }
 const drawn = v => /\p{So}/u.test(v);
 const icon = d => d.blocks?.find(b => b.t === 'icon')?.mark || '';
+const SAYS = { name: 'Your name', mail: 'Your email', topic: 'Subject', text: 'Message' };
+export function fields(b) {
+  const ask = (...ks) => ks.filter(k => b[k] !== 'hide');
+  return b.name !== 'hide'
+    ? [...ask('name', 'mail', 'topic'), 'text']
+    : [...ask('topic'), 'text', ...ask('mail')];
+}
 export const tileEmoji = d => d.tile || (drawn(icon(d)) ? icon(d) : '\u2728');
 export function tile(d) {
   const k = SCALE[d.dense];
@@ -473,7 +557,7 @@ export function tile(d) {
   ];
 }
 export function own(d, c = colours(d)) {
-  const bare = d.card === 'none',
+  const bare = d.card === 'none' || d.hold === 'form',
     sure = rgb(bare ? c.pi : c.ni),
     on = (bare ? [c.pb, c.p2] : [c.pn]).map(rgb);
   return Object.fromEntries(
@@ -482,7 +566,10 @@ export function own(d, c = colours(d)) {
     ),
   );
 }
-export const nameOf = (d, username) => d.blocks.find(b => b.t === 'title')?.text || username;
+const badge = d => d.blocks.find(b => b.t === 'icon');
+export const nameOf = (d, username) => badge(d)?.name || username;
+export const titleOf = (d, username) =>
+  d.blocks.find(b => b.t === 'title')?.text || `Write to ${username}`;
 export const markOf = (d, username) => icon(d) || [...nameOf(d, username)][0].toUpperCase();
 export const lineOf = d =>
   (d.blocks.find(b => b.t === 'text')?.text || '').split(/\s+/).join(' ').trim();
@@ -497,13 +584,20 @@ export const siteOf = url => {
 export function html(d, username, esc) {
   const name = nameOf(d, username),
     first = d.blocks.findIndex(b => b.t === 'title'),
+    top = d.blocks.findIndex(b => b.t === 'icon'),
+    said = first >= 0 && ['', username].includes(d.blocks[first].text),
     at = (b, ...ks) => ks.map(([k, as]) => (b[k] ? ` data-${as || k}="${b[k]}"` : '')).join('');
+  const whose = b =>
+    (b.name || !said ? `<b>${esc(b.name || username)}</b>` : '') +
+    (b.name && b.name !== username && !said ? `<small>${esc(username)}</small>` : '');
+  const field = (b, k) =>
+    `<label class="pl-f"><span>${SAYS[k]}${k === 'text' || b[k] === 'need' ? '' : ' <em>Optional</em>'}</span>${k === 'text' ? `<textarea rows="6" tabindex="-1" readonly placeholder="${esc(b.ask)}"></textarea>` : '<input tabindex="-1" readonly>'}</label>`;
   const one = (b, n) => {
     const to = ['align', 'to'];
     if (b.t === 'icon')
-      return `<div class="pl-b pl-mark" data-n="${n}"${at(b, ['size'], ['on'], to)}><span>${esc(b.mark || [...name][0].toUpperCase())}</span></div>`;
+      return `<div class="pl-b pl-mark" data-n="${n}"${at(b, ['size'], ['on'], to)}><span>${esc(b.mark || [...(b.name || name)][0].toUpperCase())}</span>${n === top ? whose(b) : b.name ? `<b>${esc(b.name)}</b>` : ''}</div>`;
     if (b.t === 'title')
-      return `<div class="pl-b pl-title" data-n="${n}"${at(b, ['size'], ['w'], to, ['font'])}>${n === first ? `<h1>${esc(name)}</h1>${name === username ? '' : `<p class="pl-user">${esc(username)}</p>`}` : `<h2>${esc(b.text)}</h2>`}</div>`;
+      return `<div class="pl-b pl-title" data-n="${n}"${at(b, ['size'], ['w'], to, ['font'])}>${n === first ? `<h1>${esc(titleOf(d, username))}</h1>${said || top >= 0 ? '' : `<p class="pl-user">${esc(username)}</p>`}` : `<h2>${esc(b.text)}</h2>`}</div>`;
     if (b.t === 'text')
       return `<p class="pl-b pl-text" data-n="${n}"${at(b, ['size'], ['w'], to, ['font'])}>${esc(b.text)}</p>`;
     if (b.t === 'link')
@@ -512,8 +606,15 @@ export function html(d, username, esc) {
       return `<div class="pl-b pl-rule" data-n="${n}" data-kind="${b.kind}"></div>`;
     if (b.t === 'space')
       return `<div class="pl-b pl-space" data-n="${n}" data-size="${b.size}"></div>`;
-    const ideas = IDEAS.map(k => b[k]).filter(Boolean);
-    return `<div class="pl-b pl-main" data-n="${n}">${first < 0 ? `<p class="pl-user">${esc(username)}</p>` : ''}<div class="pl-form">${ideas.length ? `<div class="pl-ideas">${ideas.map(t => `<button type="button" tabindex="-1">${esc(t)}</button>`).join('')}</div>` : ''}<textarea rows="6" tabindex="-1" readonly placeholder="${esc(b.ask || `Write something only ${username} can read`)}"></textarea>${b.mail === 'show' ? '<input tabindex="-1" readonly placeholder="Your email, if you want an answer">' : ''}<button class="pl-go" type="button" tabindex="-1">${esc(b.button || 'Send encrypted')}</button></div></div>`;
+    const ideas = IDEAS.map(k => b[k]).filter(Boolean),
+      ks = fields(b),
+      two = ks[0] === 'name' && ks[1] === 'mail';
+    return `<div class="pl-b pl-main" data-n="${n}">${first < 0 && top < 0 ? `<p class="pl-user">${esc(username)}</p>` : ''}<div class="pl-form">${ideas.length ? `<div class="pl-ideas">${ideas.map(t => `<button type="button" tabindex="-1">${esc(t)}</button>`).join('')}</div>` : ''}${two ? `<div class="pl-two">${field(b, 'name')}${field(b, 'mail')}</div>` : ''}${ks
+      .slice(two ? 2 : 0)
+      .map(k => field(b, k))
+      .join(
+        '',
+      )}<button class="pl-go" type="button" tabindex="-1">${esc(b.button || 'Send')}</button></div></div>`;
   };
   const all = d.blocks.map(one),
     cols =

@@ -16,6 +16,7 @@ import {
   nameOf,
   paint,
   tileEmoji,
+  titleOf,
 } from '../../tools/pagelook.js';
 
 const EMOJI = [
@@ -45,7 +46,7 @@ const COLOURS = [
   ['bg2', 'Pattern'],
   ['accent', 'Button and icon'],
   ['ink', 'Letters', 'pi'],
-  ['panel', 'Panel', 'pn'],
+  ['panel', 'Card', 'pn'],
 ];
 const NAMES = {
   back: 'Background',
@@ -55,7 +56,8 @@ const NAMES = {
   size: 'Title size',
   text: 'Other text',
   shape: 'Corners',
-  card: 'Panel',
+  hold: 'Card around',
+  card: 'Card',
   align: 'Text',
   layout: 'On a computer',
   wide: 'Width',
@@ -77,13 +79,16 @@ const PIECES = {
   space: 'Space',
   form: 'Message box',
 };
+const ASKS = { hide: 'Off', show: 'Optional', need: 'Required' };
 const OPTIONS = {
   size: ['Size', { s: 'S', m: 'M', l: 'L', xl: 'XL' }],
   align: ['Position', { '': 'As the page', left: 'Left', center: 'Centre', right: 'Right' }],
   w: ['Width', { full: 'Full', half: 'Half' }],
   on: ['Style', { tile: 'On a tile', plain: 'Large' }],
   kind: ['Style', { line: 'Line', dots: 'Dots', wave: 'Wave' }],
-  mail: ['Box for their email', { show: 'Shown', hide: 'Hidden' }],
+  name: ['Their name', ASKS],
+  mail: ['Their email', ASKS],
+  topic: ['Subject', ASKS],
   font: ['Letters', { '': 'As the page', ...Object.fromEntries(LISTS.font) }],
 };
 const any = l => l[Math.floor(Math.random() * l.length)];
@@ -281,14 +286,20 @@ function build({ d: start, u, link, esc, toast, save }) {
     link: () =>
       `${field('url', 'Address', 'instagram.com/yourname')}${field('text', 'Text', 'My photos')}<p class="pb-note">${esc([...new Set(Object.values(SITES))].filter(x => x !== 'foldoy').join(', '))} or another foldoy page.</p>${option('align')}${option('w')}`,
     icon: () =>
-      marks('mark', [...nameOf(d, u)][0].toUpperCase(), d.blocks[sel].mark) +
+      field('name', 'Name', 'Your name or company') +
+      '<h4>Icon</h4>' +
+      marks(
+        'mark',
+        [...(d.blocks[sel].name || nameOf(d, u))][0].toUpperCase(),
+        d.blocks[sel].mark,
+      ) +
       option('on') +
       option('size') +
       option('align'),
     line: () => option('kind') + colour(),
     space: () => option('size'),
     form: () =>
-      `${field('ask', 'Inside the message box', `Write something only ${u} can read`)}${field('button', 'Button', 'Send encrypted')}${field('thanks', 'After they send', `Sent to ${u}.`)}<h4>Lines they can tap to start with</h4>${['What should I listen to next?', 'Tell me a secret', 'Ask me a question'].map((ph, i) => field(`t${i + 1}`, `<span class="sr">Line ${i + 1}</span>`, ph)).join('')}${option('mail')}`,
+      `${option('name')}${option('mail')}${option('topic')}<h4>Words</h4>${field('ask', 'Inside the message box', '')}${field('button', 'Button', 'Send')}${field('thanks', 'After they send', `Sent to ${u}.`)}<h4>Lines they can tap to start with</h4>${['What should I listen to next?', 'Tell me a secret', 'Ask me a question'].map((ph, i) => field(`t${i + 1}`, `<span class="sr">Line ${i + 1}</span>`, ph)).join('')}`,
   };
   const DESIGN = {
     looks: () =>
@@ -300,7 +311,13 @@ function build({ d: start, u, link, esc, toast, save }) {
       `${page('back')}<div id="pbtile"><h4>Emoji</h4>${marks('tile', 'Same as icon', d.tile)}</div><div id="pbagain">${page('dense')}${page('move')}</div>`,
     font: () => page('font') + page('size') + page('text'),
     shape: () =>
-      page('align') + page('wide') + page('layout') + page('card') + page('shape') + page('btn'),
+      page('align') +
+      page('wide') +
+      page('layout') +
+      page('hold') +
+      page('card') +
+      page('shape') +
+      page('btn'),
   };
   const panel = () => {
     const b = d.blocks[sel];
@@ -404,6 +421,7 @@ function build({ d: start, u, link, esc, toast, save }) {
       text: 'match',
       size: any(['normal', 'big']),
       shape: of('shape'),
+      hold: ['plain', 'fade'].includes(back) ? of('hold') : 'page',
       card: ['plain', 'fade'].includes(back) ? of('card') : any(['solid', 'line', 'lift']),
       align: of('align'),
       layout: of('layout'),
@@ -750,8 +768,8 @@ async function picture(d, u, link, svg) {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalAlpha = 1;
   }
-  const r = d.shape === 'square' ? 0 : d.shape === 'soft' ? 44 : 84,
-    n = nameOf(d, u);
+  const r = { round: 66, soft: 50, slight: 33, square: 0 }[d.shape],
+    n = titleOf(d, u);
   const panel = (x, y, w, h, fill, rad = r) => {
     g.fillStyle = fill;
     g.beginPath();
@@ -774,7 +792,11 @@ async function picture(d, u, link, svg) {
   while (size > 44 && g.measureText(n).width > 820);
   const nameFont = g.font;
   g.font = `450 44px "${plain}"`;
-  const lines = rows(lineOf(d).slice(0, 160) || 'Write me something only I can read', 3, 780);
+  const lines = rows(
+    lineOf(d).slice(0, 160) || 'Send me an encrypted message. No account needed.',
+    3,
+    780,
+  );
   const badge = d.blocks.find(b => b.t === 'icon'),
     bare = badge ? 0 : 200,
     top = 300 + bare / 2,
@@ -787,7 +809,7 @@ async function picture(d, u, link, svg) {
   panel(90, top, 900, tall, none ? c.pb : c.pn);
   if (!bare) {
     if (badge.on === 'tile')
-      panel(460, top + 80, 160, 160, c.pa, d.shape === 'round' ? 80 : d.shape === 'soft' ? 46 : 0);
+      panel(460, top + 80, 160, 160, c.pa, { round: 80, soft: 32, slight: 12, square: 0 }[d.shape]);
     g.fillStyle = badge.on === 'tile' ? c.pai : pi;
     g.font = `650 ${badge.on === 'tile' ? 76 : 140}px "PL Geist"`;
     g.textBaseline = 'middle';

@@ -6882,10 +6882,17 @@ const whereSafe = (...a) => {
 const NOT_AN_ERROR = /^ResizeObserver loop /;
 addEventListener('error', e => {
   if (NOT_AN_ERROR.test(e.message || '')) return;
-  if (oopsN++ < 3) api.oops('js-error', whereSafe(e.error, e.filename, e.lineno, e.colno));
+  if (oopsN++ < 3)
+    api.oops(
+      'js-error',
+      /^Script error/.test(e.message || '')
+        ? 'Script elsewhere'
+        : whereSafe(e.error, e.filename, e.lineno, e.colno),
+    );
 });
 addEventListener('unhandledrejection', e => {
-  if (oopsN++ < 3) api.oops('js-error', whereSafe(e.reason));
+  if (oopsN++ < 3)
+    api.oops('js-error', whereSafe(e.reason).replace(/^unknown$/, 'Promise unknown'));
 });
 async function deliver(c) {
   if (c.delivering) return;

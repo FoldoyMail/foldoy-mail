@@ -11235,6 +11235,13 @@ html:root :is(.me-b, .ac-id, .acct .me-a) .av {
   padding: 18px 20px 32px;
   border-left: 1px solid var(--hair);
 }
+.pb-side .pe-tabs {
+  gap: 0;
+}
+.pb-side .pe-tabs button {
+  padding: 0 6px;
+  font-size: 13.5px;
+}
 .pb-head {
   display: flex;
   align-items: center;
