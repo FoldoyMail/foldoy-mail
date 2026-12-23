@@ -2,11 +2,18 @@ export const LISTS = {
   back: [
     ['plain', 'Plain'],
     ['fade', 'Fade'],
+    ['slant', 'Slant'],
+    ['glow', 'Glow'],
     ['dots', 'Dots'],
     ['grid', 'Grid'],
     ['stripes', 'Stripes'],
     ['checks', 'Checks'],
     ['waves', 'Waves'],
+    ['zigzag', 'Zigzag'],
+    ['stars', 'Stars'],
+    ['hearts', 'Hearts'],
+    ['confetti', 'Confetti'],
+    ['emoji', 'Emoji'],
   ],
   font: [
     ['geist', 'Clean'],
@@ -17,6 +24,18 @@ export const LISTS = {
     ['pixel', 'Pixel'],
     ['mono', 'Typewriter'],
   ],
+  text: [
+    ['match', 'Match the name'],
+    ['geist', 'Clean'],
+    ['bricolage', 'Bold'],
+    ['serif', 'Classic'],
+    ['mono', 'Typewriter'],
+  ],
+  size: [
+    ['small', 'Small'],
+    ['normal', 'Medium'],
+    ['big', 'Large'],
+  ],
   shape: [
     ['round', 'Round'],
     ['soft', 'Soft'],
@@ -25,43 +44,71 @@ export const LISTS = {
   card: [
     ['solid', 'Panel'],
     ['line', 'Outline'],
+    ['lift', 'Raised'],
     ['none', 'None'],
   ],
   align: [
     ['left', 'Left'],
     ['center', 'Centre'],
   ],
-};
-export const LOOKS = [
-  [
-    'Night',
-    {
-      bg: '#101010',
-      bg2: '#2a2a2e',
-      accent: '#f5f5f7',
-      back: 'plain',
-      font: 'geist',
-      shape: 'soft',
-      card: 'solid',
-      align: 'left',
-    },
+  layout: [
+    ['stack', 'One column'],
+    ['side', 'Side by side'],
   ],
+  wide: [
+    ['narrow', 'Narrow'],
+    ['normal', 'Medium'],
+    ['wide', 'Wide'],
+  ],
+  btn: [
+    ['solid', 'Filled'],
+    ['line', 'Outline'],
+    ['lift', 'Raised'],
+  ],
+  dense: [
+    ['small', 'Small'],
+    ['normal', 'Medium'],
+    ['big', 'Large'],
+  ],
+  move: [
+    ['still', 'Still'],
+    ['drift', 'Drifting'],
+  ],
+};
+const look = d => ({
+  ink: '',
+  panel: '',
+  tile: '',
+  text: 'match',
+  size: 'normal',
+  layout: 'stack',
+  wide: 'normal',
+  btn: 'solid',
+  dense: 'normal',
+  move: 'still',
+  back: 'plain',
+  font: 'geist',
+  shape: 'soft',
+  card: 'solid',
+  align: 'left',
+  ...d,
+});
+export const LOOKS = [
+  ['Night', look({ bg: '#101010', bg2: '#2a2a2e', accent: '#f5f5f7' })],
   [
     'Paper',
-    {
+    look({
       bg: '#f6f1e7',
       bg2: '#e6dcc8',
       accent: '#1f1d1a',
       back: 'grid',
       font: 'serif',
-      shape: 'soft',
       card: 'none',
-      align: 'left',
-    },
+    }),
   ],
   [
     'Tangerine',
-    {
+    look({
       bg: '#ff7a2f',
       bg2: '#ff9a5c',
       accent: '#1b1210',
@@ -70,74 +117,291 @@ export const LOOKS = [
       shape: 'round',
       card: 'none',
       align: 'center',
-    },
+      move: 'drift',
+    }),
   ],
   [
     'Terminal',
-    {
+    look({
       bg: '#07130b',
       bg2: '#10301b',
       accent: '#4dff88',
+      ink: '#7dffa8',
       back: 'grid',
       font: 'pixel',
+      text: 'mono',
       shape: 'square',
       card: 'line',
-      align: 'left',
-    },
+    }),
   ],
   [
     'Love letter',
-    {
-      bg: '#ffe3ea',
-      bg2: '#ffc9d7',
+    look({
+      bg: '#ffc9d7',
+      bg2: '#ffb0c4',
       accent: '#c2184b',
-      back: 'checks',
+      ink: '#7a0f30',
+      panel: '#fff6f8',
+      back: 'hearts',
       font: 'hand',
       shape: 'round',
-      card: 'solid',
       align: 'center',
-    },
+    }),
   ],
   [
     'Gig poster',
-    {
+    look({
       bg: '#ffd91a',
       bg2: '#ffc400',
       accent: '#111111',
       back: 'stripes',
       font: 'poster',
+      size: 'big',
       shape: 'square',
       card: 'line',
-      align: 'left',
-    },
+      layout: 'side',
+    }),
   ],
   [
     'Sea',
-    {
+    look({
       bg: '#0b2f4a',
       bg2: '#145a7a',
       accent: '#ffd9a0',
       back: 'fade',
-      font: 'geist',
       shape: 'round',
       card: 'none',
       align: 'center',
-    },
+    }),
   ],
   [
     'Notebook',
-    {
+    look({
       bg: '#ffffff',
       bg2: '#d6e2f5',
       accent: '#2458d3',
+      ink: '#1b3a8a',
       back: 'dots',
       font: 'mono',
-      shape: 'soft',
-      card: 'solid',
-      align: 'left',
-    },
+    }),
+  ],
+  [
+    'Sticker',
+    look({
+      bg: '#8fd3ff',
+      bg2: '#74c4f7',
+      accent: '#ff4f3a',
+      panel: '#ffffff',
+      back: 'checks',
+      font: 'bricolage',
+      size: 'big',
+      shape: 'round',
+      card: 'line',
+      btn: 'lift',
+      dense: 'big',
+    }),
+  ],
+  [
+    'Arcade',
+    look({
+      bg: '#1a0f3d',
+      bg2: '#33207a',
+      accent: '#ff4fd8',
+      ink: '#ffe94f',
+      back: 'stars',
+      font: 'pixel',
+      size: 'big',
+      shape: 'square',
+      card: 'lift',
+      align: 'center',
+      move: 'drift',
+    }),
+  ],
+  [
+    'Matcha',
+    look({
+      bg: '#dfe8cf',
+      bg2: '#c6d6ab',
+      accent: '#2f4a25',
+      ink: '#2f4a25',
+      back: 'glow',
+      font: 'serif',
+      shape: 'round',
+      card: 'none',
+      align: 'center',
+      btn: 'line',
+    }),
+  ],
+  [
+    'Party',
+    look({
+      bg: '#ffffff',
+      bg2: '#ffd0e6',
+      accent: '#6b2cff',
+      back: 'confetti',
+      font: 'bricolage',
+      shape: 'round',
+      card: 'lift',
+      align: 'center',
+    }),
+  ],
+  [
+    'Newspaper',
+    look({
+      bg: '#f3f3ef',
+      bg2: '#dcdcd4',
+      accent: '#111111',
+      font: 'serif',
+      size: 'big',
+      shape: 'square',
+      card: 'none',
+      layout: 'side',
+      btn: 'line',
+    }),
+  ],
+  [
+    'Ember',
+    look({
+      bg: '#1c0a08',
+      bg2: '#7a1f0e',
+      accent: '#ff8a4c',
+      ink: '#ffd9c2',
+      back: 'slant',
+      font: 'poster',
+      size: 'big',
+      card: 'none',
+    }),
+  ],
+  [
+    'Lemonade',
+    look({
+      bg: '#fff3a8',
+      bg2: '#ffe25c',
+      accent: '#0e7a4b',
+      ink: '#0d5a39',
+      panel: '#fffdf0',
+      back: 'zigzag',
+      font: 'hand',
+      text: 'bricolage',
+      shape: 'round',
+      btn: 'lift',
+    }),
+  ],
+  [
+    'Fan club',
+    look({
+      bg: '#c8b6ff',
+      bg2: '#b39bff',
+      accent: '#2b1066',
+      panel: '#f4efff',
+      back: 'emoji',
+      font: 'bricolage',
+      shape: 'round',
+      align: 'center',
+      move: 'drift',
+    }),
   ],
 ];
+export const PALETTES = [
+  ['Ink', '#101010', '#2a2a2e', '#f5f5f7', '', ''],
+  ['Cream', '#f6f1e7', '#e6dcc8', '#1f1d1a', '', ''],
+  ['Coral', '#ff6f59', '#ff8d7a', '#24110e', '', '#fff4f1'],
+  ['Forest', '#12291d', '#1f4733', '#f2c94c', '#e9f5ec', ''],
+  ['Sky', '#8fd3ff', '#74c4f7', '#ff4f3a', '', '#ffffff'],
+  ['Grape', '#2a1248', '#47217a', '#ffb3f0', '#f6e9ff', ''],
+  ['Lime', '#d4ff3f', '#c0ec2a', '#141414', '', ''],
+  ['Clay', '#b5533c', '#c4664e', '#ffe9d6', '#ffffff', ''],
+  ['Mint', '#d3f5e6', '#b4e8d2', '#0b5d47', '#0b4a39', '#ffffff'],
+  ['Denim', '#1f3a68', '#2c5190', '#ffd166', '#ffffff', ''],
+  ['Rose', '#ffe3ea', '#ffc9d7', '#c2184b', '#7a0f30', ''],
+  ['Slate', '#dfe3e8', '#c9d0d8', '#24303d', '', '#ffffff'],
+].map(([t, bg, bg2, accent, ink, panel]) => [t, { bg, bg2, accent, ink, panel }]);
+export const TILES = {
+  dots: [24, 24, 'M12 9.5a2.5 2.5 0 1 0 .01 0z', 0],
+  grid: [32, 32, 'M0 .5H32M.5 0V32', 1],
+  stripes: [40, 40, 'M0 40L40 0H20L0 20zM40 40V20L20 40z', 0],
+  checks: [56, 56, 'M28 0H56V28H28zM0 28H28V56H0z', 0],
+  waves: [80, 28, 'M0 14c20 0 20-10 40-10s20 10 40 10', 3],
+  zigzag: [40, 24, 'M-2 18.4L10 4L20 16L30 4L42 18.4', 3],
+  stars: [
+    64,
+    64,
+    'M16 6l2.6 6.4 6.9.5-5.3 4.4 1.7 6.7-5.9-3.7-5.9 3.7 1.7-6.7-5.3-4.4 6.9-.5zM48 40l1.8 4.5 4.8.3-3.7 3.1 1.2 4.7-4.1-2.6-4.1 2.6 1.2-4.7-3.7-3.1 4.8-.3z',
+    0,
+  ],
+  hearts: [
+    56,
+    56,
+    'M14 22C6 16 5 12.5 5 10a4.7 4.7 0 0 1 9-2 4.7 4.7 0 0 1 9 2c0 2.5-1 6-9 12zM42 50c-8-6-9-9.5-9-12a4.7 4.7 0 0 1 9-2 4.7 4.7 0 0 1 9 2c0 2.5-1 6-9 12z',
+    0,
+  ],
+  confetti: [
+    72,
+    72,
+    'M8 10l9 4-2 4-9-4zM44 6h5v10h-5zM58 34l8-6 3 4-8 6zM26 34a4 4 0 1 0 .01 0zM8 52l4-3 6 8-4 3zM42 56l10 2-1 5-10-2zM60 58a3 3 0 1 0 .01 0z',
+    0,
+  ],
+};
+export const SCALE = { small: 0.6, normal: 1, big: 1.8 };
+export const BLOCKS = {
+  icon: { mark: '', size: 'm', align: '', on: 'tile' },
+  title: { text: '', size: 'm', align: '', font: '', color: '', w: 'full' },
+  text: { text: '', size: 'm', align: '', font: '', color: '', w: 'full' },
+  link: { text: '', url: '', align: '', w: 'full' },
+  line: { kind: 'line', color: '' },
+  space: { size: 'm' },
+  form: { ask: '', button: '', thanks: '', mail: 'show', t1: '', t2: '', t3: '' },
+};
+export const BLOCK_LISTS = {
+  size: ['s', 'm', 'l', 'xl'],
+  align: ['', 'left', 'center', 'right'],
+  font: ['', 'geist', 'bricolage', 'serif', 'hand', 'poster', 'pixel', 'mono'],
+  w: ['full', 'half'],
+  on: ['tile', 'plain'],
+  kind: ['line', 'dots', 'wave'],
+  mail: ['show', 'hide'],
+};
+export const WORDS = {
+  title: 80,
+  text: 400,
+  link: 40,
+  ask: 80,
+  button: 24,
+  thanks: 120,
+  t1: 60,
+  t2: 60,
+  t3: 60,
+};
+export const MOST = 30;
+export const SITES = {
+  'instagram.com': 'Instagram',
+  'youtube.com': 'YouTube',
+  'tiktok.com': 'TikTok',
+  'x.com': 'X',
+  'bsky.app': 'Bluesky',
+  'threads.net': 'Threads',
+  'threads.com': 'Threads',
+  'mastodon.social': 'Mastodon',
+  'fosstodon.org': 'Mastodon',
+  'infosec.exchange': 'Mastodon',
+  'reddit.com': 'Reddit',
+  'twitch.tv': 'Twitch',
+  'github.com': 'GitHub',
+  'gitlab.com': 'GitLab',
+  'codeberg.org': 'Codeberg',
+  'open.spotify.com': 'Spotify',
+  'soundcloud.com': 'SoundCloud',
+  'bandcamp.com': 'Bandcamp',
+  'letterboxd.com': 'Letterboxd',
+  'goodreads.com': 'Goodreads',
+  'medium.com': 'Medium',
+  'substack.com': 'Substack',
+  'behance.net': 'Behance',
+  'dribbble.com': 'Dribbble',
+  'foldoy.com': 'foldoy',
+};
+export const UNDER = ['bandcamp.com', 'substack.com'];
+export const IDEAS = ['t1', 't2', 't3'];
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const light = c => {
   const f = c.map(x => (x / 255 <= 0.04045 ? x / 255 / 12.92 : ((x / 255 + 0.055) / 1.055) ** 2.4));
@@ -151,21 +415,124 @@ const DARK = [0, 0, 0],
   WHITE = [255, 255, 255];
 const ink = c => (contrast(c, DARK) >= contrast(c, WHITE) ? DARK : WHITE);
 const hex = c => '#' + c.map(x => x.toString(16).padStart(2, '0')).join('');
+const mix = (a, b, part) =>
+  a.map((x, n) => Math.floor((x * (100 - part) + b[n] * part + 50) / 100));
+const near = (want, sure, on, parts = [100, 90, 80, 70, 60, 50, 40, 30, 20, 10, 0]) => {
+  let got;
+  for (const part of parts) {
+    got = mix(sure, want, part);
+    if (on.every(o => contrast(got, o) >= 4.5)) break;
+  }
+  return got;
+};
 export function colours(d) {
   const bg = rgb(d.bg),
-    two = rgb(d.bg2),
     acc = rgb(d.accent),
-    i = ink(bg);
-  let b2 = bg;
-  for (let step = 10; step >= 0; step--) {
-    b2 = bg.map((x, n) => Math.floor((x * (10 - step) + two[n] * step + 5) / 10));
-    if (contrast(b2, i) >= 4.5) break;
+    i = d.ink ? near(rgb(d.ink), ink(bg), [bg]) : ink(bg),
+    b2 = near(rgb(d.bg2), bg, [i]);
+  let pn, ni, pf;
+  if (d.panel) {
+    pn = rgb(d.panel);
+    ni = d.ink ? near(rgb(d.ink), ink(pn), [pn]) : ink(pn);
+    pf = near(ni, pn, [ni], [4, 0]);
+  } else {
+    ni = i;
+    pn = ['solid', 'lift'].includes(d.card || 'solid') ? near(i, bg, [i], [5, 0]) : bg;
+    pf = near(i, bg, [i], [4, 0]);
   }
-  return { pb: hex(bg), p2: hex(b2), pi: hex(i), pa: hex(acc), pai: hex(ink(acc)) };
+  const quiet = [24, 18, 12, 6, 0],
+    ps = near(bg, i, [bg, b2], quiet),
+    ns = near(pn, ni, [pn, pf], quiet);
+  return Object.fromEntries(
+    Object.entries({ pb: bg, p2: b2, pi: i, ps, pa: acc, pai: ink(acc), pn, ni, ns, pf }).map(
+      ([k, v]) => [k, hex(v)],
+    ),
+  );
 }
-export const nameOf = (d, username) => d.name || username;
-export const markOf = (d, username) => d.mark || [...nameOf(d, username)][0].toUpperCase();
+const drawn = v => /\p{So}/u.test(v);
+const icon = d => d.blocks?.find(b => b.t === 'icon')?.mark || '';
+export const tileEmoji = d => d.tile || (drawn(icon(d)) ? icon(d) : '\u2728');
+export function tile(d) {
+  const k = SCALE[d.dense];
+  let w = 72,
+    h = 72,
+    inner;
+  if (d.back === 'emoji')
+    inner = `<text x='36' y='46' font-size='30' text-anchor='middle'>${tileEmoji(d)}</text>`;
+  else if (TILES[d.back]) {
+    const [tw, th, path, line] = TILES[d.back];
+    [w, h] = [tw, th];
+    inner =
+      `<path d='${path}' ` + (line ? `fill='none' stroke='#000' stroke-width='${line}'/>` : '/>');
+  } else return null;
+  const pic = `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'>${inner}</svg>`;
+  return [
+    `url("data:image/svg+xml,${encodeURIComponent(pic)}")`,
+    `${Math.round(w * k)}px`,
+    `${Math.round(h * k)}px`,
+  ];
+}
+export function own(d, c = colours(d)) {
+  const bare = d.card === 'none',
+    sure = rgb(bare ? c.pi : c.ni),
+    on = (bare ? [c.pb, c.p2] : [c.pn]).map(rgb);
+  return Object.fromEntries(
+    d.blocks.flatMap((b, n) =>
+      b.color ? [[n, b.t === 'line' ? b.color : hex(near(rgb(b.color), sure, on))]] : [],
+    ),
+  );
+}
+export const nameOf = (d, username) => d.blocks.find(b => b.t === 'title')?.text || username;
+export const markOf = (d, username) => icon(d) || [...nameOf(d, username)][0].toUpperCase();
+export const lineOf = d =>
+  (d.blocks.find(b => b.t === 'text')?.text || '').split(/\s+/).join(' ').trim();
+export const siteOf = url => {
+  try {
+    const h = new URL(url).hostname;
+    return SITES[h] || SITES[UNDER.find(u => h.endsWith('.' + u))] || '';
+  } catch {
+    return '';
+  }
+};
+export function html(d, username, esc) {
+  const name = nameOf(d, username),
+    first = d.blocks.findIndex(b => b.t === 'title'),
+    at = (b, ...ks) => ks.map(([k, as]) => (b[k] ? ` data-${as || k}="${b[k]}"` : '')).join('');
+  const one = (b, n) => {
+    const to = ['align', 'to'];
+    if (b.t === 'icon')
+      return `<div class="pl-b pl-mark" data-n="${n}"${at(b, ['size'], ['on'], to)}><span>${esc(b.mark || [...name][0].toUpperCase())}</span></div>`;
+    if (b.t === 'title')
+      return `<div class="pl-b pl-title" data-n="${n}"${at(b, ['size'], ['w'], to, ['font'])}>${n === first ? `<h1>${esc(name)}</h1>${name === username ? '' : `<p class="pl-user">${esc(username)}</p>`}` : `<h2>${esc(b.text)}</h2>`}</div>`;
+    if (b.t === 'text')
+      return `<p class="pl-b pl-text" data-n="${n}"${at(b, ['size'], ['w'], to, ['font'])}>${esc(b.text)}</p>`;
+    if (b.t === 'link')
+      return `<a class="pl-b pl-link" data-n="${n}"${at(b, ['w'], to)}><span>${esc(b.text || siteOf(b.url) || 'Link')}</span><small>${esc(siteOf(b.url))}</small></a>`;
+    if (b.t === 'line')
+      return `<div class="pl-b pl-rule" data-n="${n}" data-kind="${b.kind}"></div>`;
+    if (b.t === 'space')
+      return `<div class="pl-b pl-space" data-n="${n}" data-size="${b.size}"></div>`;
+    const ideas = IDEAS.map(k => b[k]).filter(Boolean);
+    return `<div class="pl-b pl-main" data-n="${n}"><div class="pl-form">${ideas.length ? `<div class="pl-ideas">${ideas.map(t => `<button type="button" tabindex="-1">${esc(t)}</button>`).join('')}</div>` : ''}<textarea rows="6" tabindex="-1" readonly placeholder="${esc(b.ask || `Write something only ${username} can read`)}"></textarea>${b.mail === 'show' ? '<input tabindex="-1" readonly placeholder="Your email, if you want an answer">' : ''}<button class="pl-go" type="button" tabindex="-1">${esc(b.button || 'Send encrypted')}</button><p class="pl-note">Encrypted. Only ${esc(username)} can read it.</p></div></div>`;
+  };
+  const all = d.blocks.map(one),
+    cols =
+      d.layout === 'side'
+        ? [
+            all.filter((_, n) => d.blocks[n].t !== 'form'),
+            all.filter((_, n) => d.blocks[n].t === 'form'),
+          ]
+        : [all];
+  return `<div class="pl-card">${cols.map(c => `<div class="pl-col">${c.join('')}</div>`).join('')}</div><div class="pl-foot"><a>Made with foldoy</a><a>Report abuse</a><a>Privacy</a></div>`;
+}
 export function paint(el, d) {
   for (const k of Object.keys(LISTS)) el.dataset[k] = d[k];
   for (const [k, v] of Object.entries(colours(d))) el.style.setProperty(`--${k}`, v);
+  const t = tile(d) || ['', '', ''];
+  ['--pt', '--pw', '--ph'].forEach((k, i) =>
+    t[i] ? el.style.setProperty(k, t[i]) : el.style.removeProperty(k),
+  );
+  if (d.blocks)
+    for (const [n, v] of Object.entries(own(d)))
+      el.querySelector(`[data-n="${n}"]`)?.style.setProperty('--c', v);
 }

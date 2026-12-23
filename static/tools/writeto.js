@@ -24,11 +24,23 @@ if (form) {
   document.body.dataset.powWorker = d.powWorker;
   $('wt-needjs').hidden = true;
   form.hidden = false;
+  let idea = '';
+  form.querySelectorAll('.pl-ideas button').forEach(b =>
+    b.addEventListener('click', () => {
+      const t = $('wt-text'),
+        rest =
+          idea && t.value.startsWith(idea) ? t.value.slice(idea.length) : t.value && `\n${t.value}`;
+      idea = b.textContent;
+      t.value = (idea + (rest || '\n')).slice(0, t.maxLength);
+      t.focus();
+      t.setSelectionRange(t.value.length, t.value.length);
+    }),
+  );
   form.addEventListener('submit', async e => {
     e.preventDefault();
     if (send.disabled) return;
     const text = $('wt-text').value.trim(),
-      from = $('wt-from').value.trim();
+      from = $('wt-from')?.value.trim() || '';
     if (!text) return say('Write a message first.', $('wt-text'));
     if (from && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(from))
       return say('Check the email address.', $('wt-from'));
