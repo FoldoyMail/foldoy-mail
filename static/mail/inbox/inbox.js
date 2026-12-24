@@ -1158,6 +1158,14 @@ async function checkNewOnce() {
     S.next = r.next;
     patchRows();
   }
+  const tid = S.open?.thread_id;
+  if (
+    tid &&
+    items.some(
+      x => x.thread_id === tid && x.id !== S.open.id && !S.thread?.some(y => y.id === x.id),
+    )
+  )
+    joinThread().catch(() => {});
   if (alertsOn() || !notifyOn() || notifyNone() || !document.hidden) return;
   for (const m of fresh) {
     let n;
@@ -2172,7 +2180,8 @@ function groupThreads(items) {
   }
   return [...by.values()];
 }
-const expand = id => S.items.find(x => x.id === id)?.group || [id];
+const rowAt = id => S.items.find(x => x.id === id) || S.items.find(x => x.group?.includes(id));
+const expand = id => rowAt(id)?.group || [id];
 const mine = a =>
   a === S.me.address || a === S.me.primary_address || S.aliases.some(x => x.address === a);
 function threadNames(m) {
@@ -2906,6 +2915,7 @@ list.addEventListener(
 );
 function markCurrent(id) {
   const rows = $$('.row', list);
+  id = rowAt(id)?.id || id;
   rows.forEach(r => r.setAttribute('aria-current', String(r.dataset.id === id)));
   const stop = rows.find(r => r.dataset.id === id) || rows[0];
   rows.forEach(r => {
@@ -3499,6 +3509,45 @@ function oneEach(items, open) {
     return true;
   });
 }
+async function othersOf(t, m) {
+  if (!t || t.items.length < 2) return null;
+  const keep = x =>
+    x.id !== m.id &&
+    (m.folder === 'trash' || x.folder !== 'trash') &&
+    (m.folder === 'junk' || x.folder !== 'junk') &&
+    x.folder !== 'drafts';
+  const xs = oneEach(
+    (await mail.open(t.items)).filter(x => x.id === m.id || keep(x)),
+    m,
+  );
+  xs.left = Math.max(0, (t.total || 0) - t.items.length);
+  return xs.length ? xs : null;
+}
+async function joinThread() {
+  const m = S.open;
+  if (!m || m.pending || !S.me.threads || !m.thread_id || m.folder === 'drafts') return;
+  const t = await api.thread(m.thread_id).catch(() => null),
+    xs = await othersOf(t, m);
+  if (!xs || S.open !== m || !$('.reader > .msg', pane)) return;
+  const had = new Set((S.thread || []).map(x => x.id)),
+    fresh = xs.filter(
+      x => !had.has(x.id) && x.date >= m.date && !$(`[data-tm="${CSS.escape(x.id)}"]`, pane),
+    );
+  if (!fresh.length) return;
+  S.thread = Object.assign([...(S.thread || []), ...fresh], { left: xs.left });
+  let last = $$('.reader > .tm-w', pane).pop();
+  if (
+    !last ||
+    last.compareDocumentPosition($('.reader > .msg', pane)) & Node.DOCUMENT_POSITION_FOLLOWING
+  )
+    last = $('.reader > .msg', pane);
+  last.insertAdjacentHTML('afterend', cards(fresh));
+  const who = $('.reader > .msg > .who', pane);
+  if (who && !who.hasAttribute('aria-expanded')) {
+    who.setAttribute('aria-expanded', 'true');
+    who.title = 'Click to fold';
+  }
+}
 async function openMessage(id) {
   const shown = !phone() && S.sel === id && S.open?.id === id && !!S.open.pending;
   S.sel = id;
@@ -3578,19 +3627,9 @@ async function openMessage(id) {
   if (early && m.thread_id === tid && !S.thread) {
     const t = await Promise.race([early, new Promise(r => setTimeout(() => r(null), 250))]);
     if (S.sel !== id) return;
-    if (t && t.items.length > 1) {
-      const keep = x =>
-        x.id !== m.id &&
-        (m.folder === 'trash' || x.folder !== 'trash') &&
-        (m.folder === 'junk' || x.folder !== 'junk') &&
-        x.folder !== 'drafts';
-      const others = oneEach(
-        (await mail.open(t.items)).filter(x => x.id === m.id || keep(x)),
-        m,
-      );
-      if (S.sel !== id) return;
-      if (others.length) S.thread = others;
-    }
+    const others = await othersOf(t, m);
+    if (S.sel !== id) return;
+    if (others) S.thread = others;
   }
   if (stub) {
     m.flagged = S.open === stub ? stub.flagged : m.flagged;
@@ -3599,17 +3638,9 @@ async function openMessage(id) {
   if (S.me.threads && m.thread_id && !['drafts'].includes(m.folder)) {
     (early && m.thread_id === tid ? early : api.thread(m.thread_id))
       .then(async t => {
-        if (S.sel !== id || !t || t.items.length < 2) return;
-        const keep = x =>
-          x.id !== m.id &&
-          (m.folder === 'trash' || x.folder !== 'trash') &&
-          (m.folder === 'junk' || x.folder !== 'junk') &&
-          x.folder !== 'drafts';
-        const others = oneEach(
-          (await mail.open(t.items)).filter(x => x.id === m.id || keep(x)),
-          m,
-        );
-        if (S.sel !== id || !others.length) return;
+        if (S.sel !== id) return;
+        const others = await othersOf(t, m);
+        if (S.sel !== id || !others) return;
         const marked = others
           .filter(x => x.unread)
           .map(x => {
@@ -3682,19 +3713,42 @@ function reveal() {
   r.classList.remove('fresh');
   bootDone();
   if (app.dataset.view === 'mail') app.dataset.depth = 'pane';
+  showOpened();
   if (document.activeElement === document.body) $('#rsubj')?.focus({ preventScroll: true });
 }
 const folderChip = m => {
   const f = S.folders.find(x => x.id === m.folder || x.role === m.folder);
   return f ? ` <span class="fchip" aria-hidden="true">${esc(f.name)}</span>` : '';
 };
+function filesHtml(m) {
+  if (!Array.isArray(m.attachments)) return '';
+  const files = m.attachments.map((a, i) => ({ a, i })).filter(x => !shownInline(m, x.a));
+  return files.length
+    ? `<div class="atts-h"><span>${files.length} attachment${files.length > 1 ? 's' : ''}, ${size(files.reduce((t, x) => t + (x.a.size || 0), 0))}</span>${files.length > 1 ? `<button class="linkbtn" type="button" data-act="dlall" data-mid="${esc(m.id)}">Download all</button>` : ''}</div>
+      <div class="atts">${files
+        .map(({ a, i }) => {
+          const pic = /^image\/(jpeg|png|gif|webp)$/.test(a.type || '') && (a.size || 0) < 8e6,
+            had = pic && thumbUrls.get(`${m.id}/${a.id}`);
+          return `<button class="att${pic ? ' photo' : ''}" type="button" data-act="dl" data-mid="${esc(m.id)}" data-i="${i}" ${pic ? 'data-thumb' : ''} title="${pic ? 'Open' : 'Download'} ${esc(a.name)}"><span class="th${had ? ' pic' : ''}" aria-hidden="true"${had ? ` style="background-image:url(&quot;${had}&quot;)"` : ''}>${/^image\//.test(a.type || '') ? '<svg class="i" viewBox="0 0 20 20" fill="none" stroke="currentColor"><rect x="3" y="4" width="14" height="12" rx="2"/><circle cx="7.5" cy="8.5" r="1.5"/><path d="M3.5 14l4-4 3 3 2-2 4 3.5"/></svg>' : icon('clip')}</span><span class="t"><b>${esc(a.name)}</b><span>${size(a.size)}</span></span>${icon('down')}</button>`;
+        })
+        .join('')}</div>`
+    : '';
+}
+const msgOf = id => (S.open?.id === id ? S.open : S.cards?.get(id));
+const signNote = m =>
+  strangerNote(m) ||
+  (m.unsigned && m.folder !== 'sent' && m.folder !== 'drafts'
+    ? `<div class="note warn"><span class="t"><b>Not signed by ${esc(m.from.addr)}.</b> Mail from a foldoy address carries its sender's signature, and this one doesn't. It may not be from them.</span></div>`
+    : '');
 function renderReader(m) {
   if (m.id === S.sel) markCurrent(m.id);
   if (m.id === S.sel && app.dataset.depth === 'list' && app.dataset.view === 'mail' && phone())
     setView('mail', 'pane');
   const again = S.open?.id === m.id && !!pane.querySelector('.reader'),
     top = again ? pane.scrollTop : 0,
-    fe = document.activeElement;
+    fe = document.activeElement,
+    at = again ? $('.reader > .msg', pane)?.getBoundingClientRect().top : null;
+  if (!again) S.cards = new Map();
   const fresh =
     !again && !!m.html && !m.pending && !phone() && !splitPane() && app.dataset.depth !== 'pane';
   if (!fresh) bootDone();
@@ -3706,7 +3760,7 @@ function renderReader(m) {
           ? `[data-act="${fe.dataset.act}"]`
           : null
       : null;
-  const n = S.items.findIndex(x => x.id === m.id);
+  const n = S.items.indexOf(rowAt(m.id));
   const isDraft = m.folder === 'drafts';
   const canBlock =
     !mine(m.from.addr) &&
@@ -3717,7 +3771,6 @@ function renderReader(m) {
   const toLine = rec.length
     ? `to ${rec.map(p => (mine(p.addr) ? 'me' : nameOf(p))).join(', ')}`
     : '';
-  const files = (m.attachments || []).map((a, i) => ({ a, i })).filter(x => !shownInline(m, x.a));
   const facts = [
     m.via_alias
       ? `<span>${icon('at')}Through <a href="#/aliases/${esc((S.aliases.find(a => a.address === m.via_alias) || {}).id || '')}" data-alias="${esc(m.via_alias)}">${esc(m.via_alias)}</a></span>`
@@ -3782,6 +3835,7 @@ function renderReader(m) {
         <button class="iconbtn rstar" type="button" data-act="flag" aria-label="Star" aria-pressed="${m.flagged}">${icon('star')}</button></div>`
           : `<h2 class="r-subj" id="rsubj" tabindex="-1">${esc(m.subject || '(no subject)')}</h2>`
       }
+      ${S.thread?.left ? `<p class="tm-left">${S.thread.left} earlier message${S.thread.left > 1 ? 's' : ''} not shown</p>` : ''}
       ${S.thread ? cards(S.thread.filter(x => x.date <= m.date)) : ''}
       <div class="msg">
       <div class="who"${S.thread?.length ? ' aria-expanded="true" title="Click to fold"' : ''}>
@@ -3809,7 +3863,7 @@ function renderReader(m) {
       <hr class="r-hr">
       ${schedOf(m) ? `<div class="note">${icon('sent')}<span class="t">Sends <b>${snzWhen(schedOf(m).send_at)}</b></span><button type="button" data-act="unschedule">Don't send</button></div>` : ''}
       ${m.snoozed_until ? `<div class="note">${icon('clock')}<span class="t">Snoozed until <b>${snzWhen(m.snoozed_until)}</b></span><button type="button" data-act="unsnooze">Back now</button></div>` : ''}
-      ${strangerNote(m) || (m.unsigned && m.folder !== 'sent' && m.folder !== 'drafts' ? `<div class="note warn"><span class="t"><b>Not signed by ${esc(m.from.addr)}.</b> Mail from a foldoy address carries its sender's signature, and this one doesn't. It may not be from them.</span></div>` : '')}
+      ${signNote(m)}
       <div id="keynote"></div>
       <div id="imgnote">${
         m.html
@@ -3833,18 +3887,7 @@ function renderReader(m) {
             ? '<div class="body skbody" aria-busy="true"><i style="width:82%"></i><i style="width:94%"></i><i style="width:61%"></i></div>'
             : `<div class="body">${quote(m.text || '')}</div>`
       }
-      ${
-        files.length
-          ? `<div class="atts-h"><span>${files.length} attachment${files.length > 1 ? 's' : ''}, ${size(files.reduce((t, x) => t + (x.a.size || 0), 0))}</span>${files.length > 1 ? '<button class="linkbtn" type="button" data-act="dlall">Download all</button>' : ''}</div>
-      <div class="atts">${files
-        .map(({ a, i }) => {
-          const pic = /^image\/(jpeg|png|gif|webp)$/.test(a.type || '') && (a.size || 0) < 8e6,
-            had = pic && thumbUrls.get(`${m.id}/${a.id}`);
-          return `<button class="att${pic ? ' photo' : ''}" type="button" data-act="dl" data-i="${i}" ${pic ? 'data-thumb' : ''} title="${pic ? 'Open' : 'Download'} ${esc(a.name)}"><span class="th${had ? ' pic' : ''}" aria-hidden="true"${had ? ` style="background-image:url(&quot;${had}&quot;)"` : ''}>${/^image\//.test(a.type || '') ? '<svg class="i" viewBox="0 0 20 20" fill="none" stroke="currentColor"><rect x="3" y="4" width="14" height="12" rx="2"/><circle cx="7.5" cy="8.5" r="1.5"/><path d="M3.5 14l4-4 3 3 2-2 4 3.5"/></svg>' : icon('clip')}</span><span class="t"><b>${esc(a.name)}</b><span>${size(a.size)}</span></span>${icon('down')}</button>`;
-        })
-        .join('')}</div>`
-          : ''
-      }
+      ${filesHtml(m)}
       </div>
       ${S.thread ? cards(S.thread.filter(x => x.date > m.date)) : ''}
       <div class="replybar">
@@ -3864,10 +3907,12 @@ function renderReader(m) {
     still.getAnimations().forEach(a => a.finish());
   }
   pane.scrollTop = top;
+  if (at != null) pane.scrollTop = top + $('.reader > .msg', pane).getBoundingClientRect().top - at;
   S.open = m;
-  thumbs(m);
+  thumbs(m, $('.reader > .msg', pane));
   if (app.dataset.view === 'mail' && app.dataset.depth !== 'pane' && !(fresh && !splitPane()))
     app.dataset.depth = 'pane';
+  if (at == null) showOpened();
   if (fresh) setTimeout(reveal, 900);
   watchSubj();
   if (m.html) showHtml(m);
@@ -3887,9 +3932,19 @@ function renderReader(m) {
   sentKeys(m);
   screenerNote(m);
 }
+function showOpened() {
+  const t = $('.reader > .tools', pane),
+    g = $('.reader > .msg', pane),
+    first = $('.reader > .tm-w', pane);
+  if (!g || !first || pane.scrollTop) return;
+  const box = pane.getBoundingClientRect(),
+    y = g.getBoundingClientRect().top;
+  if (y - box.top > box.height * 0.45)
+    pane.scrollTop = y - (t ? t.getBoundingClientRect().bottom : box.top) - 8;
+}
 const thumbUrls = new Map();
-async function thumbs(m) {
-  for (const b of $$('.atts .att[data-thumb]', pane)) {
+async function thumbs(m, root) {
+  for (const b of root ? $$('.atts .att[data-thumb]', root) : []) {
     const a = m.attachments?.[+b.dataset.i];
     if (!a) continue;
     const key = `${m.id}/${a.id}`;
@@ -3918,7 +3973,7 @@ async function thumbs(m) {
         continue;
       }
     }
-    if (S.open !== m || !b.isConnected) return;
+    if (!b.isConnected) return;
     const th = b.querySelector('.th');
     if (th) {
       th.style.backgroundImage = `url("${url}")`;
@@ -3999,7 +4054,7 @@ function cards(xs) {
   return xs
     .map(
       x =>
-        `<div class="tm-w"><button class="tm" type="button" data-tm="${x.id}" aria-expanded="false">${avatar(x.from)}<span class="tm-t"><span class="tm-l1"><span class="tm-n">${esc(mine(x.from.addr) ? 'You' : nameOf(x.from))}</span>${x.from.name ? `<span class="tm-a">${esc(x.from.addr)}</span>` : ''}</span><span class="tm-to">${esc(toLineOf(x))}</span></span><time datetime="${x.date}" title="${esc(full(x.date))}">${phone() ? when(x.date) : full(x.date)}</time></button><div class="tm-b" id="tmb-${x.id}" hidden></div></div>`,
+        `<div class="tm-w"><button class="tm${x.unread ? ' new' : ''}" type="button" data-tm="${x.id}" aria-expanded="false">${avatar(x.from)}<span class="tm-t"><span class="tm-l1"><span class="tm-n">${esc(mine(x.from.addr) ? 'You' : nameOf(x.from))}</span>${x.from.name ? `<span class="tm-a">${esc(x.from.addr)}</span>` : ''}${x.attachments > 0 ? `<span class="tm-clip" role="img" aria-label="Has attachments">${icon('clip')}</span>` : ''}</span><span class="tm-to">${esc(toLineOf(x))}</span></span><time datetime="${x.date}" title="${esc(full(x.date))}">${phone() ? when(x.date) : full(x.date)}</time></button><div class="tm-b" id="tmb-${x.id}" hidden></div></div>`,
     )
     .join('');
 }
@@ -4022,6 +4077,15 @@ async function openCard(id) {
   }
   b.setAttribute('aria-expanded', 'true');
   box.hidden = false;
+  const x0 = S.thread?.find(x => x.id === id);
+  if (x0?.unread) {
+    x0.unread = false;
+    b.classList.remove('new');
+    inOrder(id, () => api.update(id, { unread: false })).then(
+      () => railSoon(),
+      () => {},
+    );
+  }
   if (box.dataset.done) return;
   let r;
   try {
@@ -4030,7 +4094,9 @@ async function openCard(id) {
     box.innerHTML = `<p class="say bad">${esc(x.message)}</p>`;
     return;
   }
+  if (!box.isConnected) return;
   box.dataset.done = '1';
+  S.cards?.set(id, r);
   if (r.locked) {
     box.innerHTML = S.me.keys?.some(k => k.privacy_kdf)
       ? `<p class="plain">Encrypted with an older key. <a href="${S.back}/${esc(id)}">Open it</a></p>`
@@ -4041,8 +4107,10 @@ async function openCard(id) {
   if (to && !to.textContent) to.textContent = toLineOf(r);
   if (r.html) {
     box.innerHTML =
-      strangerNote(r) +
-      '<div class="htmlwrap"><iframe class="htmlmail" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Message"></iframe></div>';
+      signNote(r) +
+      '<div class="htmlwrap"><iframe class="htmlmail" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Message"></iframe></div>' +
+      filesHtml(r);
+    thumbs(r, box);
     const auto = S.me.images !== false;
     if (auto && r.remote_images_blocked && !r.armored) {
       try {
@@ -4056,7 +4124,10 @@ async function openCard(id) {
       false,
       `card:${id}`,
     );
-  } else box.innerHTML = `${strangerNote(r)}<div class="body">${quote(r.text || '')}</div>`;
+  } else {
+    box.innerHTML = `${signNote(r)}<div class="body">${quote(r.text || '')}</div>${filesHtml(r)}`;
+    thumbs(r, box);
+  }
 }
 const snzWhen = iso => {
   const d = new Date(iso),
@@ -4959,6 +5030,11 @@ async function openCompose(c, back) {
     showCompose();
   } else location.hash = '#/compose';
   return true;
+}
+async function aside(c) {
+  if (S.compose === c) return;
+  c.dirty = true;
+  if (!(await saveDraftNow(c, true))) await keep(c);
 }
 function startCompose(mode, m, seed) {
   if (m?.pending) {
@@ -6793,15 +6869,16 @@ async function saveDraftNow(c, quiet) {
     c.saveNote = missed.length ? `Draft saved without ${list3(missed)}` : null;
     c.dirty = (c.ver || 0) !== v;
     try {
-      sessionStorage.setItem(
-        'foldoy-composing',
-        JSON.stringify({
-          id: r.id,
-          ref: ['reply', 'replyall', 'forward'].includes(c.mode) ? c.ref : null,
-          mode: c.mode,
-          back: S.back,
-        }),
-      );
+      if (!S.compose || S.compose === c)
+        sessionStorage.setItem(
+          'foldoy-composing',
+          JSON.stringify({
+            id: r.id,
+            ref: ['reply', 'replyall', 'forward'].includes(c.mode) ? c.ref : null,
+            mode: c.mode,
+            back: S.back,
+          }),
+        );
     } catch (_) {}
     if (!quiet) {
       const st = $('#cst');
@@ -7257,7 +7334,7 @@ async function sendOnce(c) {
             clearTimeout(timer);
             S.outbox = null;
             c.sent = false;
-            openCompose(c, back);
+            openCompose(c, back).then(ok => ok || aside(c));
           },
         },
       ],
@@ -7362,8 +7439,13 @@ async function deliver(c) {
     toast('Sent');
     S.key = '';
     await railQuiet();
-    if (/^#\/(f|s)\//.test(location.hash) || !location.hash)
-      showMail({ folder: S.folder, q: S.q, id: S.sel || undefined, force: true });
+    if (/^#\/(f|s)\//.test(location.hash) || !location.hash) {
+      const stays =
+        S.open && !S.open.pending && S.open.id === S.sel && S.me.threads && S.open.thread_id;
+      showMail({ folder: S.folder, q: S.q, id: S.sel || undefined, force: !stays })
+        .then(() => stays && joinThread())
+        .catch(() => {});
+    }
   } catch (x) {
     c.delivering = false;
     if (S.out) {
@@ -7683,7 +7765,7 @@ async function closeCompose(discard) {
               c.sent = false;
               c.gone = false;
               c.dirty = true;
-              if (!(await openCompose(c, back))) return;
+              if (!(await openCompose(c, back))) return aside(c);
               setTimeout(() => {
                 if (S.compose === c) saveDraft(true);
               }, 400);
@@ -7711,7 +7793,7 @@ async function act(kind) {
   const m = S.open;
   if (!m) return;
   if (kind === 'archive' && m.folder === 'archive') return;
-  const n = S.items.findIndex(x => x.id === m.id);
+  const n = S.items.indexOf(rowAt(m.id));
   const nextId = (S.items[n + 1] || S.items[n - 1] || {}).id;
   if (kind === 'flag') {
     const paint = () => {
@@ -7757,8 +7839,7 @@ async function act(kind) {
     if (!af) return;
     op = Promise.all(ids.map(id => inOrder(id, () => api.update(id, { folder: af.id }))));
   }
-  const gone = from === 'trash',
-    home = schedOf(m) ? 'drafts' : from;
+  const gone = from === 'trash';
   if (kind === 'trash')
     op = Promise.all(
       ids.map(id =>
@@ -7773,16 +7854,20 @@ async function act(kind) {
     from === 'trash'
       ? null
       : async () => {
-          await Promise.all(ids.map(id => api.update(id, { folder: home })));
+          const was = (await op.catch(() => [])) || [];
+          await Promise.all(
+            ids.map((id, i) => api.update(id, { folder: was[i]?.stopped ? 'drafts' : from })),
+          );
         },
     op,
   );
 }
 async function leave(m, n, nextId, said, undo, op = Promise.resolve()) {
   const from = (S.back = (S.back || '#/f/inbox').replace(/^(#\/[fs]\/[^/]*).*$/, '$1'));
-  if (n >= 0) S.items.splice(n, 1);
-  if (S.raw) S.raw = S.raw.filter(x => x.id !== m.id && !(m.group || []).includes(x.id));
-  $(`.row[data-id="${m.id}"]`, list)?.remove();
+  const row = n >= 0 ? S.items.splice(n, 1)[0] : null,
+    went = new Set([m.id, ...(m.group || []), ...(row?.group || [])]);
+  if (S.raw) S.raw = S.raw.filter(x => !went.has(x.id));
+  $(`.row[data-id="${row?.id || m.id}"]`, list)?.remove();
   const tot = $('.ltot', list);
   if (tot) tot.textContent = ltotText();
   if (m.unread && !S.q) railSoon(m.folder, -1);
@@ -8016,7 +8101,7 @@ async function moveTo(id) {
   const m = S.open;
   if (!m) return;
   const from = m.folder,
-    n = S.items.findIndex(x => x.id === m.id),
+    n = S.items.indexOf(rowAt(m.id)),
     nextId = (S.items[n + 1] || S.items[n - 1] || {}).id,
     ids = expand(m.id);
   const op = Promise.all(ids.map(x => inOrder(x, () => api.update(x, { folder: id }))));
@@ -8084,7 +8169,7 @@ async function doSnooze(iso) {
   }
   const m = S.open;
   if (!m) return;
-  const n = S.items.findIndex(x => x.id === m.id),
+  const n = S.items.indexOf(rowAt(m.id)),
     nextId = (S.items[n + 1] || S.items[n - 1] || {}).id,
     ids = expand(m.id);
   try {
@@ -8138,7 +8223,7 @@ async function blockNow() {
   if (!m) return;
   const addr = m.from.addr,
     from = m.folder,
-    n = S.items.findIndex(x => x.id === m.id),
+    n = S.items.indexOf(rowAt(m.id)),
     nextId = (S.items[n + 1] || S.items[n - 1] || {}).id,
     ids = expand(m.id);
   try {
@@ -8248,9 +8333,9 @@ async function unsubscribe() {
   say(esc(r.error || "This list didn't say how to leave it."), true);
 }
 function refreshRow(id) {
-  const r = $(`.row[data-id="${id}"]`, list),
-    it = S.items.find(x => x.id === id);
-  if (r && it) {
+  const it = rowAt(id),
+    r = it && $(`.row[data-id="${it.id}"]`, list);
+  if (r) {
     const t = document.createElement('div');
     t.innerHTML = rowsHtml([it], S.back);
     r.replaceWith(t.firstElementChild);
@@ -12165,10 +12250,11 @@ document.addEventListener('click', async e => {
     }
     return;
   }
-  if (a === 'dl') return previewFile(S.open, +t.dataset.i);
+  if (a === 'dl') return previewFile(msgOf(t.dataset.mid), +t.dataset.i);
   if (a === 'dlall') {
-    (S.open?.attachments || []).forEach((x, i) => {
-      if (!shownInline(S.open, x)) setTimeout(() => downloadFile(S.open, i), i * 250);
+    const m = msgOf(t.dataset.mid);
+    (m?.attachments || []).forEach((x, i) => {
+      if (!shownInline(m, x)) setTimeout(() => downloadFile(m, i), i * 250);
     });
     return;
   }

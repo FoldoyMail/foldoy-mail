@@ -9158,7 +9158,7 @@ svg.i :is(path, circle, rect, line, polyline, polygon) {
   }
 }
 @media (max-width: 1023px) and (hover: none) {
-  .reader .msg > .atts-h {
+  .reader :is(.msg, .tm-b) > .atts-h {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -9168,7 +9168,7 @@ svg.i :is(path, circle, rect, line, polyline, polygon) {
     font-size: 13px;
     color: var(--ink-2);
   }
-  .reader .msg > .atts-h .linkbtn {
+  .reader :is(.msg, .tm-b) > .atts-h .linkbtn {
     padding: 12px 0;
     margin: -12px 0;
     border: 0;
@@ -9178,13 +9178,13 @@ svg.i :is(path, circle, rect, line, polyline, polygon) {
     font-weight: 500;
     color: var(--ink);
   }
-  .reader .msg > .atts {
+  .reader :is(.msg, .tm-b) > .atts {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
     margin-top: 4px;
   }
-  .reader .msg > .atts .att {
+  .reader :is(.msg, .tm-b) > .atts .att {
     grid-column: 1 / -1;
     min-height: 56px;
     padding: 8px 4px 8px 8px;
@@ -9193,23 +9193,25 @@ svg.i :is(path, circle, rect, line, polyline, polygon) {
     justify-content: flex-start;
     border-radius: 12px;
   }
-  .reader .msg > .atts .att .t {
+  .reader :is(.msg, .tm-b) > .atts .att .t {
     text-align: left;
   }
-  .reader .msg > .atts .att .th {
+  .reader :is(.msg, .tm-b) > .atts .att .th {
     width: 40px;
     height: 40px;
     border-radius: 8px;
     background-size: cover;
     background-position: center;
+    display: grid;
+    place-items: center;
   }
-  .reader .msg > .atts .att > .i {
+  .reader :is(.msg, .tm-b) > .atts .att > .i {
     flex: none;
     width: 44px;
     height: 20px;
     color: var(--ink-2);
   }
-  .reader .msg > .atts .att.photo {
+  .reader :is(.msg, .tm-b) > .atts .att.photo {
     grid-column: auto;
     display: flex;
     flex-direction: column;
@@ -9220,38 +9222,38 @@ svg.i :is(path, circle, rect, line, polyline, polygon) {
     overflow: hidden;
     border-radius: 12px;
   }
-  .reader .msg > .atts .att.photo .th {
+  .reader :is(.msg, .tm-b) > .atts .att.photo .th {
     width: 100%;
     height: auto;
     aspect-ratio: 4 / 3;
     border-radius: 0;
   }
-  .reader .msg > .atts .att.photo .th .i {
+  .reader :is(.msg, .tm-b) > .atts .att.photo .th .i {
     width: 26px;
     height: 26px;
     opacity: 0.5;
   }
-  .reader .msg > .atts .att.photo .th.pic .i {
+  .reader :is(.msg, .tm-b) > .atts .att.photo .th.pic .i {
     display: none;
   }
-  .reader .msg > .atts .att.photo .t {
+  .reader :is(.msg, .tm-b) > .atts .att.photo .t {
     padding: 8px 10px 10px;
   }
-  .reader .msg > .atts .att.photo .t b {
+  .reader :is(.msg, .tm-b) > .atts .att.photo .t b {
     font-size: 13px;
   }
-  .reader .msg > .atts .att.photo .t span {
+  .reader :is(.msg, .tm-b) > .atts .att.photo .t span {
     font-size: 12px;
   }
-  .reader .msg > .atts .att.photo > .i {
+  .reader :is(.msg, .tm-b) > .atts .att.photo > .i {
     display: none;
   }
 }
 @media (max-width: 1023px) and (hover: none) {
-  .reader .msg > .atts-h > span {
+  .reader :is(.msg, .tm-b) > .atts-h > span {
     line-height: 20px;
   }
-  .reader .msg > .atts-h .linkbtn {
+  .reader :is(.msg, .tm-b) > .atts-h .linkbtn {
     display: inline-flex;
     align-items: center;
     height: 44px;

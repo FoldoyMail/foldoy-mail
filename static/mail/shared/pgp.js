@@ -1032,6 +1032,32 @@ function param(h, name) {
     h.match(new RegExp(`\\b${name}=([^;\\s]+)`, 'i'));
   return q ? decodeWords(q[1]) : undefined;
 }
+const EXT = {
+  'application/pdf': '.pdf',
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/gif': '.gif',
+  'image/webp': '.webp',
+  'message/rfc822': '.eml',
+  'text/calendar': '.ics',
+  'text/csv': '.csv',
+  'application/zip': '.zip',
+};
+const unqp = body =>
+  latin(
+    body
+      .replace(/=\r?\n/g, '')
+      .replace(/=([0-9A-F]{2})|[\s\S]/gi, (m, x) => (x ? String.fromCharCode(parseInt(x, 16)) : m)),
+  );
+const filled = b => !!(b.html || b.text || '').trim();
+const joinText = bs => {
+  const t = bs.map(b => b.text).filter(x => x !== null);
+  return t.length ? t.join('\n\n') : null;
+};
+const asHtml = t =>
+  `<div style="white-space:pre-wrap">${t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])}</div>`;
+const joinHtml = bs =>
+  bs.length === 1 ? bs[0].html : bs.map(b => b.html ?? asHtml(b.text || '')).join('\n');
 export const MIME_DEPTH = 12;
 export const MIME_PARTS = 500;
 export function mime(raw) {
@@ -1039,7 +1065,8 @@ export function mime(raw) {
   const out = { text: null, html: null, subject: null, files: [], bcc: null };
   let parts = 0,
     over = false;
-  const walk = (part, top, depth = 0) => {
+  const blocks = [];
+  const walk = (part, top, depth = 0, sink = blocks, alt = false) => {
     if (over) return;
     if (depth > MIME_DEPTH || ++parts > MIME_PARTS) {
       over = true;
@@ -1075,26 +1102,53 @@ export function mime(raw) {
           `(?:^|\\r?\\n)--${bd.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(--)?[ \\t]*(?:\\r?\\n|$)`,
         ),
       );
+      const either = type === 'multipart/alternative',
+        kids = [];
       for (let i = 1; i + 1 < seg.length; i += 2) {
         if (seg[i]) break;
-        if (seg[i + 1].trim()) walk(seg[i + 1], false, depth + 1);
+        if (!seg[i + 1].trim()) continue;
+        const kid = either ? [] : sink;
+        walk(seg[i + 1], false, depth + 1, kid, either || (alt && type === 'multipart/related'));
+        if (either && kid.length) kids.push(kid);
+      }
+      if (either && kids.length) {
+        const rich = kids.find(k => k.some(b => b.html !== null)),
+          plain = kids.find(k => k.every(b => b.html === null));
+        sink.push({
+          text: plain ? joinText(plain) : rich ? joinText(rich) : null,
+          html: rich ? joinHtml(rich) : null,
+        });
       }
       return;
     }
-    if (type === 'application/pgp-signature') return;
+    if (
+      /^(application\/(pgp-signature|pgp-encrypted|(x-)?pkcs7-signature)|text\/rfc822-headers)$/.test(
+        type,
+      )
+    )
+      return;
     const disp = (h.match(/^content-disposition:\s*([^;\s]+)/im) || [, ''])[1].toLowerCase();
     const fname = param(h, 'filename') || param(h, 'name');
     const cid = ((h.match(/^content-id:\s*<?([^>\s]+)>?/im) || [])[1] || '').toLowerCase() || null;
-    if (disp === 'attachment' || ((fname || cid) && !type.startsWith('text/'))) {
-      const packed = te === 'base64' ? body.replace(/\s+/g, '') : null;
+    const words = type === 'text/plain' || type === 'text/html';
+    if (
+      disp === 'attachment' ||
+      ((fname || cid) && !type.startsWith('text/')) ||
+      (!words && !alt) ||
+      (fname && (sink.length > 0 || !words) && !alt)
+    ) {
+      const packed = te === 'base64' ? body.replace(/\s+/g, '') : null,
+        plain = () => (te === 'quoted-printable' ? unqp(body) : enc(body));
       out.files.push({
-        name: fname || 'attachment',
+        name: fname || `attachment${EXT[type] || ''}`,
         type,
         cid,
         size: packed
           ? Math.floor((packed.length * 3) / 4) - (packed.match(/=+$/) || [''])[0].length
-          : enc(body).length,
-        bytes: () => (packed ? unb64(packed) : enc(body)),
+          : te === 'quoted-printable'
+            ? body.replace(/=\r?\n/g, '').replace(/=[0-9A-F]{2}/gi, '.').length
+            : enc(body).length,
+        bytes: () => (packed ? unb64(packed) : plain()),
       });
       return;
     }
@@ -1104,20 +1158,10 @@ export function mime(raw) {
         txt = textOf(unb64(body.replace(/\s+/g, '')), charset);
       } catch {}
     }
-    if (te === 'quoted-printable')
-      txt = textOf(
-        latin(
-          body
-            .replace(/=\r?\n/g, '')
-            .replace(/=([0-9A-F]{2})|[\s\S]/gi, (m, x) =>
-              x ? String.fromCharCode(parseInt(x, 16)) : m,
-            ),
-        ),
-        charset,
-      );
-    if (type === 'text/plain' && out.text === null)
-      out.text = txt.replace(/\r\n/g, '\n').replace(/\n$/, '');
-    if (type === 'text/html' && out.html === null) out.html = txt;
+    if (te === 'quoted-printable') txt = textOf(unqp(body), charset);
+    if (type === 'text/plain')
+      sink.push({ text: txt.replace(/\r\n/g, '\n').replace(/\n$/, ''), html: null });
+    if (type === 'text/html') sink.push({ text: null, html: txt });
   };
   if (!/^[\w-]+:/m.test(raw.split(/\r?\n\r?\n/)[0] || ''))
     return { text: raw, html: null, subject: null, files: [] };
@@ -1126,6 +1170,9 @@ export function mime(raw) {
   } catch {
     over = true;
   }
+  const said = blocks.some(filled) ? blocks.filter(filled) : blocks.slice(0, 1);
+  out.text = joinText(said);
+  out.html = said.some(b => b.html !== null) ? joinHtml(said) : null;
   if (over)
     return {
       text: raw.slice(0, 200000),
