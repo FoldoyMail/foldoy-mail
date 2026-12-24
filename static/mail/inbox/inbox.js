@@ -10209,7 +10209,7 @@ function drawSettings(key) {
         ${
           asking
             ? `<form class="sf" id="aaf" novalidate>
-          <p class="t">${setMode === 'aa-on' ? 'New mail will stay readable on our server.' : 'New mail will be encrypted with your key again.'}</p>
+          <p class="t">${setMode === 'aa-on' ? 'New mail will stay readable on our server.' : 'New mail will be encrypted with your key again. Mail received or sent while Any mail app was on stays readable on our server until you delete it.'}</p>
           <label class="label" for="aapw">Your login password</label><div class="field"><input id="aapw" type="password" autocomplete="current-password"></div>
           ${S.me.two_factor ? '<label class="label" for="aac">Code from your authenticator app</label><div class="field"><input id="aac" autocomplete="one-time-code" maxlength="20" placeholder="Or a backup code"></div>' : ''}
           ${err('aaerr')}
