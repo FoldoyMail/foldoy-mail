@@ -2355,6 +2355,7 @@ async function typed(v) {
   if (rows) rows.dataset.k = S.key;
   search(v, S.searchGen);
 }
+const unused = () => !S.folders.some(f => f.total);
 function rowsInner() {
   const searching = S.q && S.searching?.q === S.q ? S.searching : null;
   const building = !searching && S.q && idx.running && !idx.complete() && idx.state?.listed;
@@ -2367,10 +2368,12 @@ function rowsInner() {
       ? ''
       : S.items.length
         ? ''
-        : !S.q && S.folder === 'inbox'
-          ? phone()
-            ? emptyHtml()
-            : ''
+        : !S.q && S.folder === 'inbox' && unused()
+          ? splitPane()
+            ? ''
+            : phone()
+              ? emptyHtml()
+              : `<div class="blank">${emptyHtml()}</div>`
           : `<div class="emptyf"><img class="art" src="/static/mail/shared/art/address-blank.svg" alt=""><p>${S.q ? `Nothing matches <b>${esc(S.q)}</b>.` : `Nothing in ${esc(folderName())}.`}</p></div>`
   }
     ${S.next ? '<button class="pill soft sm more-btn" type="button" data-act="more">Show more</button>' : ''}`;
@@ -3198,7 +3201,7 @@ list.addEventListener('mouseover', e => {
 });
 list.addEventListener('mouseout', () => clearTimeout(hoverT));
 function emptyPane() {
-  if (S.me.mailbox === 'active' && S.folder === 'inbox' && !S.q && !S.items.length)
+  if (S.me.mailbox === 'active' && S.folder === 'inbox' && !S.q && !S.items.length && unused())
     return emptyAccount();
   if (phone() || !S.items.length) {
     pane.innerHTML = '';
@@ -4515,7 +4518,7 @@ const emptyHtml = () => `<div class="state">
     <div class="acts"><a class="pill light md" href="#/settings/import">Import from Gmail</a><a class="pill soft md" href="#/settings/switch">Forward Gmail here</a><button class="pill soft md" type="button" data-copy="${esc(S.me.address)}">Copy address</button></div>
   </div>`;
 function emptyAccount() {
-  pane.innerHTML = phone() ? '' : `<div class="blank">${emptyHtml()}</div>`;
+  pane.innerHTML = splitPane() ? `<div class="blank">${emptyHtml()}</div>` : '';
   if (phone()) setView('mail', 'list');
 }
 const isNew = () => {
