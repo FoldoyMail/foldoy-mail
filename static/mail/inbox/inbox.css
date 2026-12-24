@@ -2567,6 +2567,9 @@ body:has(.dock, .compose, .list.sopen, .lh.lbar.on) .app[data-view][data-depth] 
   margin-bottom: 6px;
 }
 
+.frrec {
+  margin-top: 32px;
+}
 .blank {
   min-height: 100%;
   display: grid;
@@ -2682,6 +2685,20 @@ body:has(.dock, .compose, .list.sopen, .lh.lbar.on) .app[data-view][data-depth] 
 }
 .ppunlock .label {
   text-align: left;
+}
+.ppunlock .acts > .pill.ghost:first-child {
+  padding-inline: 0;
+}
+.ppunlock .acts > .pill.ghost:first-child:is(:hover, :active):not(:disabled) {
+  background: transparent;
+}
+.keyfold {
+  margin-top: 24px;
+}
+.keyfold > summary {
+  font-size: 13px;
+  color: var(--ink-2);
+  cursor: pointer;
 }
 .rows > .state {
   padding: 8px 20px 24px;
@@ -4430,6 +4447,10 @@ html[data-theme='light'] .ar-dates input {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 22px;
+}
+.sdlg .acts.start {
+  justify-content: flex-start;
+  margin-top: 12px;
 }
 
 .keys {

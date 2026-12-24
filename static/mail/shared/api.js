@@ -79,8 +79,22 @@ async function live(method, path, body, form, tokenOnly) {
   if (!r.ok) throw new ApiError(j.error || 'Something went wrong. Try again.', r.status, j);
   return j;
 }
-const call = (method, path, body) =>
+const once = (method, path, body) =>
   LIVE ? live(method, path, body) : standIn(method, path, body);
+let askKey = null;
+export const onPrivacyKey = fn => {
+  askKey = fn;
+};
+const call = async (method, path, body) => {
+  try {
+    return await once(method, path, body);
+  } catch (x) {
+    if (!x.privacy_key || !askKey || path.endsWith('/key')) throw x;
+    const got = await askKey(x.recovery_code === true);
+    if (!got) throw x;
+    return once(method, path, got === true ? body : { ...body, ...got });
+  }
+};
 const qs = o =>
   Object.entries(o)
     .filter(([, v]) => v !== undefined && v !== null && v !== '')
@@ -281,7 +295,12 @@ export const api = {
   anyAppOn: (auth, code) => call('PUT', 'any-app', { auth, code }),
   anyAppOff: (auth, code) => call('DELETE', 'any-app', { auth, code }),
   ppOff: body => call('DELETE', 'privacy-plus', body),
-  ownKey: (auth, code, public_key) => call('PUT', 'key', { auth, code, public_key, own: true }),
+  ppCheck: pauth => call('POST', 'privacy-plus/check', { pauth }),
+  freshAsk: (auth, code) => sess(call('POST', 'privacy-plus/fresh', { auth, code })),
+  freshComplete: body => sess(call('PUT', 'privacy-plus/fresh', body)),
+  freshCancel: () => sess(call('DELETE', 'privacy-plus/fresh', {})),
+  ownKey: (auth, code, public_key, pauth) =>
+    call('PUT', 'key', { auth, code, public_key, own: true, pauth }),
   setRecovery: (email, auth, code) => call('PUT', 'recovery-email', { email, auth, code }),
   confirmRecovery: code => call('POST', 'recovery-email/confirm', { code }),
   clearRecovery: (auth, code) => call('DELETE', 'recovery-email', { auth, code }),
@@ -372,7 +391,7 @@ const trustRec = async (address, pub) => {
 const NOMATCH = 'Wrong address or recovery code.';
 const recState = { login: '', code: '', token: '', opened: null };
 
-async function officialKeys(onEach = () => {}) {
+async function officialKeys(onEach = () => {}, ask = false) {
   if (OPENED) await OPENED;
   const s = await api.session();
   const working = new Set(
@@ -382,8 +401,14 @@ async function officialKeys(onEach = () => {}) {
   let made = 0;
   for (const a of list) {
     try {
-      await api.aliasKey(a.id, await pgp.newWrappedKey(a.address, REC));
-    } catch {
+      const key = await pgp.newWrappedKey(a.address, REC);
+      await api.aliasKey(a.id, key).catch(async x => {
+        if (!ask || !x.privacy_key) throw x;
+        if (!askKey || !(await askKey(false))) throw Object.assign(x, { stop: true });
+        return api.aliasKey(a.id, key);
+      });
+    } catch (x) {
+      if (x.stop) throw x;
       continue;
     }
     made += 1;
@@ -472,6 +497,7 @@ export const account = {
     });
     await trustRec(s.address, recovery.public_key);
     if (ppOn(s)) REC = null;
+    else await freshAliasKeys(s);
     return rc;
   },
   async unlockOlder(code, s) {
@@ -691,19 +717,77 @@ export const account = {
     return r;
   },
   async ppUnlock(pkey, s) {
+    let pauth;
     try {
-      await pgp.ppUnlock(pkey, s.privacy_plus.kdf, s.keys);
+      pauth = await pgp.ppUnlock(pkey, s.privacy_plus.kdf, s.keys);
     } catch {
       throw new ApiError("That privacy+ key doesn't open your mail.", 403);
     }
     pgp.setIds(s.keys);
     await pgp.remember(s.address);
+    try {
+      await api.ppCheck(pauth);
+      s.fresh_start = null;
+    } catch {
+      if (s.fresh_start)
+        await api.freshCancel().then(
+          () => (s.fresh_start = null),
+          () => {},
+        );
+    }
     REC = null;
     await freshAliasKeys(s);
   },
+  async openPast(pkey, keys) {
+    try {
+      await pgp.openPast(pkey, keys);
+    } catch {
+      throw new ApiError("That privacy+ key doesn't open your mail.", 403);
+    }
+  },
   ppBackup: (s, pkey) => pgp.ppBackup(s.address, pkey),
-  async keyHere(password, s, code) {
+  async ppAuth(pkey, s) {
+    if (!pgp.kdfOk(s.privacy_plus.kdf))
+      throw new ApiError('This key could not be checked safely. Try again later.', 400);
+    return pgp.ppAuth(pkey, s.privacy_plus.kdf);
+  },
+  async ppProve(pkey, s) {
+    await api.ppCheck(await account.ppAuth(pkey, s));
+    s.fresh_start = null;
+  },
+  async rcProof(code, s) {
+    const pre = await api.recoveryPrelogin(s.address);
+    if (!pgp.codeShape(code) || !pgp.kdfOk(pre.kdf))
+      throw new ApiError("That recovery code doesn't match.", 400);
+    return { rauth: await pgp.recoveryAuth(code, pre.kdf) };
+  },
+  async freshComplete(password, s, code) {
     if (OPENED) await OPENED;
+    if (!pgp.kdfOk(s.kdf))
+      throw new ApiError('This could not be checked safely. Try again later.', 400);
+    if (s.key?.own) return api.freshComplete({ auth: await pgp.authFor(password, s.kdf), code });
+    const recPub = await recOf({ ...s, privacy_plus: null });
+    const k = await pgp.nextMainKey(s.address, password, s.kdf, { recPub });
+    const n = await api.freshComplete({ auth: k.auth, code, key: k.key });
+    k.use();
+    pgp.setIds(n.keys);
+    await pgp.remember(n.address);
+    REC = recPub;
+    await freshAliasKeys(n);
+    return n;
+  },
+  async keyHere(password, s, code, pkey) {
+    if (OPENED) await OPENED;
+    if (ppOn(s)) {
+      const kdf = s.privacy_plus.kdf;
+      if (!pgp.kdfOk(kdf))
+        throw new ApiError('This key could not be checked safely. Try again later.', 400);
+      const k = await pgp.nextMainKey(s.address, password, s.kdf, { pp: { pkey, kdf } });
+      const r = await api.setKey({ auth: k.auth, code, pauth: k.pauth, key: k.key });
+      k.use();
+      await pgp.remember(s.address);
+      return r;
+    }
     let rec = await recOf(s);
     if (!rec && s?.recovery?.set && !ppOn(s)) {
       try {
@@ -1735,6 +1819,22 @@ const ppObj = s => ({
   kind: 'key',
   applied: true,
 });
+const freshObj = s => {
+  if (!s.pp?.on || !s.fresh_at) return null;
+  const at = new Date(s.fresh_at).getTime(),
+    day = 86400e3;
+  return {
+    asked: s.fresh_at,
+    ready_at: new Date(at + 7 * day).toISOString(),
+    until: new Date(at + 21 * day).toISOString(),
+    ready: Date.now() >= at + 7 * day,
+  };
+};
+const ppRight = (s, pauth) => {
+  if (!pauth) err('Type your privacy+ key first.', 403);
+  if (pauth !== s.pp.pauth) err('Your privacy+ key is wrong.', 403);
+  s.fresh_at = null;
+};
 const copiesOut = s =>
   s.keys
     .filter(k => k.rcopy)
@@ -2724,6 +2824,42 @@ async function standIn(method, path, body) {
     save();
     return { ok: true };
   }
+  if (r === 'POST privacy-plus' && parts[1] === 'check') {
+    if (!s.pp?.on) err('privacy+ is off already.', 409);
+    ppRight(s, body.pauth);
+    save();
+    return { ok: true, fresh_start: null };
+  }
+  if (parts[0] === 'privacy-plus' && parts[1] === 'fresh') {
+    const w = freshObj(s);
+    if (method === 'DELETE') {
+      if (!w) err('No fresh start is waiting.', 409);
+      s.fresh_at = null;
+      save();
+      return session(s);
+    }
+    if (!s.pp?.on) err('privacy+ is off already.', 409);
+    checkPw(s, body.auth, body.code);
+    if (method === 'POST') {
+      if (w) err('A fresh start is waiting already.', 409);
+      s.fresh_at = new Date().toISOString();
+      save();
+      return session(s);
+    }
+    if (!w) err('No fresh start is waiting.', 409);
+    if (!w.ready) err('Your fresh start is not ready yet.', 409);
+    for (const k of s.keys)
+      if (k.wrapped_key && !k.stale)
+        Object.assign(k, { stale: true, current: false, privacy_kdf: s.pp.kdf });
+    s.pp = s.fresh_at = null;
+    if (body.key) {
+      s.resetting = true;
+      s.keys.unshift(keyRow(s, body.key, null));
+      s.resetting = false;
+    }
+    save();
+    return session(s);
+  }
   if (r === 'DELETE privacy-plus') {
     checkPw(s, body.auth, body.code);
     if (!s.pp?.on) err('privacy+ is off already.', 409);
@@ -2741,7 +2877,7 @@ async function standIn(method, path, body) {
       const k = s.keys.find(y => y.id === x.id);
       if (k) k.rcopy = x.rcopy;
     }
-    s.pp = null;
+    s.pp = s.fresh_at = null;
     save();
     return ppObj(s);
   }
@@ -2787,6 +2923,7 @@ async function standIn(method, path, body) {
   }
   if (r === 'PUT key') {
     checkPw(s, body.auth, body.code);
+    if (s.pp?.on) ppRight(s, body.pauth);
     if (body.own) {
       if (!body.public_key) err('The key is missing.');
       for (const k of s.keys) if (!k.alias) k.current = false;
@@ -3242,6 +3379,7 @@ function session(s) {
     },
     recovery_email: s.recovery_email || { address: null, confirmed: false },
     privacy_plus: ppObj(s),
+    fresh_start: freshObj(s),
     e2e: true,
     kdf: s.kdf,
     keys: clone(s.keys).map(k => {

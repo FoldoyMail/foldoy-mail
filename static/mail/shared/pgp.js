@@ -20,6 +20,7 @@ export const ITER = 600000;
 let ring = [];
 let wrapKey = null;
 let extra = [];
+let past = [];
 const acct = () => ring.find(k => !k.alias)?.priv || null;
 let opening = null,
   epoch = 0;
@@ -237,7 +238,7 @@ export async function rewrapAll(password) {
   wrapKey = wrap;
   return { auth, kdf, keys };
 }
-export const hasKey = () => ring.length > 0 || extra.length > 0;
+export const hasKey = () => ring.length > 0 || extra.length > 0 || past.length > 0;
 export async function newMainKey(address, password, kdf) {
   if (opening) await opening;
   const { auth, wrap } = await derive(password, kdf);
@@ -269,10 +270,12 @@ export const lockTab = () => {
   ring = [];
   wrapKey = null;
   extra = [];
+  past = [];
   rowMem.clear();
 };
 export function setIds(keys) {
   for (const k of ring) {
+    if (k.id) continue;
     const m = (keys || []).find(
       x => (x.alias || null) === k.alias && x.current !== false && !x.stale,
     );
@@ -514,6 +517,7 @@ export async function forget(address) {
   ring = [];
   wrapKey = null;
   extra = [];
+  past = [];
   rowMem.clear();
   await soon(
     tx('readwrite', s => s.clear()),
@@ -532,6 +536,7 @@ export async function forgetAll() {
   ring = [];
   wrapKey = null;
   extra = [];
+  past = [];
   rowMem.clear();
   await soon(
     tx('readwrite', s => s.clear()),
@@ -742,7 +747,7 @@ export async function keptList() {
 export async function keptOpen(rec) {
   if (opening) await opening;
   const o = await load(),
-    keys = [...ring.map(k => k.priv), ...extra];
+    keys = [...ring.map(k => k.priv), ...extra, ...past];
   if (!keys.length) throw new Error('nokey');
   const words = JSON.parse(
       (
@@ -778,7 +783,7 @@ export async function keptDrop(address, id) {
 export async function decrypt(armored, signerKey) {
   if (opening) await opening;
   const o = await load();
-  const keys = [...ring.map(k => k.priv), ...extra];
+  const keys = [...ring.map(k => k.priv), ...extra, ...past];
   if (!keys.length) throw new Error('nokey');
   let data,
     signatures = [];
@@ -1371,12 +1376,12 @@ export async function makeRecovery(code) {
 export async function recoveryCertified(recPub) {
   if (opening) await opening;
   const o = await load();
-  const me = acct();
-  if (!me || !recPub) return false;
+  const mine = ring.filter(k => !k.alias).map(k => k.priv.toPublic());
+  if (!mine.length || !recPub) return false;
   try {
-    return (
-      await (await o.readKey({ armoredKey: recPub })).verifyPrimaryUser([me.toPublic()])
-    ).some(x => x.valid === true);
+    return (await (await o.readKey({ armoredKey: recPub })).verifyPrimaryUser(mine)).some(
+      x => x.valid === true,
+    );
   } catch {
     return false;
   }
@@ -1509,8 +1514,51 @@ export async function ppUnwrapAll(pkey, ppKdf, password, kdf) {
 }
 export async function ppUnlock(pkey, ppKdf, keys) {
   if (!kdfOk(ppKdf)) throw new Error('weak-kdf');
-  const { pwrap } = await derivePP(pkey, ppKdf);
-  return unlockAll(pwrap, keys);
+  const { pauth, pwrap } = await derivePP(pkey, ppKdf);
+  await unlockAll(pwrap, keys);
+  return pauth;
+}
+export async function openPast(pkey, keys) {
+  if (opening) await opening;
+  const at = epoch,
+    sets = new Map(),
+    got = [];
+  for (const k of keys) {
+    const id = JSON.stringify(k.privacy_kdf);
+    sets.set(id, [...(sets.get(id) || []), { ...k, stale: false }]);
+  }
+  for (const set of sets.values()) {
+    if (!kdfOk(set[0].privacy_kdf)) continue;
+    const { pwrap } = await derivePP(pkey, set[0].privacy_kdf);
+    got.push(...(await openKeys(pwrap, set).catch(() => [])));
+  }
+  if (!got.length) throw new Error('wrong');
+  if (at !== epoch) return;
+  const had = new Set(past.map(k => k.getFingerprint()));
+  past.push(...got.map(k => k.priv).filter(k => !had.has(k.getFingerprint())));
+}
+export async function nextMainKey(address, password, kdf, { pp = null, recPub = null } = {}) {
+  if (opening) await opening;
+  if (pp && !kdfOk(pp.kdf)) throw new Error('weak-kdf');
+  const { auth, wrap } = await derive(password, kdf);
+  const { pauth, pwrap } = pp ? await derivePP(pp.pkey, pp.kdf) : {};
+  const { privateKey, publicKey } = await gen(address);
+  return {
+    auth,
+    pauth,
+    key: {
+      public_key: publicKey.armor(),
+      ...(await sealKey(pwrap || wrap, privateKey)),
+      ...(recPub ? { rcopy: await copyOf(privateKey, recPub) } : {}),
+    },
+    use: () => {
+      ring = [
+        { id: null, alias: null, priv: privateKey, fp: privateKey.getFingerprint() },
+        ...(pp ? ring.filter(k => k.alias) : []),
+      ];
+      wrapKey = pwrap || wrap;
+    },
+  };
 }
 export async function ppBackup(address, pkey) {
   if (opening) await opening;

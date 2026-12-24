@@ -8,6 +8,7 @@ import {
   PLANS_URL,
   siteUrl,
   forgetRead,
+  onPrivacyKey,
 } from '../shared/api.js';
 import {
   $,
@@ -1228,9 +1229,21 @@ function ppUnlockPane() {
     <label class="label u-mt24" for="ppukey">privacy+ key</label>
     <div class="field"><input id="ppukey" type="password" autocomplete="off" spellcheck="false"><button class="end" type="button" data-act="showppu">Show</button></div>
     <p class="say bad" id="ppuerr" aria-live="assertive"></p>
+    ${freshSays() ? `<p id="ppufresh">${freshSays()} Unlocking cancels it.</p>` : ''}
     <div class="acts"><button class="pill light md" type="submit" id="ppugo">Unlock</button><button class="pill ghost md" type="button" data-act="logout">Log out</button></div>
+    <div class="acts">${S.me.fresh_start ? '<button class="pill line sm" type="button" id="ppucancel">Cancel the fresh start</button>' : ''}${!S.me.fresh_start || S.me.fresh_start.ready ? `<button class="pill ghost sm" type="button" id="ppulost">${S.me.fresh_start ? 'Start fresh' : 'Lost your privacy+ key?'}</button>` : ''}</div>
   </form></div>`;
   $('#ppukey').focus();
+  $('#ppulost')?.addEventListener('click', freshPane);
+  $('#ppucancel')?.addEventListener('click', async () => {
+    try {
+      S.me = await api.freshCancel();
+      toast('The fresh start is cancelled');
+      ppUnlockPane();
+    } catch (x) {
+      $('#ppuerr').textContent = x.message;
+    }
+  });
   $('[data-act="showppu"]').onclick = e => {
     const i = $('#ppukey');
     i.type = i.type === 'password' ? 'text' : 'password';
@@ -1259,6 +1272,146 @@ function ppUnlockPane() {
     }
   });
 }
+
+const freshSays = () => {
+  const w = S.me.fresh_start;
+  if (!w) return '';
+  return w.ready
+    ? `A fresh start without your privacy+ key was asked for on ${dayMonth(w.asked)}. It is ready until ${dayMonth(w.until)}.`
+    : `A fresh start without your privacy+ key was asked for on ${dayMonth(w.asked)}. It is ready on ${dayMonth(w.ready_at)}.`;
+};
+const freshWhat = () =>
+  S.me.fresh_start?.ready
+    ? S.me.key?.own
+      ? 'privacy+ turns off. New mail is still encrypted to your own PGP key.'
+      : 'privacy+ turns off and this browser makes you a new key. Mail from before stays encrypted with your privacy+ key.'
+    : `In 7 days you can turn privacy+ off${S.me.key?.own ? '' : ' and get a new key'}. Mail from before stays encrypted with your privacy+ key. ${S.me.recovery_email?.confirmed ? `We write to ${esc(S.me.recovery_email.address)} now.` : ''}`;
+async function freshGo(password, code) {
+  if (!password) throw new Error('Enter your password.');
+  if (S.me.fresh_start?.ready) {
+    S.me = await account.freshComplete(password, S.me, code);
+    toast('privacy+ is off. New mail opens again.');
+    return true;
+  }
+  S.me = await api.freshAsk(await account.auth(password, S.me), code);
+  toast(`Your fresh start is ready on ${dayMonth(S.me.fresh_start.ready_at)}`);
+  return false;
+}
+function freshPane() {
+  const go = S.me.fresh_start?.ready ? 'Start fresh' : 'Ask for a fresh start';
+  pane.innerHTML = `<div class="blank"><form class="state ppunlock" id="frpf" novalidate>
+    <h2>Start fresh without your privacy+ key</h2>
+    <p>${freshWhat()}</p>
+    <label class="label u-mt24" for="frpw">Your login password</label>
+    <div class="field"><input id="frpw" type="password" autocomplete="current-password"></div>
+    ${S.me.two_factor ? '<label class="label" for="frtf">Code from your authenticator app</label><div class="field"><input id="frtf" inputmode="numeric" autocomplete="one-time-code" maxlength="12"></div>' : ''}
+    <p class="say bad" id="frerr" aria-live="assertive"></p>
+    <div class="acts"><button class="pill light md" type="submit" id="frgo">${go}</button><button class="pill ghost md" type="button" id="frback">Back</button></div>
+    ${S.me.recovery_email?.confirmed && S.me.recovery?.set ? `<div class="frrec"><p>Your recovery email is <b>${esc(S.me.recovery_email.address)}</b>. It can reset your password.</p><div class="acts"><button class="pill line sm" type="button" id="frrec">Remove it</button></div></div>` : ''}
+  </form></div>`;
+  $('#frpw').focus();
+  $('#frback').onclick = ppUnlockPane;
+  $('#frrec')?.addEventListener('click', async e => {
+    const b = e.currentTarget,
+      er = $('#frerr');
+    er.textContent = '';
+    if (!$('#frpw').value) {
+      er.textContent = 'Enter your password.';
+      return $('#frpw').focus();
+    }
+    b.setAttribute('aria-busy', 'true');
+    try {
+      S.me.recovery_email = await api.clearRecovery(
+        await account.auth($('#frpw').value, S.me),
+        $('#frtf')?.value.trim() || undefined,
+      );
+      toast('Recovery email removed');
+      freshPane();
+    } catch (x) {
+      er.textContent = x.message;
+      b.removeAttribute('aria-busy');
+    }
+  });
+  onSubmit($('#frpf'), async e => {
+    e.preventDefault();
+    const b = $('#frgo'),
+      er = $('#frerr');
+    er.textContent = '';
+    b.setAttribute('aria-busy', 'true');
+    try {
+      if (!(await freshGo($('#frpw').value, $('#frtf')?.value.trim() || undefined)))
+        return ppUnlockPane();
+    } catch (x) {
+      er.textContent = x.message;
+      $('#frpw').select();
+      b.removeAttribute('aria-busy');
+      return;
+    }
+    await start();
+  });
+}
+let ppAsking = null;
+function askPrivacyKey(code) {
+  return (ppAsking ||= new Promise(done => {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<dialog class="sdlg" id="ppdlg" aria-labelledby="ppdh"><form id="ppdf" novalidate>
+        <h2 id="ppdh">Your privacy+ key</h2>
+        <p class="t">This decides who can open your mail, so it needs your privacy+ key.</p>
+        <label class="label" for="ppdk" id="ppdl">privacy+ key</label><div class="field"><input id="ppdk" type="password" autocomplete="off" spellcheck="false"></div>
+        <p class="say bad" id="ppderr" aria-live="assertive"></p>
+        ${code ? '<div class="acts start"><button class="pill line sm" type="button" id="ppdc">Use your recovery code</button></div>' : ''}
+        <div class="acts"><button class="pill ghost md" type="button" id="ppdx">Cancel</button><button class="pill light md" type="submit">Continue</button></div>
+      </form></dialog>`,
+    );
+    const dlg = $('#ppdlg'),
+      end = ok => {
+        ppAsking = null;
+        dlg.remove();
+        done(ok);
+      };
+    dlg.showModal();
+    $('#ppdk').focus();
+    $('#ppdx').onclick = () => end(false);
+    let byCode = false;
+    $('#ppdc')?.addEventListener('click', () => {
+      byCode = !byCode;
+      $('#ppdh').textContent = byCode ? 'Your recovery code' : 'Your privacy+ key';
+      $('.t', dlg).textContent =
+        `This decides who can open your mail, so it needs your ${byCode ? 'recovery code' : 'privacy+ key'}.`;
+      $('#ppdl').textContent = byCode ? 'Recovery code' : 'privacy+ key';
+      $('#ppdc').textContent = byCode ? 'Use your privacy+ key' : 'Use your recovery code';
+      $('#ppderr').textContent = '';
+      $('#ppdk').value = '';
+      $('#ppdk').type = byCode ? 'text' : 'password';
+      $('#ppdk').focus();
+    });
+    dlg.addEventListener('cancel', e => {
+      e.preventDefault();
+      end(false);
+    });
+    onSubmit($('#ppdf'), async e => {
+      e.preventDefault();
+      const b = $('button[type=submit]', dlg);
+      $('#ppderr').textContent = '';
+      if (!$('#ppdk').value) {
+        $('#ppderr').textContent = byCode ? 'Type your recovery code.' : 'Type your privacy+ key.';
+        return;
+      }
+      b.setAttribute('aria-busy', 'true');
+      try {
+        if (byCode) return end(await account.rcProof($('#ppdk').value, S.me));
+        await account.ppProve($('#ppdk').value, S.me);
+        end(true);
+      } catch (x) {
+        $('#ppderr').textContent = x.message;
+        $('#ppdk').select();
+        b.removeAttribute('aria-busy');
+      }
+    });
+  }));
+}
+onPrivacyKey(askPrivacyKey);
 
 function claimPane() {
   setView('pending', 'pane');
@@ -2116,7 +2269,7 @@ function renderList() {
     </form>
     ${chipsHtml(f)}
     ${locked ? `<div class="lockbar"><span>${icon('key')}Your own key isn't loaded</span><button class="pill soft sm" type="button" data-act="unlock">Load</button></div>` : ''}
-    <div class="rows" data-k="${esc(S.key)}" role="list" ${S.picked.size ? 'data-picking="1"' : ''}>${S.q ? '' : bigTitle(f) + rcNoticeHtml()}${rowsInner()}</div>`;
+    <div class="rows" data-k="${esc(S.key)}" role="list" ${S.picked.size ? 'data-picking="1"' : ''}>${S.q ? '' : bigTitle(f) + freshNoticeHtml() + rcNoticeHtml()}${rowsInner()}</div>`;
   pagePop();
   $('#searchf').addEventListener('submit', e => {
     e.preventDefault();
@@ -3360,7 +3513,7 @@ async function openMessage(id) {
   if (m.locked) {
     bootDone();
     setView('mail', 'pane');
-    return loadKeyPane(m);
+    return olderKeyPane(m);
   }
   if (m.folder === 'drafts' && S.outbox?.c?.draftId === m.id) {
     clearTimeout(S.outbox.timer);
@@ -3830,7 +3983,9 @@ async function openCard(id) {
   }
   box.dataset.done = '1';
   if (r.locked) {
-    box.innerHTML = '<p class="plain">Encrypted. Load your key to read it.</p>';
+    box.innerHTML = S.me.keys?.some(k => k.privacy_kdf)
+      ? `<p class="plain">Encrypted with an older key. <a href="${S.back}/${esc(id)}">Open it</a></p>`
+      : '<p class="plain">Encrypted. Load your key to read it.</p>';
     return;
   }
   const to = b.querySelector('.tm-to');
@@ -4460,7 +4615,26 @@ function foldQuote(fr) {
   );
 }
 
-function loadKeyPane(m) {
+async function olderKeyPane(m) {
+  const keys = S.me.keys || [],
+    left = keys.filter(k => k.privacy_kdf),
+    sel = S.sel;
+  if (!left.length) return loadKeyPane(m);
+  let to = new Set();
+  const hit = [];
+  try {
+    to = await pgp.encryptedTo(m.armored);
+    for (const k of keys)
+      if ((await pgp.keyIds(k.public_key).catch(() => [])).some(id => to.has(id))) hit.push(k);
+  } catch {}
+  if (S.sel !== sel) return;
+  const past = hit.filter(k => k.privacy_kdf);
+  if (past.length) return loadKeyPane(m, left, past.length === hit.length);
+  if (hit.length || (to.size && ![...to].some(id => /^0+$/.test(id)))) return loadKeyPane(m);
+  loadKeyPane(m, left, !S.me.key?.own && !keys.some(k => k.stale && !k.privacy_kdf));
+}
+function loadKeyPane(m, past = [], sure = false) {
+  if (past.length) return pastKeyPane(m, past, sure);
   const own = S.me.key?.own;
   if (m) S.open = m;
   setView('mail', m ? 'pane' : phone() ? 'pane' : app.dataset.depth);
@@ -4476,13 +4650,29 @@ function loadKeyPane(m) {
             : `It arrived before your password reset. ${S.me.recovery?.set ? 'Your recovery code opens it again, in Settings. Or load' : 'Load'} your key file with its passphrase to read it here.`
         }</p>
         ${!own && S.me.recovery?.set ? '<div class="acts"><a class="pill light md" href="#/settings/security" data-act="rcunlock">Unlock with your recovery code</a></div>' : ''}
-        <textarea class="keybox" id="pkey" spellcheck="false" placeholder="-----BEGIN PGP PRIVATE KEY BLOCK-----" aria-label="${own ? 'Your private key' : 'Your key file'}"></textarea>
+        ${keyFields(m, own)}
+      </form>
+    </div>`;
+  onKeyForm(m);
+  if (!phone() || m) $('#pkey').focus({ preventScroll: true });
+}
+const keyFields = (
+  m,
+  own,
+) => `<textarea class="keybox" id="pkey" spellcheck="false" placeholder="-----BEGIN PGP PRIVATE KEY BLOCK-----" aria-label="${own ? 'Your private key' : 'Your key file'}"></textarea>
         <div class="u-mt8 acts"><label class="u-ptr pill soft sm">Upload a file<input type="file" id="pkfile" hidden></label>${m ? `<button class="pill soft sm" type="button" data-act="raw">Download message</button>` : ''}</div>
         <div class="field"><input id="ppin" type="password" autocomplete="off" placeholder="${own ? 'Its passphrase, if it has one' : 'Its passphrase'}" aria-label="Passphrase"><button class="end" type="button" data-act="showpp">Show</button></div>
         <p class="say bad" id="ppsay" aria-live="assertive"></p>
-        <div class="acts"><button class="pill light" type="submit" id="ppgo">Load for this tab</button></div>
-      </form>
-    </div>`;
+        <div class="acts"><button class="pill light" type="submit" id="ppgo">Load for this tab</button></div>`;
+function keyLoaded(m) {
+  S.key = '';
+  renderRail();
+  toast('Loaded until you close this tab');
+  const h = m ? `${S.back}/${m.id}` : location.hash;
+  if (location.hash === h) routeSafe();
+  else location.hash = h;
+}
+function onKeyForm(m) {
   onSubmit($('#unlockf'), async e => {
     e.preventDefault();
     const b = $('#ppgo');
@@ -4492,12 +4682,7 @@ function loadKeyPane(m) {
       await pgp.loadForTab($('#pkey').value, $('#ppin').value);
       $('#pkey').value = '';
       $('#ppin').value = '';
-      S.key = '';
-      renderRail();
-      toast('Loaded until you close this tab');
-      const h = m ? `${S.back}/${m.id}` : location.hash;
-      if (location.hash === h) routeSafe();
-      else location.hash = h;
+      keyLoaded(m);
     } catch (x) {
       $('#ppsay').textContent = x.message;
     } finally {
@@ -4508,7 +4693,74 @@ function loadKeyPane(m) {
     const f = e.target.files[0];
     if (f) $('#pkey').value = await f.text();
   });
-  if (!phone() || m) $('#pkey').focus({ preventScroll: true });
+}
+function pastKeyPane(m, past, sure) {
+  const own = S.me.key?.own,
+    code = !sure && !own && S.me.recovery?.set;
+  S.open = m;
+  setView('mail', 'pane');
+  pane.innerHTML = `
+    <div class="u-tools-bare tools"><button class="iconbtn back" type="button" data-act="back" aria-label="Back">${icon('back')}</button></div>
+    <div class="u-fill64 blank">
+      <div class="state unlock ppunlock">
+        <img class="art" src="/static/mail/shared/art/key.svg" alt="">
+        <h2>Encrypted with ${sure ? 'your previous privacy+ key' : 'an older key'}.</h2>
+        <p><b>${esc(m.subject && m.subject !== '...' ? m.subject : 'This message')}</b> from ${esc(nameOf(m.from))}. ${
+          sure
+            ? 'It arrived before your fresh start. Only the privacy+ key you had then opens it, or a key file you saved.'
+            : own
+              ? 'It opens with your own key, or with the privacy+ key you had before your fresh start.'
+              : `It arrived before your fresh start or a password reset. It opens with the privacy+ key you had before the fresh start${code ? ', with your recovery code' : ''} or with a key file you saved.`
+        }</p>
+        <form id="pastf" novalidate>
+          <label class="label u-mt24" for="pastk">privacy+ key</label>
+          <div class="field"><input id="pastk" type="password" autocomplete="off" spellcheck="false"><button class="end" type="button" id="pastshow">Show</button></div>
+          <p class="say bad" id="pasterr" aria-live="assertive"></p>
+          <div class="acts"><button class="pill light" type="submit" id="pastgo">Open for this tab</button></div>
+        </form>
+        ${code ? '<div class="acts"><a class="pill soft md" href="#/settings/security" data-act="rcunlock">Unlock with your recovery code</a></div>' : ''}
+        <details class="keyfold"><summary>${own ? 'Load a private key' : 'Load a key file'}</summary><form id="unlockf" novalidate>
+        ${keyFields(m, own)}
+        </form></details>
+      </div>
+    </div>`;
+  onKeyForm(m);
+  $('#pastshow').onclick = e => {
+    const i = $('#pastk');
+    i.type = i.type === 'password' ? 'text' : 'password';
+    e.target.textContent = i.type === 'password' ? 'Show' : 'Hide';
+  };
+  onSubmit($('#pastf'), async e => {
+    e.preventDefault();
+    const i = $('#pastk'),
+      er = $('#pasterr'),
+      b = $('#pastgo');
+    er.textContent = '';
+    if (!i.value) {
+      er.textContent = 'Type your privacy+ key.';
+      return;
+    }
+    b.setAttribute('aria-busy', 'true');
+    try {
+      await account.openPast(i.value, past);
+      if (S.open !== m || !i.isConnected) return;
+      if (
+        !(await pgp.decrypt(m.armored).then(
+          () => true,
+          () => false,
+        ))
+      )
+        throw new Error('That key opens other old mail. This message needs a different key.');
+      i.value = '';
+      keyLoaded(m);
+    } catch (x) {
+      er.textContent = x.message;
+      i.select();
+    } finally {
+      b.removeAttribute('aria-busy');
+    }
+  });
+  $('#pastk').focus({ preventScroll: true });
 }
 
 const emptyHtml = () => `<div class="state">
@@ -4538,6 +4790,11 @@ const sendWait = () =>
       : 'New accounts made over a VPN or Tor are reviewed before they can send.'
     : `Sending opens on ${dayMonth(S.me.send_opens)}, or now with the $${Number(S.me.sending?.unlock_price || 5).toFixed(0)} unlock.`;
 const cantSend = () => !!(S.me.send_opens || S.me.sending?.hold || S.me.sending?.suspended);
+function freshNoticeHtml() {
+  if (!S.me.fresh_start || S.folder !== 'inbox') return '';
+  return `<div class="rcnote"><a class="rc-go" href="#/settings/security"><span class="rc-ic" aria-hidden="true">${icon('key')}</span>
+    <span class="rc-t"><strong>${S.me.fresh_start.ready ? 'A fresh start is ready' : 'A fresh start is waiting'}</strong><span>${freshSays()} If you didn't ask for it, cancel it.</span></span></a></div>`;
+}
 function rcNoticeHtml() {
   const rc = S.me.recovery;
   if (!rc || rc.set || !S.me.e2e || S.me.key?.own) return '';
@@ -8648,7 +8905,8 @@ function drawSettings(key) {
     own = !!S.me.key?.own,
     rc = S.me.recovery,
     rec = S.me.recovery_email || { address: null, confirmed: false };
-  const older = !!rc?.set && (S.me.keys || []).some(k => k.stale && k.kind !== 'own');
+  const older =
+    !!rc?.set && (S.me.keys || []).some(k => k.stale && k.kind !== 'own' && k.recovery !== false);
   const au = async id => {
     const v = $('#' + id).value;
     if (!v) {
@@ -8663,6 +8921,9 @@ function drawSettings(key) {
   const tfa = () => $('#tfa')?.value.trim() || undefined;
   const pw = id =>
     `<label class="label" for="${id}">Your login password</label><div class="field"><input id="${id}" type="password" autocomplete="current-password"></div>${tf}`;
+  const ppk = pp.on
+    ? '<label class="label" for="ppkk">Your privacy+ key</label><div class="field"><input id="ppkk" type="password" autocomplete="off" spellcheck="false"></div>'
+    : '';
   const acts = (go, cls = 'light') =>
     `<div class="acts"><button class="pill ${cls} md" type="submit">${go}</button><button class="pill ghost md" type="button" data-set="">Cancel</button></div>`;
   const err = id => `<p class="say bad" id="${id}" aria-live="assertive"></p>`;
@@ -8971,7 +9232,9 @@ function drawSettings(key) {
               : btn('rc', rc.set ? 'New code' : 'Make a code', rc.set ? 'line' : 'light'),
             pp.on
               ? 'While privacy+ is on, it changes your password only.'
-              : 'Resets your password and keeps all your mail.',
+              : rc.set && !rc.complete && !older
+                ? "It doesn't open your newest key yet. Make a new code."
+                : 'Resets your password and keeps all your mail.',
           )}`)}
         ${
           freshRC
@@ -9030,7 +9293,37 @@ function drawSettings(key) {
       'privacy+',
       `${ul(`
           ${sw('pp', `privacy+ is ${pp.on ? 'on' : 'off'}`, pp.on, `data-set="${pp.on ? 'pp-off' : 'pp-on'}"`, pp.on ? "Your mail opens only with the privacy+ key you set. We can't reset it." : 'Your mail is encrypted by default. With privacy+, you set the key yourself, and only that key opens it.')}
-          ${pp.on ? row('privacy+ backup file', '', btn('pp-backup', 'Download', ppBackup ? 'light' : 'line'), 'Your keys, encrypted with your privacy+ key. Any PGP app opens it with that key.') : ''}`)}
+          ${pp.on ? row('privacy+ backup file', '', btn('pp-backup', 'Download', ppBackup ? 'light' : 'line'), 'Your keys, encrypted with your privacy+ key. Any PGP app opens it with that key.') : ''}
+          ${
+            !pp.on
+              ? ''
+              : S.me.fresh_start
+                ? row(
+                    'Fresh start',
+                    S.me.fresh_start.ready ? 'Ready' : 'Waiting',
+                    btn('pp-fresh-x', 'Cancel') +
+                      (S.me.fresh_start.ready && setMode !== 'pp-fresh'
+                        ? btn('pp-fresh', 'Start fresh', 'light')
+                        : ''),
+                    `${freshSays()} Your privacy+ key cancels it too.`,
+                  )
+                : row(
+                    'Lost your privacy+ key?',
+                    '',
+                    setMode === 'pp-fresh' ? '' : btn('pp-fresh', 'Start fresh'),
+                    'It takes 7 days. Mail from before stays encrypted.',
+                  )
+          }`)}
+        ${
+          setMode === 'pp-fresh' && pp.on
+            ? `<form class="sf" id="fsf" novalidate>
+          <p class="t">${freshWhat()}</p>
+          ${pw('frpw')}
+          ${err('frerr')}
+          ${acts(S.me.fresh_start?.ready ? 'Start fresh' : 'Ask for a fresh start')}
+        </form>`
+            : ''
+        }
         ${
           ppBackup
             ? `<div class="sf on">
@@ -9115,6 +9408,7 @@ function drawSettings(key) {
           <div class="fcol"><textarea class="keybox" id="pkey" spellcheck="false" placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----"></textarea>
           <label class="u-ptr pill line sm u-mt8">Upload a file<input type="file" id="pkfile" accept=".asc,.gpg,.pgp,.txt,.key" hidden></label></div>
           <p class="t">The webmail then shows that mail as encrypted until you load your private key for the tab. Nobody can recover it for you.</p>
+          ${ppk}
           ${pw('ppw')}
           ${err('pperr')}
           ${acts('Use this key')}
@@ -9124,7 +9418,8 @@ function drawSettings(key) {
         ${
           setMode === 'key-here'
             ? `<form class="sf" id="ppx" novalidate>
-          <p class="t">A new key is made in this browser and encrypted with your password. Mail sent to your own key still opens only with it.</p>
+          <p class="t">A new key is made in this browser and encrypted with your ${pp.on ? 'privacy+ key' : 'password'}. Mail sent to your own key still opens only with it.</p>
+          ${ppk}
           ${pw('ppw')}
           ${err('pperr')}
           ${acts('Make a key here')}
@@ -10463,6 +10758,25 @@ function drawSettings(key) {
         if (e) e.textContent = f.split(' ').slice(-4).join(' ');
       })
       .catch(() => {});
+  const fsf = $('#fsf');
+  if (fsf) {
+    $('#frpw').focus();
+    onSubmit(fsf, async e => {
+      e.preventDefault();
+      const b = $('button[type=submit]', fsf);
+      $('#frerr').textContent = '';
+      b.setAttribute('aria-busy', 'true');
+      try {
+        await freshGo($('#frpw').value, tfa());
+        setMode = null;
+        S.key = '';
+        showSettings();
+      } catch (x) {
+        $('#frerr').textContent = x.message;
+        b.removeAttribute('aria-busy');
+      }
+    });
+  }
   const ppbf = $('#ppbf');
   if (ppbf) {
     $('#ppbk').focus();
@@ -10499,17 +10813,27 @@ function drawSettings(key) {
       const err = $('#pperr'),
         btn = $('button[type=submit]', ppx);
       err.textContent = '';
+      if (pp.on && !$('#ppkk').value) {
+        err.textContent = 'Type your privacy+ key.';
+        $('#ppkk').focus();
+        return;
+      }
       try {
         if (setMode === 'pp-own') {
           const k = await pgp.readPublic($('#pkey').value);
-          await api.ownKey(await au('ppw'), tfa(), k.public_key);
+          await api.ownKey(
+            await au('ppw'),
+            tfa(),
+            k.public_key,
+            pp.on ? await account.ppAuth($('#ppkk').value, S.me) : undefined,
+          );
           idx.stop();
           await idx.drop();
           toast('Your own key is in use');
         } else {
           btn.setAttribute('aria-busy', 'true');
           btn.textContent = 'Making your key…';
-          await account.keyHere($('#ppw').value, S.me, tfa());
+          await account.keyHere($('#ppw').value, S.me, tfa(), $('#ppkk')?.value);
           toast('A new key is made here.');
         }
         setMode = null;
@@ -11304,6 +11628,17 @@ document.addEventListener('click', async e => {
       setMode = 'pp-bk';
       return showSettings();
     }
+    if (t.dataset.set === 'pp-fresh-x') {
+      try {
+        S.me = await api.freshCancel();
+        setMode = null;
+        S.key = '';
+        toast('The fresh start is cancelled');
+      } catch (x) {
+        toast(x.message);
+      }
+      return showSettings();
+    }
     if (t.dataset.set === 'pp-done') {
       ppBackup = null;
       return showSettings();
@@ -11318,7 +11653,7 @@ document.addEventListener('click', async e => {
     S.officialBusy = true;
     redrawSettings();
     try {
-      const n = await account.officialKeys((i, all) => toast(`Key ${i} of ${all} made`));
+      const n = await account.officialKeys((i, all) => toast(`Key ${i} of ${all} made`), true);
       S.officialNoKey = [];
       S.me = await api.session();
       toast(`${n} key${n === 1 ? '' : 's'} made. Each address now has its own.`);
