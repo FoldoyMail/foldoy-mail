@@ -115,20 +115,18 @@ const sheet = () =>
   }));
 
 let redraw = () => {};
-export function pageEditor(root, { page, now, esc, save, toast, code }) {
-  const u = page.name,
-    design = () => now().design;
-  root.innerHTML = `<div class="pe"><button class="pe-frame" type="button" id="peopened" aria-label="Edit page"><span class="pl" data-view="phone" inert></span></button>
-    <div class="acts"><button class="pill light md" type="button" id="pestart">Edit page</button>${page.on ? `<button class="pill line md" type="button" id="pepic">Share picture</button><a class="pill line md" href="${esc(page.link)}" target="_blank" rel="noopener" id="peopen">Open page</a>` : ''}</div></div>`;
-  const see = root.querySelector('.pl');
+export function pageView(root, { page, name, now, esc, save, toast, code }) {
+  const see = root.querySelector('.pl'),
+    design = () => now().design,
+    on = (id, f) => root.querySelector(id) && (root.querySelector(id).onclick = f);
   const draw = (redraw = () => {
-    see.innerHTML = html(design(), u, esc);
+    see.innerHTML = html(design(), name(), esc);
     paint(see, design());
   });
   const open = () =>
     build({
       d: design(),
-      u,
+      u: page.name,
       link: page.link,
       esc,
       toast,
@@ -138,17 +136,17 @@ export function pageEditor(root, { page, now, esc, save, toast, code }) {
         return got;
       },
     });
-  root.querySelector('#peopened').onclick = root.querySelector('#pestart').onclick = open;
-  if (page.on)
-    root.querySelector('#pepic').onclick = async () => {
-      try {
-        await picture(design(), u, page.link, (await code()).svg);
-      } catch {
-        toast('The picture could not be made in this browser.');
-      }
-    };
+  if (page.name) for (const id of ['#peopened', '#pestart']) on(id, open);
+  on('#pepic', async () => {
+    try {
+      await picture(design(), page.name, page.link, (await code()).svg);
+    } catch {
+      toast('The picture could not be made in this browser.');
+    }
+  });
   draw();
   sheet();
+  return draw;
 }
 
 function build({ d: start, u, link, esc, toast, save }) {

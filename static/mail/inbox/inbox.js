@@ -1413,7 +1413,7 @@ ${
     : ''
 }
     <a href="#/aliases" ${h.startsWith('#/aliases') ? 'aria-current="page"' : ''}>${icon('at')}<span>Aliases</span><span class="n">${ofLim(S.me.alias_count, S.me.alias_limit, 'aliases')}</span></a>
-    ${S.me.write_page ? `<a href="#/settings/page">${icon('page')}<span>Your page</span></a>` : ''}
+    ${S.me.write_page ? `<a href="#/page" ${h.startsWith('#/page') ? 'aria-current="page"' : ''}>${icon('page')}<span>Your page</span></a>` : ''}
     <a href="#/settings" ${h.startsWith('#/settings') && !h.startsWith('#/settings/invite') ? 'aria-current="page"' : ''}>${icon('gear')}<span>Settings</span></a>`;
   }
   const dm = document.querySelector('.demo-mark');
@@ -1595,6 +1595,12 @@ async function route() {
       S.painted = true;
       settle();
     }, 1200);
+  if (h[0] === 'settings' && /^page\b/.test(h[1] || '') && S.me.write_page)
+    history.replaceState(null, '', '#/page');
+  if (location.hash === '#/page') {
+    renderRail();
+    return showPage();
+  }
   if (h[0] === 'settings') return showSettings({ instant: true });
   if (h[0] === 'aliases') return showAliases(h[1]);
   if (S.me.mailbox !== 'active') return showPending();
@@ -2009,11 +2015,13 @@ function setTitle() {
         ? 'Settings'
         : h[0] === 'aliases'
           ? 'Aliases'
-          : h[0] === 'admin'
-            ? 'Admin'
-            : h[0] === 'compose'
-              ? 'New message'
-              : (S.folders.find(f => f.id === id) || { name: PLACE_NAMES[id] || 'Inbox' }).name;
+          : h[0] === 'page'
+            ? 'Your page'
+            : h[0] === 'admin'
+              ? 'Admin'
+              : h[0] === 'compose'
+                ? 'New message'
+                : (S.folders.find(f => f.id === id) || { name: PLACE_NAMES[id] || 'Inbox' }).name;
   const t = `${n ? `(${n}) ` : ''}${place} · foldoy`;
   if (document.title !== t) document.title = t;
 }
@@ -7816,6 +7824,113 @@ function refreshRow(id) {
   }
 }
 
+const pageUrl = w => w.link.replace(/^https?:\/\/|\/$/g, '');
+function showPage() {
+  if (!S.me.write_page) return location.replace('#/f/inbox');
+  setView('page', 'pane');
+  S.key = '';
+  list.innerHTML = '';
+  drawPage();
+}
+async function drawPage(naming = false) {
+  const w = S.me.write_page,
+    made = !!w.name,
+    root = 'foldoy.com/to/';
+  const form = `<form class="yp-form" id="pagef" novalidate>
+      <label class="label" for="pagein">Username</label>
+      <div class="field yp-name"><span aria-hidden="true">${esc(root)}</span><input id="pagein" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(w.name)}"></div>
+      ${made ? '<p class="hint">Your old link stops working for good.</p>' : ''}
+      <p class="say bad" id="pagesay" role="alert"></p>
+      <div class="acts"><button class="pill light md" type="submit">${made ? 'Save' : 'Make my page'}</button>${made ? '<button class="pill ghost md" type="button" id="pageno">Cancel</button>' : ''}</div></form>`;
+  pane.innerHTML = `<div class="yp${made ? '' : ' new'}${made && !w.on ? ' off' : ''}">
+    <header class="yp-h"><button class="menu-btn" type="button" data-act="rail" aria-label="Folders and settings">${icon('menu')}</button><h1 id="h-page" tabindex="-1">Your page</h1></header>
+    <div class="yp-top">${
+      made
+        ? `${
+            w.on
+              ? `<div class="yp-link"><a href="${esc(w.link)}" target="_blank" rel="noopener">${esc(pageUrl(w))}</a><button class="pill line md" type="button" data-copy="${esc(w.link)}" aria-label="Copy link">Copy</button></div>`
+              : '<p class="yp-p">Your page is off. Nobody can open it.</p>'
+          }
+          <div class="yp-acts"><button class="pill light md" type="button" id="pestart">Edit page</button>${w.on ? '<button class="pill line md" type="button" id="pepic">Share picture</button>' : ''}</div>`
+        : `<p class="yp-p">People can send you an encrypted message here without an account. Your page shows this username, never your email address.</p>${form}`
+    }</div>
+    <button class="yp-see" type="button" id="peopened" aria-label="Edit page"${made ? '' : ' disabled'}><span class="pl" data-view="phone" inert></span></button>
+    ${
+      made
+        ? `<div class="yp-set">
+      <div class="yp-r"><b id="yponl">Let anyone write to you</b><button class="sw" type="button" role="switch" id="ypon" aria-checked="${!!w.on}" aria-labelledby="yponl"></button></div>
+      ${naming ? `<div class="yp-r open">${form}</div>` : `<div class="yp-r"><b>Username</b><span>${esc(w.name)}</span><button class="pill line sm" type="button" id="pagename" aria-label="Change username">Change</button></div>`}
+    </div>`
+        : ''
+    }
+  </div>`;
+  const inp = $('#pagein'),
+    f = $('#pagef');
+  const again = (me, n = false) => {
+    S.me = me;
+    S.pageAt = Date.now();
+    if (S.sd) S.sd = { ...S.sd, me };
+    renderRail();
+    if (/^#\/page/.test(location.hash)) return drawPage(n);
+  };
+  if (f)
+    onSubmit(f, async e => {
+      e.preventDefault();
+      try {
+        await again(await api.preferences({ page_name: inp.value }));
+        $(made ? '#pagename' : '#pestart')?.focus();
+      } catch (x) {
+        $('#pagesay').textContent = x.message;
+        inp.focus();
+      }
+    });
+  if (naming || (!made && !phone())) inp.focus({ preventScroll: true });
+  if ($('#pageno'))
+    $('#pageno').onclick = async () => {
+      await drawPage();
+      $('#pagename').focus();
+    };
+  if ($('#pagename')) $('#pagename').onclick = () => drawPage(true);
+  if ($('#ypon'))
+    $('#ypon').onclick = async e => {
+      e.currentTarget.disabled = true;
+      try {
+        await again(await api.preferences({ write_page: !w.on }));
+      } catch (x) {
+        toast(x.message);
+        await drawPage(naming);
+      }
+      $('#ypon')?.focus();
+    };
+  const root_ = pane.firstElementChild;
+  let m,
+    pressed = null;
+  for (const id of ['#peopened', '#pestart', '#pepic'])
+    if ($(id)) $(id).onclick = () => (pressed = id);
+  try {
+    m = await import('./pageedit.js');
+  } catch {
+    return toast('The editor could not be loaded. Reload the page.');
+  }
+  if (!root_.isConnected) return;
+  const see = m.pageView(root_, {
+    page: w,
+    name: () => (inp && !made ? inp.value.trim().toLowerCase() || 'username' : w.name),
+    now: () => S.me.write_page,
+    esc,
+    toast,
+    code: api.pageCode,
+    save: async design => {
+      S.me = await api.preferences({ page_design: design });
+      S.pageAt = Date.now();
+      if (S.sd) S.sd = { ...S.sd, me: S.me };
+      return S.me.write_page.design;
+    },
+  });
+  if (inp && !made) inp.addEventListener('input', see);
+  if (pressed) $(pressed)?.click();
+}
+
 async function showAliases(id) {
   const gen = (S.alGen = (S.alGen || 0) + 1);
   const shown = !!(S.aliases?.length || S.alLoaded);
@@ -8697,31 +8812,6 @@ function drawSettings(key) {
       can === 'install'
         ? 'Add foldoy to your Home Screen first, then turn alerts on there.'
         : 'Also when foldoy is closed. Apple, Google or your browser’s maker delivers them. They say only “New mail”.',
-    );
-  };
-  const pageGroup = () => {
-    const w = S.me.write_page;
-    if (!w) return '';
-    const naming = setMode === 'pagename' || (!w.name && S.setKey === 'page');
-    const form = naming
-      ? `<form class="sf" id="pagef" novalidate><label class="label" for="pagein">Username</label><div class="field"><input id="pagein" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(w.name)}"></div>
-          ${w.name ? '<p class="hint">Your old link stops working for good.</p>' : ''}
-          <p class="say bad" id="pagesay" role="alert"></p>
-          <div class="acts"><button class="pill light md" type="submit">${w.name ? 'Save' : 'Make my page'}</button><button class="pill ghost md" type="button" data-set="pagename-no">Cancel</button></div></form>`
-      : '';
-    if (!w.name)
-      return group(
-        'h-page',
-        'Your page',
-        `${ul(row('Let anyone write to you', '', naming ? '' : btn('pagename', 'Make my page'), 'A page you design, where people send you an encrypted message without an account. It shows this username, never your email address.', 'stack'))}${form}`,
-      );
-    return group(
-      'h-page',
-      'Your page',
-      `<div class="pgr">${ul(`${sw('page', 'Let anyone write to you', w.on === true, 'data-set="page"', w.on ? '' : 'Your page is off. Nobody can open it.')}
-        ${w.on ? row('Link', `<b class="long">${esc(w.link.replace(/^https?:\/\/|\/$/g, ''))}</b>`, cpy(w.link), '', lng(w.link.replace(/^https?:\/\/|\/$/g, ''))) : ''}
-        ${naming ? '' : row('Username', esc(w.name), btn('pagename', 'Change'))}`)}${form}</div><div id="pageedit"></div>`,
-      { box: 'pg' },
     );
   };
   const recoveryForm = () =>
@@ -9612,10 +9702,10 @@ function drawSettings(key) {
         'h-name',
         'Your name',
         ul(`${row('Your name', '', `<form class="dname" id="dnamef"><div class="field"><input id="dname" maxlength="64" autocomplete="name" value="${esc(S.me.display || '')}" placeholder="${esc((S.me.address || '').split('@')[0])}" aria-labelledby="h-name"></div><button class="pill light sm" type="submit" hidden>Save</button></form>`, 'Shown on mail you send.', 'stack nm')}
-        ${row('Address', `<b class="long">${esc(S.me.address)}</b>`, cpy(S.me.address), '', lng(S.me.address))}`),
+        ${row('Address', `<b class="long">${esc(S.me.address)}</b>`, cpy(S.me.address), '', lng(S.me.address))}
+        ${S.me.write_page ? lrow('#/page', 'Your page', S.me.write_page.name ? esc(S.me.write_page.name) : '') : ''}`),
         { sr: true },
       )}
-      ${pageGroup()}
       ${group(
         'h-del',
         'Log out or delete your account',
@@ -10239,38 +10329,6 @@ function drawSettings(key) {
       }
       redrawSettings();
     };
-  const pged = $('#pageedit');
-  if (pged)
-    import('./pageedit.js')
-      .then(m =>
-        m.pageEditor(pged, {
-          page: S.me.write_page,
-          now: () => S.me.write_page,
-          esc,
-          toast,
-          code: api.pageCode,
-          save: async design => {
-            S.me = await api.preferences({ page_design: design });
-            S.pageAt = Date.now();
-            if (S.sd) S.sd = { ...S.sd, me: S.me };
-            return S.me.write_page.design;
-          },
-        }),
-      )
-      .catch(() => toast('The editor could not be loaded. Reload the page.'));
-  const pgf = $('#pagef');
-  if (pgf)
-    onSubmit(pgf, async e => {
-      e.preventDefault();
-      try {
-        S.me = await api.preferences({ page_name: $('#pagein').value });
-        setMode = null;
-        redrawSettings();
-      } catch (x) {
-        $('#pagesay').textContent = x.message;
-        $('#pagein').focus();
-      }
-    });
   const rf = $('#recf');
   if (rf) {
     ($('#recin') || $('#reccode') || $('#recpw')).focus();
@@ -10997,14 +11055,6 @@ document.addEventListener('click', async e => {
       ssAll = true;
       return drawSettings('security');
     }
-    if (t.dataset.set === 'pagename-no') {
-      setMode = null;
-      if (S.setKey === 'page') {
-        history.replaceState(null, '', '#/settings/account');
-        S.setKey = drawSettings.key = 'account';
-      }
-      return drawSettings('account');
-    }
     if (t.dataset.set === 'app-done') {
       newApp = null;
       return showSettings();
@@ -11072,21 +11122,18 @@ document.addEventListener('click', async e => {
       t.dataset.set === 'threads' ||
       t.dataset.set === 'footer' ||
       t.dataset.set === 'news' ||
-      t.dataset.set === 'page' ||
       t.dataset.set === 'images'
     ) {
       const p =
         t.dataset.set === 'threads'
           ? { threads: S.me.threads === false }
-          : t.dataset.set === 'page'
-            ? { write_page: S.me.write_page?.on !== true }
-            : t.dataset.set === 'news'
-              ? { news: S.me.news_on === false }
-              : t.dataset.set === 'footer'
-                ? { footer: S.me.footer_on === false }
-                : t.dataset.set === 'images'
-                  ? { images: S.me.images === false }
-                  : {};
+          : t.dataset.set === 'news'
+            ? { news: S.me.news_on === false }
+            : t.dataset.set === 'footer'
+              ? { footer: S.me.footer_on === false }
+              : t.dataset.set === 'images'
+                ? { images: S.me.images === false }
+                : {};
       try {
         S.me = await api.preferences(p);
         S.key = '';
@@ -11448,7 +11495,7 @@ document.addEventListener('click', async e => {
     S.cardGone = true;
     $('#pgpop')?.remove();
     api.preferences({ page_card: false }).catch(() => {});
-    if (a === 'pgpop-go') location.hash = '#/settings/page';
+    if (a === 'pgpop-go') location.hash = '#/page';
     return;
   }
   if (a === 'rc-later') {

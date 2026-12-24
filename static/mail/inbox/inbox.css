@@ -11006,32 +11006,231 @@ html:root :is(.me-b, .ac-id, .acct .me-a) .av {
   flex-shrink: 0;
 }
 
-.pe {
-  display: grid;
-  gap: 16px;
-  margin-top: 28px;
+.app[data-view='page'] .list {
+  display: none;
 }
-.pe-frame {
+.app[data-view='page'] .pane {
+  grid-column: 2 / -1;
+}
+@media (min-width: 1024px), (hover: hover) {
+  :root .app.app.app[data-view='page'] .list {
+    display: block;
+    grid-column: 2 / -1;
+    margin: 0;
+    background: none;
+    box-shadow: none;
+  }
+  :root .app.app.app[data-view='page'] .list > :not(.search) {
+    display: none;
+  }
+  :root .app[data-view='page'] .pane {
+    display: block;
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+}
+.yp {
+  display: grid;
+  grid-template: auto auto 1fr / minmax(0, 440px) minmax(0, 390px);
+  column-gap: clamp(40px, 7vw, 112px);
+  justify-content: center;
+  align-content: start;
+  min-height: 100%;
+  padding: 56px 40px 40px;
+  box-sizing: border-box;
+}
+.yp-h {
+  display: flex;
+  align-items: center;
+  margin-bottom: 20px;
+}
+.yp-h h1 {
+  margin: 0;
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  outline: none;
+}
+.yp > * {
+  grid-column: 1;
+  min-width: 0;
+}
+.yp-p {
+  margin: 0 0 24px;
+  font-size: 15px;
+  line-height: 23px;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.yp-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 8px 0 16px;
+  border-radius: 10px;
+  background: var(--plate-2);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.yp-link a {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+  font-size: 16px;
+}
+.yp-link a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.yp-acts {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+:root .app .pane .yp .yp-acts .pill {
+  flex: 0 1 calc(50% - 4px);
+  height: 44px;
+  min-height: 44px;
+  font-size: 14px;
+  justify-content: center;
+}
+:root .app .pane .yp .yp-form .yp-name {
+  display: flex;
+  align-items: baseline;
+  height: 48px;
+  padding: 0 14px;
+}
+.yp-name span {
+  flex: none;
+  color: var(--mute);
+  font-size: 16px;
+  line-height: 46px;
+}
+:root .app .pane .yp .yp-form .yp-name input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  box-shadow: none;
+  font-size: 16px;
+  line-height: 46px;
+}
+.yp-form .hint {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.yp-form .say:empty {
+  display: none;
+}
+.yp-form .acts {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+:root .app .pane .yp .yp-form .acts .pill {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 20px;
+  font-size: 14px;
+}
+.yp-set {
+  align-self: start;
+  margin-top: 32px;
+}
+.yp-r {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  font-size: 15px;
+}
+.yp-r + .yp-r {
+  border-top: 1px solid var(--hair);
+}
+.yp-r b {
+  flex: 1;
+  font-weight: 500;
+}
+.yp-r span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink-2);
+}
+.yp-r.open {
+  padding: 16px 0;
+}
+.yp-r.open form {
+  flex: 1;
+  min-width: 0;
+}
+.yp > .yp-see {
+  grid-area: 1 / 2 / 4 / 3;
   display: block;
   width: 100%;
-  max-width: 390px;
-  height: 460px;
+  height: min(720px, calc(100dvh - 170px));
+  min-height: 420px;
   padding: 0;
   overflow: hidden;
-  border: 1px solid var(--hair);
-  border-radius: 14px;
+  border: 0;
+  border-radius: 16px;
   background: none;
+  box-shadow:
+    0 0 0 1px var(--hair),
+    0 24px 60px -20px rgba(0, 0, 0, 0.45);
   color: inherit;
   font: inherit;
   letter-spacing: 0;
   text-align: start;
   cursor: pointer;
 }
-.pe .acts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+.yp-see:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.yp-see > .pl {
+  height: 100%;
+}
+.yp-see:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.yp.off .yp-see > .pl {
+  opacity: 0.4;
+}
+@media (max-width: 1023px) {
+  .yp {
+    grid-template: auto / minmax(0, 480px);
+    padding: 8px 16px 48px;
+  }
+  .yp-h {
+    height: 52px;
+    margin-bottom: 12px;
+  }
+  .yp-h h1 {
+    font-size: 22px;
+    line-height: 28px;
+  }
+  .yp > .yp-see {
+    grid-area: auto;
+    height: 460px;
+    min-height: 0;
+    margin-top: 24px;
+  }
+  .yp-set {
+    margin-top: 16px;
+  }
+  .app[data-view='page'] ~ .fab {
+    display: none;
+  }
 }
 :is(.pe, .pb) [hidden] {
   display: none;

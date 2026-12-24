@@ -6806,77 +6806,6 @@ body.locked .lockst .way .acts {
   height: 36px;
 }
 
-:root[data-look='b'] .app[data-view='settings'] .pg {
-  display: grid;
-  grid-template-columns: 164px minmax(0, 1fr);
-  overflow: hidden;
-}
-:root[data-look='b'] .app[data-view='settings'] .pg > .pgr {
-  grid-area: 1 / 2;
-}
-:root[data-look='b'] .app[data-view='settings'] .pg > .pgr > .sl > li {
-  padding-left: 4px;
-}
-:root[data-look='b'] .app[data-view='settings'] .pg > .pgr > .sl > li::before {
-  left: 4px;
-}
-:root[data-look='b'] .app[data-view='settings'] .pg > .pgr > .sf {
-  grid-template-columns: minmax(0, 1fr) 280px;
-  padding-left: 4px;
-}
-:root[data-look='b'] .app[data-view='settings'] #pageedit,
-:root[data-look='b'] .app[data-view='settings'] #pageedit > .pe {
-  display: contents;
-}
-:root[data-look='b'] .app[data-view='settings'] .pe-frame {
-  position: relative;
-  grid-area: 1 / 1 / 3 / 2;
-  align-self: start;
-  width: 132px;
-  max-width: none;
-  height: 176px;
-  margin: 16px;
-  border: 0;
-  border-radius: 8px;
-  box-shadow: 0 0 0 1px var(--st-in-edge);
-}
-:root[data-look='b'] .app[data-view='settings'] .pe-frame > .pl {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 388px;
-  height: 518px;
-  min-height: 0;
-  overflow: hidden;
-  transform: scale(0.3403);
-  transform-origin: 0 0;
-}
-:root[data-look='b'] .app[data-view='settings'] .pe > .acts {
-  position: relative;
-  grid-area: 2 / 2;
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 10px var(--st-pad) 12px 4px;
-}
-:root[data-look='b'] .app[data-view='settings'] .pe > .acts > .pill.light {
-  background: var(--ctl);
-  color: var(--ink);
-  font-weight: 500;
-}
-:root[data-look='b'] .app[data-view='settings'] .pe > .acts > .pill.light:hover:not(:disabled) {
-  background: var(--ctl-hover);
-}
-:root[data-look='b'] .app[data-view='settings'] .pe > .acts::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 4px;
-  right: var(--st-pad);
-  height: 1px;
-  background: var(--st-rule);
-}
-
 :root[data-look='b'] .app[data-view='settings'] .set .psum-box {
   padding: 16px;
   border-radius: 10px;
@@ -7452,39 +7381,6 @@ body.locked .lockst .way .acts {
   :root[data-look='b'] .app[data-view='settings'] .acc .swatch .dot {
     width: 22px;
     height: 22px;
-  }
-  :root[data-look='b'] .app[data-view='settings'] .pg {
-    grid-template-columns: 164px minmax(0, 1fr);
-  }
-  :root[data-look='b'] .app[data-view='settings'] .pg > .pgr {
-    grid-area: 1 / 1 / 2 / 3;
-  }
-  :root[data-look='b'] .app[data-view='settings'] .pg > .pgr > .sl > li {
-    padding-left: var(--st-pad);
-  }
-  :root[data-look='b'] .app[data-view='settings'] .pg > .pgr > .sl > li::before {
-    left: var(--st-pad);
-  }
-  :root[data-look='b'] .app[data-view='settings'] .pg > .pgr > .sf {
-    grid-template-columns: minmax(0, 1fr);
-    padding-left: var(--st-pad);
-  }
-  :root[data-look='b'] .app[data-view='settings'] .pe-frame {
-    grid-area: 2 / 1;
-    margin: 16px 0 16px 16px;
-  }
-  :root[data-look='b'] .app[data-view='settings'] .pe > .acts {
-    flex-direction: column;
-    justify-content: flex-start;
-    gap: 12px;
-    padding: 16px 16px 16px 0;
-  }
-  :root[data-look='b'] .app[data-view='settings'] .pe > .acts::before {
-    left: -148px;
-    right: 0;
-  }
-  :root[data-look='b'] .app[data-view='settings'] .pe > .acts > .pill {
-    width: 100%;
   }
 
   :root[data-look='b'] .app[data-view='settings'] .srows {
