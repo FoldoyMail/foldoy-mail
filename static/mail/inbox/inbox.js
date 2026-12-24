@@ -26,7 +26,7 @@ import {
   PLUS_DOMAINS,
   PLAN_DOMAINS,
 } from '../shared/ui.js';
-import { cleanHtml } from '../shared/clean.js';
+import { cleanHtml, htmlWords } from '../shared/clean.js';
 import { hold, loadPictures } from '../shared/pictures.js';
 import {
   COLOURS,
@@ -1977,10 +1977,11 @@ async function search(q0, gen) {
     qt = P.text,
     keep = m => opsOk(m, P.ops);
   if (idx.complete()) S.searching = { q, quiet: true };
-  const ix0 = idx.running && qt ? await idx.query(qt) : null;
+  const alone = idx.complete() && !Object.keys(P.ops).length;
+  const ix0 = idx.running && qt ? await (alone ? idx.query(qt) : idx.query(qt, 0, 1e6)) : null;
   const ix = ix0 ? { ...ix0, rows: ix0.rows.filter(keep) } : null;
   if (!live()) return;
-  if (ix && idx.complete() && !Object.keys(P.ops).length) {
+  if (ix && alone) {
     S.searching = null;
     S.items = ix.rows;
     S.next = ix.found > ix.rows.length ? { at: ix.rows.length, total: ix.found } : null;
@@ -2117,10 +2118,13 @@ async function search(q0, gen) {
   due = 0;
   paintSearch(found);
 }
+const SEARCH_ROWS = 200;
 function paintSearch(found) {
   if (found) {
-    S.items = [...found.values()].sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
-    S.next = null;
+    const all = [...found.values()].sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+    const n = S.searchShown?.q === S.q ? S.searchShown.n : SEARCH_ROWS;
+    S.items = all.slice(0, n);
+    S.next = all.length > n ? { rest: all.slice(n) } : null;
   }
   const rows = list.querySelector('.rows[data-k]');
   if (!rows || rows.dataset.k !== S.key || S.picked.size) return renderList();
@@ -2249,7 +2253,7 @@ function folderName() {
 }
 const ltotText = () =>
   S.items.length
-    ? `1-${S.items.length} of ${S.next?.total || (S.next ? `${S.items.length}+` : S.items.length)}`
+    ? `1-${S.items.length} of ${listTotal() || (S.next ? `${S.items.length}+` : S.items.length)}`
     : '';
 function chipsHtml(f) {
   if (S.q) return '';
@@ -2514,10 +2518,11 @@ const searchingText = st => {
       : 'Searching';
 };
 const searchBusy = () => !!(S.q && S.searching?.q === S.q);
+const listTotal = () => (S.next?.rest ? S.items.length + S.next.rest.length : S.next?.total);
 const foundText = () =>
   searchBusy() && !S.items.length
     ? `Searching for “${S.q}”`
-    : `${(S.next?.total ?? S.items.length).toLocaleString('en-GB')} found for “${S.q}”`;
+    : `${(listTotal() ?? S.items.length).toLocaleString('en-GB')} found for “${S.q}”`;
 const skRows = n =>
   Array.from(
     { length: n },
@@ -2547,6 +2552,7 @@ async function typed(v) {
   }
   history.replaceState(null, '', h);
   S.q = v;
+  S.next = null;
   S.key = `s:${v}`;
   S.back = h;
   S.searchGen = (S.searchGen || 0) + 1;
@@ -3694,7 +3700,7 @@ async function openMessage(id) {
   if (S.resume?.ref === id) {
     const r = S.resume;
     S.resume = null;
-    startCompose(r.mode || 'reply', m);
+    startCompose(r.mode || 'reply', m, null, true);
     if (S.compose?.ref === id)
       Object.assign(fromDraft(S.compose, r.draft), { resumed: true, quote: '' });
   }
@@ -5036,7 +5042,24 @@ async function aside(c) {
   c.dirty = true;
   if (!(await saveDraftNow(c, true))) await keep(c);
 }
-function startCompose(mode, m, seed) {
+const isMine = a => {
+  a = (a || '').toLowerCase().replace(/\+[^@]*@/, '@');
+  return mine(a) || (S.addresses || []).some(x => x.address === a) || a === S.me.primary_address;
+};
+async function ownLists() {
+  S.ownLists ||= Promise.all([
+    S.aliases.length ? null : api.aliases().then(a => void (S.aliases = a)),
+    S.me.address_limit && !S.addresses ? api.addresses().then(a => void (S.addresses = a)) : null,
+  ]);
+  try {
+    await S.ownLists;
+    S.ownKnown = true;
+  } catch {
+    S.ownLists = null;
+  }
+}
+const wordsOf = (m, o) => (m.text?.trim() || !m.html ? m.text || '' : htmlWords(m.html, o));
+function startCompose(mode, m, seed, asked) {
   if (m?.pending) {
     const id = m.id,
       t0 = Date.now();
@@ -5046,6 +5069,10 @@ function startCompose(mode, m, seed) {
       startCompose(mode, S.open);
     };
     return wait();
+  }
+  if (m && !asked && !S.ownKnown && ['reply', 'replyall'].includes(mode)) {
+    const was = S.open?.id;
+    return ownLists().then(() => (S.open?.id === was ? startCompose(mode, m, seed, true) : false));
   }
   const now = S.compose;
   if (
@@ -5071,13 +5098,15 @@ function startCompose(mode, m, seed) {
   const me = S.me.primary_address || S.me.address;
   const re = s => (/^re:/i.test(s) ? s : `Re: ${s}`),
     fw = s => (/^fwd?:/i.test(s) ? s : `Fwd: ${s}`);
+  const words = !m || mode === 'draft' ? '' : wordsOf(m, { links: mode === 'forward' });
   const quoted = m
-    ? `\n\nOn ${full(m.date)}, ${nameOf(m.from)} wrote:\n${(m.text || '')
+    ? `\n\nOn ${full(m.date)}, ${nameOf(m.from)} wrote:\n${words
         .split('\n')
         .map(l => '> ' + l)
         .join('\n')}`
     : '';
-  const fromAddr = m?.via_alias || me;
+  const own = !!m && !isAnswer(m) && (m.folder === 'sent' || (!!m.verified && isMine(m.from.addr)));
+  const fromAddr = own ? m.from.addr.toLowerCase() : m?.via_alias || me;
   const sig =
     mode === 'draft'
       ? ''
@@ -5107,14 +5136,16 @@ function startCompose(mode, m, seed) {
             addr: m.from.addr,
             date: m.date,
             subject: m.subject,
-            text: m.text || '',
+            text: words,
           }
         : null,
   };
   if (mode === 'reply' || mode === 'replyall') {
+    const others = xs =>
+      [...new Set((xs || []).map(a => a.addr))].filter(a => !isMine(a) && a !== fromAddr);
     c.to =
-      m.from.addr === me
-        ? m.to.map(a => a.addr).join(', ')
+      own || m.from.addr === me
+        ? (others(m.to).length ? others(m.to) : m.to.map(a => a.addr)).join(', ')
         : isAnswer(m)
           ? answerTo(m).join(', ')
           : m.from.addr === VISITOR
@@ -5122,8 +5153,8 @@ function startCompose(mode, m, seed) {
             : m.from.addr;
     if (mode === 'replyall') {
       const inTo = new Set(c.to.split(',').map(x => x.trim().toLowerCase()));
-      c.cc = [...new Set([...m.to, ...(m.cc || [])].map(a => a.addr))]
-        .filter(a => a !== me && a !== fromAddr && a !== m.from.addr && !inTo.has(a.toLowerCase()))
+      c.cc = others([...m.to, ...(m.cc || [])])
+        .filter(a => a !== m.from.addr && !inTo.has(a.toLowerCase()))
         .join(', ');
     }
     c.subject = re(isAnswer(m) ? m.subject.replace(/^Answer(?:: )?/, '') : m.subject);
@@ -5131,17 +5162,15 @@ function startCompose(mode, m, seed) {
     c.text = sig;
     c.quote = m.from.addr === ORDERS ? '' : quoted;
   } else if (mode === 'forward') {
-    c.files = (m.attachments || [])
-      .filter(a => !shownInline(m, a))
-      .map(a => ({
-        name: a.name,
-        type: a.type || 'application/octet-stream',
-        size: a.size || 0,
-        bytes: null,
-        from: { m, a },
-      }));
+    c.files = (m.attachments || []).map(a => ({
+      name: a.name,
+      type: a.type || 'application/octet-stream',
+      size: a.size || 0,
+      bytes: null,
+      from: { m, a },
+    }));
     c.subject = fw(m.subject);
-    c.fwd = `Forwarded message from ${nameOf(m.from)} <${m.from.addr}>, ${full(m.date)}\nSubject: ${m.subject}\n\n${(m.text || '').replace(/\s+$/, '')}`;
+    c.fwd = `Forwarded message from ${nameOf(m.from)} <${m.from.addr}>, ${full(m.date)}\nSubject: ${m.subject}\n\n${words.trimEnd()}`;
     c.text = `${sig}\n\n${c.fwd}`;
   } else if (mode === 'draft') fromDraft(c, m);
   else c.text = sig;
@@ -5186,6 +5215,10 @@ async function showCompose() {
       ].filter(Boolean),
     ),
   ];
+  if (c.from && !froms.includes(c.from)) {
+    c.fromGone = c.from;
+    c.from = froms[0];
+  }
   if (!phone() && !list.querySelector('.rows[data-k]')) await showMail({ folder: S.folder });
   if (S.compose !== c || location.hash !== '#/compose') return;
   const title = {
@@ -5215,6 +5248,7 @@ async function showCompose() {
           <div class="cr"><span class="lb" id="lfrom">From</span>
             <select id="cfrom" aria-labelledby="lfrom">${froms.map(f => `<option ${f === c.from ? 'selected' : ''}>${esc(f)}</option>`).join('')}${S.me.plan !== 'free' ? '<option value="__new">New alias…</option>' : ''}</select>
             ${froms.length > 1 ? `<span class="chevs"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8l4 4 4-4"/></svg></span>` : ''}</div>
+          ${c.fromGone ? `<p class="cgone" id="cgone">You can’t send from ${esc(c.fromGone)}, so this goes from ${esc(c.from)}.</p>` : ''}
           <div class="cr"><label for="cto">To</label><input id="cto" type="email" multiple autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(c.to)}">
             <button class="tgl" type="button" data-act="cc" tabindex="-1" ${c.cc || c.bcc ? 'hidden' : ''}>Cc Bcc</button></div>
           <div class="cr" id="rcc" ${c.cc || c.bcc ? '' : 'hidden'}><label for="ccc">Cc</label><input id="ccc" type="email" multiple autocomplete="off" autocapitalize="none" value="${esc(c.cc)}"></div>
@@ -5304,6 +5338,8 @@ async function showCompose() {
   const f = $('#cform');
   $('#cfrom').addEventListener('change', e => {
     if (e.target.value === '__new') return composeAlias();
+    c.fromGone = null;
+    $('#cgone')?.remove();
     read();
     takesAnswers(c).then(yes => {
       if (c.lock && S.compose === c && $('#lkpw') && yes !== !!$('#lkans')) redraw();
@@ -7704,6 +7740,7 @@ async function composeAlias() {
     S.me = await api.session();
     S.aliases = await api.aliases();
     c.from = a.address;
+    c.fromGone = null;
     toast(`New alias ${a.address}`);
   } catch (x) {
     toast(x.message);
@@ -12102,6 +12139,13 @@ document.addEventListener('click', async e => {
     location.hash = '#/f/inbox';
     return;
   }
+  if (a === 'more' && S.q && S.next?.rest) {
+    const { rest } = S.next;
+    S.items.push(...rest.slice(0, SEARCH_ROWS));
+    S.searchShown = { q: S.q, n: S.items.length };
+    S.next = rest.length > SEARCH_ROWS ? { rest: rest.slice(SEARCH_ROWS) } : null;
+    return renderList();
+  }
   if (a === 'more' && S.q && S.next?.at != null) {
     const r = await idx.query(S.q, S.next.at);
     if (!r) return;
@@ -12109,6 +12153,7 @@ document.addEventListener('click', async e => {
     S.next = r.found > S.items.length ? { at: S.items.length, total: r.found } : null;
     return renderList();
   }
+  if (a === 'more' && S.q && !S.next) return;
   if (a === 'more') {
     let r, got;
     try {

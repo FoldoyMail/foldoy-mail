@@ -410,3 +410,83 @@ function unframe(frag) {
   d.removeAttribute('style');
   d.removeAttribute('bgcolor');
 }
+
+const LINE =
+  /^(address|article|aside|blockquote|center|dd|div|dl|dt|figure|footer|form|header|li|main|nav|ol|section|table|tr|ul)$/;
+const GAP = /^(h[1-6]|p|pre|hr)$/;
+export function htmlWords(html, { links = false } = {}) {
+  let body;
+  try {
+    body = new DOMParser().parseFromString(cleanHtml(html).html, 'text/html').body;
+  } catch {
+    return '';
+  }
+  const out = [];
+  const end = n => {
+    let have = 0;
+    while (out.length && /^[ \n]$/.test(out[out.length - 1])) if (out.pop() === '\n') have++;
+    if (out.length) for (let i = Math.min(2, Math.max(n, have)); i > 0; i--) out.push('\n');
+  };
+  const hidden = el =>
+    /display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0(?:px|em|%)?\s*(?:!important\s*)?(?:;|$)/i.test(
+      el.getAttribute('style') || '',
+    );
+  const add = (t, pre) => {
+    t = t.replace(/[\u00ad\u034f\u200b-\u200f\u2060\ufeff]/g, '');
+    if (pre) {
+      t.split('\n').forEach((l, i) => {
+        if (i) out.push('\n');
+        if (l) out.push(l);
+      });
+      return;
+    }
+    t = t.replace(/\s+/g, ' ');
+    if (/^ /.test(t) && (!out.length || /[ \n]$/.test(out[out.length - 1]))) t = t.slice(1);
+    if (!t) return;
+    if (t.length > 1 && t.endsWith(' ')) out.push(t.slice(0, -1), ' ');
+    else out.push(t);
+  };
+  const todo = [[body, 0]];
+  while (todo.length) {
+    const [n, leave, from] = todo.pop();
+    const tag = n.nodeType === 1 ? n.localName : '';
+    if (leave) {
+      if (tag === 'a' && links) {
+        const href = (n.getAttribute('href') || '').trim(),
+          said = out.slice(from).join('').trim();
+        const bare = x =>
+          x
+            .replace(/^(https?:\/\/|mailto:)/i, '')
+            .replace(/\/$/, '')
+            .toLowerCase();
+        if (said && /^(https?:|mailto:)/i.test(href) && bare(href) !== bare(said))
+          add(` (${href})`);
+      } else if (tag === 'td' || tag === 'th') add(' ');
+      else end(GAP.test(tag) ? 2 : 1);
+      continue;
+    }
+    if (n.nodeType === 3) {
+      add(n.data, !!n.parentElement?.closest('pre'));
+      continue;
+    }
+    if (n.nodeType !== 1 || hidden(n)) continue;
+    if (tag === 'br') {
+      if (out[out.length - 1] === ' ') out.pop();
+      out.push('\n');
+      continue;
+    }
+    const block = LINE.test(tag) || GAP.test(tag);
+    if (block) end(GAP.test(tag) ? 2 : 1);
+    if (tag === 'li') out.push('• ');
+    if (block || (tag === 'a' && links) || tag === 'td' || tag === 'th')
+      todo.push([n, 1, out.length]);
+    for (let c = n.lastChild; c; c = c.previousSibling) todo.push([c, 0]);
+  }
+  return out
+    .join('')
+    .split('\n')
+    .map(l => l.trimEnd())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}

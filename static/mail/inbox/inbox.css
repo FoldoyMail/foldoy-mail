@@ -2939,6 +2939,12 @@ body:has(.dock, .compose, .list.sopen, .lh.lbar.on) .app[data-view][data-depth] 
   width: 13px;
   height: 13px;
 }
+.cgone {
+  padding: 8px 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
 .cwait {
   margin-bottom: 12px;
   max-width: 620px;
