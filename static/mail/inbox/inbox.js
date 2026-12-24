@@ -3449,11 +3449,13 @@ function markSeen(id, folder) {
 }
 function oneEach(items, open) {
   const k = x => `${x.from?.addr}|${String(x.date).slice(0, 16)}|${x.subject}`,
-    seen = new Set(open ? [k(open)] : []);
+    same = (a, b) =>
+      k(a) === k(b) &&
+      ((a.folder === 'sent') !== (b.folder === 'sent') || (!!a.preview && a.preview === b.preview)),
+    shown = open ? [items.find(x => x.id === open.id) || open] : [];
   return items.filter(x => {
-    const key = k(x);
-    if (seen.has(key)) return false;
-    seen.add(key);
+    if (x.id === open?.id || shown.some(y => same(x, y))) return false;
+    shown.push(x);
     return true;
   });
 }
@@ -3542,7 +3544,10 @@ async function openMessage(id) {
         (m.folder === 'trash' || x.folder !== 'trash') &&
         (m.folder === 'junk' || x.folder !== 'junk') &&
         x.folder !== 'drafts';
-      const others = oneEach((await mail.open(t.items)).filter(keep), m);
+      const others = oneEach(
+        (await mail.open(t.items)).filter(x => x.id === m.id || keep(x)),
+        m,
+      );
       if (S.sel !== id) return;
       if (others.length) S.thread = others;
     }
@@ -3560,7 +3565,10 @@ async function openMessage(id) {
           (m.folder === 'trash' || x.folder !== 'trash') &&
           (m.folder === 'junk' || x.folder !== 'junk') &&
           x.folder !== 'drafts';
-        const others = oneEach((await mail.open(t.items)).filter(keep), m);
+        const others = oneEach(
+          (await mail.open(t.items)).filter(x => x.id === m.id || keep(x)),
+          m,
+        );
         if (S.sel !== id || !others.length) return;
         const marked = others
           .filter(x => x.unread)
