@@ -7767,6 +7767,7 @@ svg.i :is(path, circle, rect, line, polyline, polygon) {
     gap: 10px;
   }
   .list > .lh:not(.mh):not(.lbar) > .menu-btn,
+  .yp-h > .menu-btn,
   .tools.ph > .back,
   .in.set > .tools > .back,
   .newa > .tools > .back {
@@ -7781,11 +7782,13 @@ svg.i :is(path, circle, rect, line, polyline, polygon) {
     backdrop-filter: var(--glass-blur);
   }
   .list > .lh:not(.mh):not(.lbar) > .menu-btn:active,
+  .yp-h > .menu-btn:active,
   .tools.ph > .back:active {
     transform: scale(0.94);
     background: var(--glass-hi);
   }
-  .list > .lh:not(.mh):not(.lbar) > .menu-btn .i {
+  .list > .lh:not(.mh):not(.lbar) > .menu-btn .i,
+  .yp-h > .menu-btn .i {
     width: 20px;
     height: 20px;
   }
@@ -11104,7 +11107,7 @@ html:root :is(.me-b, .ac-id, .acct .me-a) .av {
   height: 48px;
   padding: 0 14px;
 }
-.yp-name span {
+.yp-name label {
   flex: none;
   color: var(--mute);
   font-size: 16px;
@@ -11141,6 +11144,9 @@ html:root :is(.me-b, .ac-id, .acct .me-a) .av {
   padding: 0 20px;
   font-size: 14px;
 }
+.yp [aria-busy='true'] {
+  opacity: 0.55;
+}
 .yp-set {
   align-self: start;
   margin-top: 32px;
@@ -11167,6 +11173,7 @@ html:root :is(.me-b, .ac-id, .acct .me-a) .av {
 }
 .yp-r.open {
   padding: 16px 0;
+  scroll-margin: 16px;
 }
 .yp-r.open form {
   flex: 1;
@@ -11203,8 +11210,17 @@ html:root :is(.me-b, .ac-id, .acct .me-a) .av {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
-.yp.off .yp-see > .pl {
-  opacity: 0.4;
+.yp.off > .yp-see {
+  box-shadow: 0 0 0 1px var(--hair);
+}
+.yp.off .yp-see > .pl > * {
+  opacity: 0.35;
+}
+.yp.off .yp-top > .yp-p {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  margin: 0;
 }
 @media (max-width: 1023px) {
   .yp {
@@ -11230,6 +11246,24 @@ html:root :is(.me-b, .ac-id, .acct .me-a) .av {
   }
   .app[data-view='page'] ~ .fab {
     display: none;
+  }
+}
+@media (min-width: 700px) and (max-width: 1023px) and (min-height: 900px) {
+  .yp > .yp-see {
+    height: min(720px, calc(100dvh - 420px));
+  }
+}
+@media (max-width: 760px) and (hover: none) {
+  .app[data-view='page'] .pane {
+    grid-column: 1 / -1;
+  }
+  .yp {
+    padding: 0 var(--gut) 48px;
+  }
+  .yp-h {
+    height: 64px;
+    gap: 10px;
+    margin-bottom: 8px;
   }
 }
 :is(.pe, .pb) [hidden] {

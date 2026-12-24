@@ -119,7 +119,9 @@ export function pageView(root, { page, name, now, esc, save, toast, code }) {
   const see = root.querySelector('.pl'),
     design = () => now().design,
     on = (id, f) => root.querySelector(id) && (root.querySelector(id).onclick = f);
+  let styled = false;
   const draw = (redraw = () => {
+    if (!styled) return;
     see.innerHTML = html(design(), name(), esc);
     paint(see, design());
   });
@@ -138,14 +140,25 @@ export function pageView(root, { page, name, now, esc, save, toast, code }) {
     });
   if (page.name) for (const id of ['#peopened', '#pestart']) on(id, open);
   on('#pepic', async () => {
+    const b = root.querySelector('#pepic');
+    if (b.getAttribute('aria-busy')) return;
+    b.setAttribute('aria-busy', 'true');
     try {
-      await picture(design(), page.name, page.link, (await code()).svg);
-    } catch {
-      toast('The picture could not be made in this browser.');
+      const { svg } = await code().catch(x => {
+        throw x.status ? x : new Error('No connection. Try again.');
+      });
+      await picture(design(), page.name, page.link, svg).catch(() => {
+        throw new Error('The picture could not be made in this browser.');
+      });
+    } catch (x) {
+      toast(x.message);
     }
+    b.removeAttribute('aria-busy');
   });
-  draw();
-  sheet();
+  sheet().then(() => {
+    styled = true;
+    draw();
+  });
   return draw;
 }
 

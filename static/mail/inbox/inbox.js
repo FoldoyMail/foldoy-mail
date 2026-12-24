@@ -7832,13 +7832,14 @@ function showPage() {
   list.innerHTML = '';
   drawPage();
 }
-async function drawPage(naming = false) {
+const pageErr = x => (x.status ? x.message : 'No connection. Try again.');
+async function drawPage(naming = false, typed = null) {
   const w = S.me.write_page,
     made = !!w.name,
     root = 'foldoy.com/to/';
   const form = `<form class="yp-form" id="pagef" novalidate>
       <label class="label" for="pagein">Username</label>
-      <div class="field yp-name"><span aria-hidden="true">${esc(root)}</span><input id="pagein" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(w.name)}"></div>
+      <div class="field yp-name"><label for="pagein" aria-hidden="true">${esc(root)}</label><input id="pagein" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="pagesay" value="${esc(typed ?? w.name)}"></div>
       ${made ? '<p class="hint">Your old link stops working for good.</p>' : ''}
       <p class="say bad" id="pagesay" role="alert"></p>
       <div class="acts"><button class="pill light md" type="submit">${made ? 'Save' : 'Make my page'}</button>${made ? '<button class="pill ghost md" type="button" id="pageno">Cancel</button>' : ''}</div></form>`;
@@ -7866,39 +7867,63 @@ async function drawPage(naming = false) {
   </div>`;
   const inp = $('#pagein'),
     f = $('#pagef');
-  const again = (me, n = false) => {
+  const again = (me, n = false, t = null) => {
     S.me = me;
     S.pageAt = Date.now();
     if (S.sd) S.sd = { ...S.sd, me };
     renderRail();
-    if (/^#\/page/.test(location.hash)) return drawPage(n);
+    if (/^#\/page/.test(location.hash)) return drawPage(n, t);
   };
-  if (f)
+  const say = t => {
+    $('#pagesay').textContent = t;
+    inp.toggleAttribute('aria-invalid', !!t);
+  };
+  const cancel = async () => {
+    await drawPage();
+    $('#pagename').focus();
+  };
+  if (f) {
+    inp.addEventListener('input', () => say(''));
+    if (made)
+      f.onkeydown = e => {
+        if (e.key !== 'Escape') return;
+        e.stopPropagation();
+        cancel();
+      };
     onSubmit(f, async e => {
       e.preventDefault();
+      const b = f.querySelector('[type="submit"]');
+      if (!inp.value.trim()) {
+        say('Pick a username.');
+        return inp.focus();
+      }
+      b.setAttribute('aria-busy', 'true');
       try {
         await again(await api.preferences({ page_name: inp.value }));
         $(made ? '#pagename' : '#pestart')?.focus();
       } catch (x) {
-        $('#pagesay').textContent = x.message;
+        b.removeAttribute('aria-busy');
+        say(pageErr(x));
         inp.focus();
       }
     });
+  }
   if (naming || (!made && !phone())) inp.focus({ preventScroll: true });
-  if ($('#pageno'))
-    $('#pageno').onclick = async () => {
-      await drawPage();
-      $('#pagename').focus();
-    };
+  if (naming) f.parentNode.scrollIntoView({ block: 'nearest' });
+  if ($('#pageno')) $('#pageno').onclick = cancel;
   if ($('#pagename')) $('#pagename').onclick = () => drawPage(true);
   if ($('#ypon'))
     $('#ypon').onclick = async e => {
       e.currentTarget.disabled = true;
       try {
-        await again(await api.preferences({ write_page: !w.on }));
+        await again(
+          await api.preferences({ write_page: !w.on }),
+          naming,
+          naming ? inp.value : null,
+        );
       } catch (x) {
-        toast(x.message);
-        await drawPage(naming);
+        toast(pageErr(x));
+        await drawPage(naming, naming ? inp.value : null);
       }
       $('#ypon')?.focus();
     };
@@ -7910,7 +7935,9 @@ async function drawPage(naming = false) {
   try {
     m = await import('./pageedit.js');
   } catch {
-    return toast('The editor could not be loaded. Reload the page.');
+    const sorry = () => toast('The editor could not be loaded. Reload the page.');
+    for (const id of ['#peopened', '#pestart', '#pepic']) if ($(id)) $(id).onclick = sorry;
+    return sorry();
   }
   if (!root_.isConnected) return;
   const see = m.pageView(root_, {

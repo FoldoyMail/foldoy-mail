@@ -35,7 +35,7 @@
       d.removeAttribute('data-boot-open');
     }, 5000);
   }
-  if (/^#\/(settings|aliases)/.test(location.hash)) {
+  if (/^#\/(settings|aliases|page)/.test(location.hash)) {
     d.setAttribute('data-boot-view', '');
     setTimeout(function () {
       d.removeAttribute('data-boot-view');
