@@ -106,6 +106,10 @@ function withKey(s) {
     s.device_kept = !!s.device_secret && !s.device_once;
     delete s.device_secret;
     delete s.device_once;
+    if (LIVE && SWEPT !== (s.address || '')) {
+      SWEPT = s.address || '';
+      pgp.forgetOthers(SWEPT).catch(() => {});
+    }
   }
   if (!s || !s.keys) return s;
   const mine = s.keys.filter(k => !k.alias);
@@ -130,7 +134,8 @@ export const api = {
   pow: () => call('GET', 'pow'),
   invites: () => call('GET', 'invites'),
   makeInvite: () => call('POST', 'invites', {}),
-  invitePayout: address => sess(call('POST', 'invite/payout', { address })),
+  invitePayout: (address, auth, code) =>
+    sess(call('POST', 'invite/payout', { address, auth, code })),
   unlockSending: () => sess(call('POST', 'unlock-sending', {})),
   setAppearance: change => sess(call('POST', 'appearance', change)),
   applyToSend: (note, pledge) =>
@@ -341,6 +346,7 @@ async function freshAliasKeys(s) {
 }
 
 let REC = null;
+let SWEPT = null;
 let OPENED = null;
 const ppOn = s => !!s?.privacy_plus?.on;
 async function recOf(s) {
@@ -535,6 +541,13 @@ export const account = {
     }
     return s;
   },
+  forgetLeft: () =>
+    LIVE
+      ? pgp.forgetLeft(async () => {
+          const r = await fetch(`${BASE}sessions`, { credentials: 'same-origin' });
+          return r.status !== 401 && r.status < 500;
+        })
+      : Promise.resolve(),
   async boot(s) {
     if (!s.e2e || !s.keys || s.key?.own) return true;
     if (await pgp.restore(s.address, s.keys)) {

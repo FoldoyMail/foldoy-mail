@@ -288,10 +288,13 @@ const STYLED = /\bbgcolor=|background|(^|[\s;"'{])color\s*:|<font[^>]*\bcolor=/i
 export const proxied = src =>
   `${location.origin}/mail/api/img?u=${encodeURIComponent(src.startsWith('//') ? 'https:' + src : src)}`;
 
+const MAX_PICTURES = 200;
+
 export function cleanHtml(html, { images = false, cids = {} } = {}) {
   let held = 0,
     trackers = 0;
-  const usedCids = new Set();
+  const usedCids = new Set(),
+    asked = new Set();
   const P = DOMPurify(window);
   let css = '';
   try {
@@ -329,7 +332,11 @@ export function cleanHtml(html, { images = false, cids = {} } = {}) {
       return;
     }
     if (REMOTE.test(s) && images) {
-      node.setAttribute('src', proxied(s));
+      const src = proxied(s);
+      if (asked.has(src) || asked.size < MAX_PICTURES) {
+        asked.add(src);
+        node.setAttribute('src', src);
+      } else node.removeAttribute('src');
       node.removeAttribute('srcset');
       return;
     }

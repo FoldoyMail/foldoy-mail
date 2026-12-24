@@ -25,6 +25,7 @@ import {
   PLAN_DOMAINS,
 } from '../shared/ui.js';
 import { cleanHtml } from '../shared/clean.js';
+import { hold, loadPictures } from '../shared/pictures.js';
 import {
   COLOURS,
   HILITES,
@@ -326,7 +327,7 @@ const tone = p => {
 const MARK =
   '<svg class="mk" viewBox="0 0 100 100" aria-hidden="true"><path d="M14 47.75H76A31 31 0 0 0 14 47.75Z"/><path d="M24 52.25H86A31 31 0 0 1 24 52.25Z"/></svg>';
 const avatar = (p, cls = '') =>
-  `<span class="av ${tone(p)}${cls}" aria-hidden="true">${tone(p) === 'house' ? MARK : esc(initials(p))}${p?.brand && tone(p) !== 'house' ? `<img class="logo" src="/mail/api/logo?d=${encodeURIComponent(p.brand)}&amp;s=${encodeURIComponent(p.brand_sig || '')}" alt="" loading="lazy" decoding="async">` : ''}</span>`;
+  `<span class="av ${tone(p)}${cls}" aria-hidden="true">${tone(p) === 'house' ? MARK : esc(initials(p))}${p?.brand && S.me?.images !== false && tone(p) !== 'house' ? `<img class="logo" src="/mail/api/logo?d=${encodeURIComponent(p.brand)}&amp;s=${encodeURIComponent(p.brand_sig || '')}" alt="" loading="lazy" decoding="async">` : ''}</span>`;
 document.addEventListener(
   'error',
   e => {
@@ -4289,7 +4290,7 @@ function mountHtml(fr, { html, css = '', styled = false }, storeOrder, key = S.o
   fr.parentElement.classList.toggle('sheet', sheet);
   if (known) fr.style.height = `${known}px`;
   fr.parentElement.classList.add('loading');
-  fr.srcdoc = `<!doctype html><html data-theme="${theme}"${paper ? ' class="paper"' : sheet ? ' class="sheet"' : ''}><head><meta charset="utf-8"><meta name="color-scheme" content="${theme}"><base target="_blank"><link rel="stylesheet" href="${FRAME_CSS}">${paper && css ? `<style>${css}</style>` : ''}</head><body>${html}</body></html>`;
+  fr.srcdoc = `<!doctype html><html data-theme="${theme}"${paper ? ' class="paper"' : sheet ? ' class="sheet"' : ''}><head><meta charset="utf-8"><meta name="color-scheme" content="${theme}"><base target="_blank"><link rel="stylesheet" href="${FRAME_CSS}">${paper && css ? `<style>${css}</style>` : ''}</head><body>${hold(html)}</body></html>`;
   const place = () => {
     let d;
     try {
@@ -4366,9 +4367,17 @@ function mountHtml(fr, { html, css = '', styled = false }, storeOrder, key = S.o
   fr.onload = () => {
     if (!storeOrder) foldQuote(fr);
     edge();
-    place();
-    fr.parentElement.classList.remove('loading');
-    reveal();
+    const d = fr.contentDocument;
+    let shown = false;
+    const show = () => {
+      if (shown || fr.contentDocument !== d) return;
+      shown = true;
+      place();
+      fr.parentElement.classList.remove('loading');
+      reveal();
+    };
+    loadPictures(fr, () => shown && place(), show);
+    setTimeout(show, 400);
     if (!fr._ro) {
       fr._ro = new ResizeObserver(() => fr._place());
       fr._ro.observe(fr.parentElement);
@@ -9226,7 +9235,10 @@ function drawSettings(key) {
       ${
         iv?.payout.open && iv.payout.can
           ? `${ul(row('Get paid in Monero', '', '', `$${esc(iv.payout.payable)} can be paid out. We send it within a week.`))}
-        <form class="sf" id="payf" novalidate><label class="label" for="payaddr">Your Monero address</label><div class="field"><input id="payaddr" maxlength="120" autocomplete="off" spellcheck="false"></div><div class="acts"><button class="pill line md" type="submit">Request payout</button></div></form>`
+        <form class="sf" id="payf" novalidate><label class="label" for="payaddr">Your Monero address</label><div class="field"><input id="payaddr" maxlength="120" autocomplete="off" spellcheck="false"></div>
+          ${pw('paypw')}
+          ${err('payerr')}
+          <div class="acts"><button class="pill line md" type="submit">Request payout</button></div></form>`
           : ''
       }
       ${
@@ -10119,13 +10131,15 @@ function drawSettings(key) {
     onSubmit(payf, async e => {
       e.preventDefault();
       const v = $('#payaddr').value.trim();
-      if (!v) return;
+      if (!v) return $('#payaddr').focus();
+      $('#payerr').textContent = '';
       try {
-        S.me = await api.invitePayout(v);
+        S.me = await api.invitePayout(v, await au('paypw'), tfa());
         payf.reset();
         toast('Payout requested');
       } catch (x) {
-        toast(x.message);
+        $('#payerr').textContent = x.message;
+        return;
       }
       showSettings();
     });

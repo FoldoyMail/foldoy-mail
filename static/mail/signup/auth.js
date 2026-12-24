@@ -11,6 +11,7 @@ const PAID = document.body.dataset.paid === '1';
 const R = { email: '', code: '' };
 const EMAIL_RESET = document.body.dataset.reset !== '0' || DEMO;
 const K = { started: false, two: false };
+const cleared = account.forgetLeft().catch(() => {});
 const NEXT = (() => {
   const n = new URLSearchParams(location.search).get('next');
   if (!n) return '/mail/';
@@ -347,6 +348,7 @@ async function logIn(b, errEl, code) {
   b.textContent = 'Logging in…';
   let ok = false;
   try {
+    await cleared;
     await account.login(login, password, code, keep());
     ok = true;
     location.replace(NEXT);
@@ -414,6 +416,7 @@ async function signUp() {
   b.textContent = 'Making your key…';
   let sent = false;
   try {
+    await cleared;
     const address = `${st.name}@${st.domain}`;
     const k = await account.makeKey(address, pw.value);
     const pow = await takePow();

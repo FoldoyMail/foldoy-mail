@@ -516,14 +516,14 @@ export async function forget(address) {
   extra = [];
   rowMem.clear();
   await soon(
-    tx('readwrite', s => s.delete(address)),
+    tx('readwrite', s => s.clear()),
     3000,
   );
   await soon(
     txIn('cache', 'readwrite', s => s.clear()),
     3000,
   );
-  await soon(dropSearch(address), 1500);
+  await soon(dropSearch([address]), 1500);
 }
 export async function forgetAll() {
   epoch++;
@@ -541,10 +541,46 @@ export async function forgetAll() {
     txIn('cache', 'readwrite', s => s.clear()),
     3000,
   );
-  await soon(dropSearch(null), 1500);
+  await soon(dropSearch([]), 1500);
+}
+export async function forgetOthers(address) {
+  const me = String(address || '').toLowerCase();
+  const left = (
+    (await soon(
+      tx('readonly', s => s.getAllKeys()),
+      3000,
+    )) || []
+  ).filter(a => String(a).toLowerCase() !== me);
+  if (left.length || !me)
+    await soon(
+      tx('readwrite', s => (me ? left.forEach(a => s.delete(a)) : s.clear())),
+      3000,
+    );
+  if (left.length || !me)
+    await soon(
+      txIn('cache', 'readwrite', s => s.clear()),
+      3000,
+    );
+  await soon(dropSearch(left, me), 1500);
+}
+export async function forgetLeft(signedIn) {
+  handoffDrop();
+  const some = async store =>
+    await soon(
+      txIn(store, 'readonly', s => s.count()),
+      3000,
+    );
+  if (!(await some('wrap')) && !(await some('cache')) && !(await soon(searchDbs(), 1500))?.length)
+    return;
+  if (await soon(signedIn(), 4000)) return;
+  await forgetOthers('');
 }
 export const deviceKey = () => wrapKey;
-async function dropSearch(address) {
+const searchDbs = async () =>
+  ((await indexedDB.databases?.()) || [])
+    .map(d => d.name)
+    .filter(n => n?.startsWith('foldoy-search-'));
+async function dropSearch(addresses, keep = '') {
   const del = name =>
     new Promise(res => {
       try {
@@ -556,10 +592,9 @@ async function dropSearch(address) {
     });
   try {
     const { dbName } = await import('./search-core.js');
-    const names = new Set(address ? [await dbName(address)] : []);
-    if (!address && indexedDB.databases)
-      for (const d of await indexedDB.databases())
-        if (d.name?.startsWith('foldoy-search-')) names.add(d.name);
+    const mine = keep && (await dbName(keep));
+    const names = new Set(await Promise.all(addresses.map(dbName)));
+    for (const n of await searchDbs()) if (n !== mine) names.add(n);
     await Promise.all([...names].map(del));
   } catch {}
 }
