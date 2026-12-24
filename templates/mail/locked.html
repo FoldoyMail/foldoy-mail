@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="{% static 'mail/locked/locked.css' %}">
 <link rel="stylesheet" href="{% static 'css/shell.css' %}">
 </head>
-<body>
+<body data-pow-worker="{% static 'mail/shared/pow-worker.js' %}">
 <div class="xwrap">
 {% include "_site_header.html" %}
 <main class="split">
@@ -33,6 +33,16 @@
       <h1 class="hl" id="locksubj" tabindex="-1"></h1>
       <p class="lead" id="lockmeta"></p>
       <div class="locked-body" id="lockbody"></div>
+      <form class="locked-answer" id="ansf" novalidate hidden data-to="{{ answer_url }}" data-pow="{% url 'mail_pow' %}">
+        <label class="label" for="anstext" id="anslabel">Write back</label>
+        <div class="field" id="ansfield"><textarea id="anstext" rows="6" maxlength="{{ max_text }}" aria-describedby="anserr"></textarea></div>
+        <p class="say bad" id="anserr" aria-live="assertive"></p>
+        <div class="acts"><button class="pill light" type="submit" id="ansgo">Send encrypted</button></div>
+      </form>
+      <div class="locked-sent" id="anssent" role="status" tabindex="-1" hidden>
+        <p id="ansdone"></p>
+        <p class="links"><a href="{% url 'signup' %}">Create a free foldoy account</a></p>
+      </div>
     </article>
   </div>
 </main>

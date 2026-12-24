@@ -6021,6 +6021,9 @@ body.locked .lockst .way .acts {
   .lockf .lf-pw {
     grid-column: 1 / -1;
   }
+  .lockf:has(#lkans) {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
 }
 .lockst .censq {
   margin: 16px auto 0;

@@ -93,6 +93,20 @@ const visitorAddr = m =>
     .trimEnd()
     .match(/(?:^|\n)Answer to: ([^\s@<>,;]+@[^\s@<>,;]+) \(not checked by foldoy\)$/) || [])[1] ||
   '';
+const isAnswer = m => m.answer === true;
+const answerTo = m => (m.reply_to || []).map(p => p.addr);
+const answerNote = m => {
+  const to = answerTo(m);
+  return `Written by someone who had the link and the password to your message. foldoy has not checked who it is. ${to.length ? `Reply goes to ${esc(list3(to))}, where you sent it.` : 'Reply has no address to go to, because you sent it with Bcc.'}`;
+};
+const strangerNote = m => {
+  const say = isAnswer(m)
+    ? answerNote(m)
+    : m.from.addr === VISITOR
+      ? 'Sent from your page, where anyone can write to you. foldoy has not checked who it is. If you reply, they see your email address.'
+      : '';
+  return say && `<div class="note"><span class="t">${say}</span></div>`;
+};
 const DEPOSIT_URL = siteUrl('/account/deposit/');
 const goUrl = () =>
   S.me?.plan === 'free' && S.me?.wanted_plan ? siteUrl(`/pricing/${S.me.wanted_plan}/`) : PLANS_URL;
@@ -3768,7 +3782,7 @@ function renderReader(m) {
       <hr class="r-hr">
       ${schedOf(m) ? `<div class="note">${icon('sent')}<span class="t">Sends <b>${snzWhen(schedOf(m).send_at)}</b></span><button type="button" data-act="unschedule">Don't send</button></div>` : ''}
       ${m.snoozed_until ? `<div class="note">${icon('clock')}<span class="t">Snoozed until <b>${snzWhen(m.snoozed_until)}</b></span><button type="button" data-act="unsnooze">Back now</button></div>` : ''}
-      ${m.from.addr === VISITOR ? '<div class="note"><span class="t">Sent from your page, where anyone can write to you. foldoy has not checked who it is. If you reply, they see your email address.</span></div>' : m.unsigned && m.folder !== 'sent' && m.folder !== 'drafts' ? `<div class="note warn"><span class="t"><b>Not signed by ${esc(m.from.addr)}.</b> Mail from a foldoy address carries its sender's signature, and this one doesn't. It may not be from them.</span></div>` : ''}
+      ${strangerNote(m) || (m.unsigned && m.folder !== 'sent' && m.folder !== 'drafts' ? `<div class="note warn"><span class="t"><b>Not signed by ${esc(m.from.addr)}.</b> Mail from a foldoy address carries its sender's signature, and this one doesn't. It may not be from them.</span></div>` : '')}
       <div id="keynote"></div>
       <div id="imgnote">${
         m.html
@@ -4000,6 +4014,7 @@ async function openCard(id) {
   if (to && !to.textContent) to.textContent = toLineOf(r);
   if (r.html) {
     box.innerHTML =
+      strangerNote(r) +
       '<div class="htmlwrap"><iframe class="htmlmail" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Message"></iframe></div>';
     const auto = S.me.images !== false;
     if (auto && r.remote_images_blocked && !r.armored) {
@@ -4014,7 +4029,7 @@ async function openCard(id) {
       false,
       `card:${id}`,
     );
-  } else box.innerHTML = `<div class="body">${quote(r.text || '')}</div>`;
+  } else box.innerHTML = `${strangerNote(r)}<div class="body">${quote(r.text || '')}</div>`;
 }
 const snzWhen = iso => {
   const d = new Date(iso),
@@ -4873,6 +4888,7 @@ function fromDraft(c, m) {
     html: m.html || null,
     draftId: m.id,
     files,
+    wantLock: !!m.lock,
   });
 }
 function startCompose(mode, m) {
@@ -4942,16 +4958,19 @@ function startCompose(mode, m) {
     c.to =
       m.from.addr === me
         ? m.to.map(a => a.addr).join(', ')
-        : m.from.addr === VISITOR
-          ? visitorAddr(m)
-          : m.from.addr;
+        : isAnswer(m)
+          ? answerTo(m).join(', ')
+          : m.from.addr === VISITOR
+            ? visitorAddr(m)
+            : m.from.addr;
     if (mode === 'replyall') {
       const inTo = new Set(c.to.split(',').map(x => x.trim().toLowerCase()));
       c.cc = [...new Set([...m.to, ...(m.cc || [])].map(a => a.addr))]
         .filter(a => a !== me && a !== fromAddr && a !== m.from.addr && !inTo.has(a.toLowerCase()))
         .join(', ');
     }
-    c.subject = re(m.subject);
+    c.subject = re(isAnswer(m) ? m.subject.replace(/^Answer(?:: )?/, '') : m.subject);
+    c.wantLock = isAnswer(m);
     c.text = sig;
     c.quote = m.from.addr === ORDERS ? '' : quoted;
   } else if (mode === 'forward') {
@@ -5001,6 +5020,7 @@ async function showCompose() {
   if (location.hash !== '#/compose') return;
   if (!S.aliases.length) S.aliases = await api.aliases();
   if (S.me.address_limit && !S.addresses) S.addresses = await api.addresses().catch(() => []);
+  const canAnswer = c.lock && (await takesAnswers(c));
   const froms = [
     ...new Set(
       [
@@ -5065,6 +5085,7 @@ async function showCompose() {
                 `<option value="${d}" ${+c.lock.days === d ? 'selected' : ''}>${l}</option>`,
             )
             .join('')}</select></div>
+          ${canAnswer ? `<div class="lf-row"><label class="label" for="lkans">Can be answered</label><select id="lkans"><option value="1">Yes</option><option value="0" ${c.lock.answers ? '' : 'selected'}>No</option></select></div>` : ''}
           <p class="say">They get a link to open it. Send them the password another way, not in this email.</p>
         </div>`
             : ''
@@ -5126,7 +5147,11 @@ async function showCompose() {
   }
   const f = $('#cform');
   $('#cfrom').addEventListener('change', e => {
-    if (e.target.value === '__new') composeAlias();
+    if (e.target.value === '__new') return composeAlias();
+    read();
+    takesAnswers(c).then(yes => {
+      if (c.lock && S.compose === c && $('#lkpw') && yes !== !!$('#lkans')) redraw();
+    });
   });
   ['cto', 'ccc', 'cbcc'].forEach(chips);
   renderFiles();
@@ -6023,6 +6048,7 @@ function read() {
       pw: $('#lkpw').value,
       hint: $('#lkhint').value.trim(),
       days: +$('#lkdays').value,
+      ...($('#lkans') ? { answers: $('#lkans').value === '1' } : {}),
     });
 }
 const rcpt = id =>
@@ -6454,6 +6480,44 @@ const NAMES = () => {
 };
 const list3 = a =>
   a.length < 3 ? a.join(' and ') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`;
+const newLock = () => ({ days: 7, hint: '', pw: pgp.newLockPassword(), answers: true });
+function caretAt() {
+  const g = getSelection(),
+    ed = $('#ced');
+  if (!g.rangeCount || !ed?.contains(g.focusNode)) return null;
+  const r = document.createRange();
+  r.selectNodeContents(ed);
+  r.setEnd(g.focusNode, g.focusOffset);
+  return r.toString().length;
+}
+function caretTo(n) {
+  const ed = $('#ced'),
+    walk = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT);
+  let t = walk.nextNode(),
+    last = null;
+  for (; t && n > t.length; t = walk.nextNode()) {
+    n -= t.length;
+    last = t;
+  }
+  const at = t || last;
+  if (at) getSelection().collapse(at, t ? n : at.length);
+}
+async function redraw() {
+  read();
+  const at = document.activeElement?.id,
+    where = at === 'ced' ? caretAt() : null;
+  await showCompose();
+  if (at) $(`#${at}`)?.focus({ preventScroll: true });
+  if (where !== null) caretTo(where);
+}
+function lockFirst(c, plain) {
+  if (!c.wantLock || !plain.length) return false;
+  c.wantLock = false;
+  if (c.lock) return false;
+  c.lock = newLock();
+  redraw();
+  return true;
+}
 async function whoGets() {
   const c = S.compose,
     box = $('#cwho');
@@ -6467,7 +6531,7 @@ async function whoGets() {
   const k = await mail.classify(all),
     nm = NAMES(),
     who = a => nm[a] || a;
-  if (S.compose !== c) return;
+  if (S.compose !== c || lockFirst(c, k.plain)) return;
   const lines = [];
   if (k.e2e.length)
     lines.push(
@@ -6528,7 +6592,7 @@ function body(c, out = false) {
     files: c.files,
     draft_id: c.draftId,
     send_at: c.send_at || undefined,
-    lock: !!c.lock,
+    lock: !!(c.lock || c.wantLock),
     accept_keys: c.accept_keys || [],
     send_key: out ? keyFor(c) : undefined,
   };
@@ -6544,7 +6608,7 @@ const keyFor = c => {
     c.html || '',
     (c.files || []).map(f => [f.name, f.size]),
     c.send_at || '',
-    c.lock ? [c.lock.pw, c.lock.days, c.lock.hint] : 0,
+    c.lock ? [c.lock.pw, c.lock.days, c.lock.hint, c.lock.answers] : 0,
   ]);
   const m = (c.sendKeys ||= new Map());
   if (!m.has(now)) m.set(now, sendKey());
@@ -6558,19 +6622,33 @@ const sendKey = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(18)), b => b.toString(16).padStart(2, '0')).join(
     '',
   );
+const aliasOf = c => (c.from.toLowerCase() === S.me.address ? null : c.from.toLowerCase());
+const takesAnswers = async c => !S.me.key?.own && (await pgp.takesAnswers(aliasOf(c)));
 async function sendNow(c) {
   const b = body(c, true);
   const outside = c.lock ? (await mail.classify([...b.to, ...b.cc, ...b.bcc])).plain : [];
   if (c.lock && outside.length) {
-    const armored = await pgp.lockWithPassword({ subject: c.subject, text: c.text }, c.lock.pw);
-    const r = await api.lockedCreate(armored, c.lock.days, c.lock.hint, c.from);
+    const hidden = b.bcc.map(a => a.toLowerCase());
+    const ans = c.lock.answers && !S.me.key?.own ? await pgp.answerWith(aliasOf(c)) : null;
+    const armored = await pgp.lockWithPassword(
+      { subject: c.subject, text: c.text, answer: ans?.inside },
+      c.lock.pw,
+    );
+    const r = await api.lockedCreate({
+      armored,
+      days: c.lock.days,
+      hint: c.lock.hint,
+      from: c.from,
+      ...(ans ? { answer: ans.hash, to: outside.filter(a => !hidden.includes(a)) } : {}),
+    });
+    b.locked = r.url.split('/').pop();
     const until = new Date(r.expires).toLocaleDateString('en-GB', {
       day: 'numeric',
       month: 'long',
     });
     b.outside = {
       subject: `An encrypted message from ${c.from}`,
-      text: `${c.from} sent you an encrypted message.\n\nOpen it here:\n${r.url}\n\nIt opens with a password they give you another way${c.lock.hint ? ` (hint: ${c.lock.hint})` : ''}. You can open it until ${until}.\n`,
+      text: `${c.from} sent you an encrypted message.\n\nOpen it here:\n${r.url}\n\nIt opens with a password they give you another way${c.lock.hint ? ` (hint: ${c.lock.hint})` : ''}. You can open it${ans ? ' and write back' : ''} until ${until}.\n`,
     };
   }
   return mail.send(b, S.me);
@@ -6695,6 +6773,7 @@ async function keepNow(c) {
     subject: b.subject,
     text: b.text,
     html: b.html,
+    lock: b.lock,
     files: files.map(f => ({ id: f.id, name: f.name, type: f.type, size: f.size, cid: f.cid })),
     missed: c.files.filter(f => !f.bytes).map(f => f.name),
     draftId: c.draftId || null,
@@ -7019,6 +7098,7 @@ async function sendOnce(c) {
   }
   try {
     const k = await mail.classify([...addrs(c.to), ...addrs(c.cc), ...addrs(c.bcc)]);
+    if (lockFirst(c, k.plain)) return;
     const moved = k.changed.filter(x => !(c.accept_keys || []).includes(x.now));
     if (moved.length) {
       if (
@@ -11727,7 +11807,9 @@ document.addEventListener('click', async e => {
     const c = S.compose;
     if (!c) return;
     read();
-    c.lock = a === 'lockon' ? { days: 7, hint: '', pw: pgp.newLockPassword() } : null;
+    c.lock = a === 'lockon' ? newLock() : null;
+    c.wantLock = false;
+    if (c.draftId) filesChanged(c);
     return showCompose();
   }
   if (a === 'newalias') return composeAlias();

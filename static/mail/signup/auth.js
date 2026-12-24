@@ -585,6 +585,37 @@ on('#krelog', 'click', e => {
   location.hash = '';
 });
 
+on('#s1', 'submit', async e => {
+  e.preventDefault();
+  const er = $('#s1err');
+  er.textContent = '';
+  const login = loginOf($('#saddr').value.trim()).toLowerCase(),
+    key = $('#skey').value;
+  if (!login || !key) {
+    er.textContent = 'Type your address and your privacy+ key.';
+    return;
+  }
+  const b = $('#s1 button[type=submit]');
+  b.setAttribute('aria-busy', 'true');
+  b.textContent = 'Checking…';
+  try {
+    K.back = await account.ppStop(login, key);
+    K.stopped = true;
+    $('#skey').value = '';
+    location.hash = 'stopped';
+  } catch (x) {
+    er.textContent = x.message;
+  } finally {
+    b.removeAttribute('aria-busy');
+    b.textContent = 'Stop them';
+  }
+});
+on('#srelog', 'click', e => {
+  e.preventDefault();
+  $('#addr').value = loginOf($('#saddr').value.trim());
+  location.hash = '';
+});
+
 let recMode = false;
 $('#userec').onclick = () => {
   recMode = !recMode;
@@ -718,7 +749,7 @@ function route() {
     return show('rq');
   }
   if (h === 'recover-code' && $('#k1')) {
-    if (!$('#kaddr').value && $('#addr').value) $('#kaddr').value = $('#addr').value;
+    if (!$('#kaddr').value) $('#kaddr').value = $('#saddr')?.value || $('#addr').value;
     return show('k1');
   }
   if (h === 'recover-2fa' && K.two) return show('k2');
@@ -733,6 +764,18 @@ function route() {
       ? "You're signed out everywhere. Log in with the new password, then unlock with your privacy+ key."
       : "All your mail is still readable. You're signed out everywhere; log in with the new password.";
     return show('k4');
+  }
+  if (h === 'stop' && $('#s1')) {
+    if (!$('#saddr').value) $('#saddr').value = $('#kaddr').value || $('#addr').value;
+    return show('s1');
+  }
+  if (h === 'stopped' && K.stopped) {
+    $('#s2lead').textContent = K.back
+      ? 'Every device is signed out, and the password you had before works again. Log in with it now. Then change your password and your recovery email in Settings. A reset by email is off for 7 days.'
+      : `Every device is signed out and the fresh start is cancelled. Whoever asked for it knew your password, so set a new one now with your recovery code${EMAIL_RESET ? ' or your recovery email' : ''}.`;
+    $('#srelog').hidden = !K.back;
+    $('#snew').hidden = K.back;
+    return show('s2');
   }
   if (h === 'forgot' && EMAIL_RESET) return show('r1');
   if (h === 'code-2fa' && pw.value) return show('tf');

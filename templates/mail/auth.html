@@ -163,7 +163,26 @@
         <a class="pill line" href="#forgot" id="byemail">No code? Reset with your recovery email</a>
       </div>
       <p class="lead" id="byemailnote">A reset by email makes a new key. Older mail opens again when you find your code.</p>
-      <div class="links"><a href="#">Back to log in</a></div>
+      <div class="links"><a href="#stop">Someone changed your password?</a><a href="#">Back to log in</a></div>
+    </section>
+
+    <form class="step" id="s1" novalidate hidden>
+      <h1 class="hl" tabindex="-1">Take your account back</h1>
+      <p class="lead">Your privacy+ key signs out every device, cancels a fresh start and, if your password was reset by email, brings the old one back.</p>
+      <p class="lead">If you have just reset it yourself, log in with the new password instead.</p>
+      <div class="fields">
+        <label class="label" for="saddr">Address</label>
+        <div class="field"><input id="saddr" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="you@foldoy.com"></div>
+        <label class="label is-gap" for="skey">privacy+ key</label>
+        <div class="field"><input id="skey" type="password" autocomplete="off" spellcheck="false"><button class="end" type="button" data-show="skey">Show</button></div>
+        <p class="say bad" id="s1err" aria-live="assertive"></p>
+      </div>
+      <div class="acts"><a class="pill line" href="#recover">Back</a><button class="pill light" type="submit">Stop them</button></div>
+    </form>
+    <section class="step" id="s2" hidden>
+      <h1 class="hl" tabindex="-1">Stopped</h1>
+      <p class="lead" id="s2lead"></p>
+      <div class="acts"><a class="pill light" href="#" id="srelog">Log in</a><a class="pill light" href="#recover" id="snew" hidden>Set a new password</a></div>
     </section>
 
     <form class="step" id="k1" novalidate hidden>

@@ -24,7 +24,8 @@ const unlock = (wrap, keys) =>
   ));
 async function opened(j) {
   try {
-    const m = await pgp.decrypt(j.armored);
+    const d = await pgp.decrypt(j.armored),
+      m = j.answer ? pgp.asAnswer(d, htmlText) : d;
     const body = m.text ?? htmlText(m.html || '');
     const set = words(m.subject || '');
     words(j.people, set);
@@ -477,7 +478,7 @@ async function fetchBatch(ids) {
       .flatMap(p => (p ? [p.name, p.addr] : []))
       .join('\n');
     if (o.armored) {
-      jobs.push({ id: o.id, armored: o.armored, people, item: o });
+      jobs.push({ id: o.id, armored: o.armored, answer: o.answer === true, people, item: o });
       return;
     }
     const body = o.too_big ? '' : o.text || htmlText(o.html || '');
@@ -672,7 +673,7 @@ async function decrypt(jobs) {
       h.w.postMessage({
         t: 'dec',
         n,
-        jobs: jobs.map(({ id, armored, people }) => ({ id, armored, people })),
+        jobs: jobs.map(({ id, armored, answer, people }) => ({ id, armored, answer, people })),
       });
     });
     h.load -= jobs.length;

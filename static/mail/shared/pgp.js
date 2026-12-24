@@ -812,7 +812,7 @@ export async function encryptMail(
   { subject, text, html, files = [] },
   publicKeys,
   from,
-  { hide = false, bcc = [] } = {},
+  { hide = false, bcc = [], lock = false } = {},
 ) {
   if (opening) await opening;
   const o = await load();
@@ -842,7 +842,7 @@ export async function encryptMail(
         .filter(Boolean)
         .join(', ')}\r\n`
     : '';
-  const inner = `Content-Type: multipart/mixed; boundary="${b}"; protected-headers="v1"\r\nSubject: ${(subject || '').replace(/[\r\n]+/g, ' ')}\r\n${bccLine}\r\n--${b}\r\n${main}${atts}\r\n--${b}--\r\n`;
+  const inner = `Content-Type: multipart/mixed; boundary="${b}"; protected-headers="v1"\r\nSubject: ${(subject || '').replace(/[\r\n]+/g, ' ')}\r\n${bccLine}${lock ? 'Foldoy-Lock: password\r\n' : ''}\r\n--${b}\r\n${main}${atts}\r\n--${b}--\r\n`;
   return o.encrypt({
     message: await o.createMessage({ text: inner }),
     encryptionKeys: keys,
@@ -1048,6 +1048,7 @@ export function mime(raw) {
       if (sj) out.subject = decodeWords(sj[1]).trim();
     }
     if (top) {
+      if (/^foldoy-lock: password$/im.test(h)) out.lock = true;
       const bc = h.match(/^bcc:[ \t]*(.*)$/im);
       if (bc)
         out.bcc = bc[1]
@@ -1573,9 +1574,9 @@ export async function ppBackup(address, pkey) {
   return new Blob([txt], { type: 'text/plain' });
 }
 
-export async function lockWithPassword({ subject, text }, password) {
+export async function lockWithPassword({ subject, text, answer }, password) {
   const o = await load();
-  const message = await o.createMessage({ text: JSON.stringify({ v: 1, subject, text }) });
+  const message = await o.createMessage({ text: JSON.stringify({ v: 1, subject, text, answer }) });
   return o.encrypt({
     message,
     passwords: [password],
@@ -1586,6 +1587,41 @@ export async function lockWithPassword({ subject, text }, password) {
     },
   });
 }
+async function answerKey(alias) {
+  if (opening) await opening;
+  const own = ring.find(k => (k.alias || null) === (alias || null))?.priv;
+  const sub = own?.toPublic().getSubkeys();
+  if (sub?.length !== 1) return null;
+  const body = sub[0].keyPacket.write();
+  return body[0] !== 4 || body[5] !== 18 || body.length >= 192 ? null : body;
+}
+export const takesAnswers = async alias => !!(await answerKey(alias));
+export async function answerWith(alias) {
+  const body = await answerKey(alias);
+  if (!body) return null;
+  const secret = b64(crypto.getRandomValues(new Uint8Array(32)));
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', enc(secret)));
+  return {
+    inside: { key: b64(new Uint8Array([0xc0 | 14, body.length, ...body])), secret },
+    hash: Array.from(hash, x => x.toString(16).padStart(2, '0')).join(''),
+  };
+}
+export function asAnswer(d, htmlText = () => '') {
+  const words = [
+    ...(d.subject || '')
+      .replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ')
+      .trim()
+      .replace(/^(?:(?:re|answer):\s*)+/i, ''),
+  ]
+    .slice(0, 200)
+    .join('');
+  return {
+    subject: words ? `Answer: ${words}` : 'Answer',
+    text: d.text || (d.html ? htmlText(d.html) : ''),
+    html: null,
+    files: [],
+  };
+}
 export const newLockPassword = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(20)), x => RC[x % 32])
     .join('')
@@ -1595,5 +1631,10 @@ export async function openWithPassword(armored, password) {
   const message = await o.readMessage({ armoredMessage: armored });
   const { data } = await o.decrypt({ message, passwords: [password], format: 'utf8' });
   const d = JSON.parse(data);
-  return { subject: String(d.subject || ''), text: String(d.text || '') };
+  const a = d.answer;
+  return {
+    subject: String(d.subject || ''),
+    text: String(d.text || ''),
+    answer: typeof a?.key === 'string' && typeof a.secret === 'string' ? a : null,
+  };
 }

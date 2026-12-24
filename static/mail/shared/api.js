@@ -163,6 +163,8 @@ export const api = {
   resetStart: email => call('POST', 'reset', { email }),
   resetCheck: (email, code) => call('POST', 'reset/check', { email, code }),
   resetConfirm: body => call('POST', 'reset/confirm', body),
+  stopPrelogin: login => call('GET', `privacy-plus/stop/prelogin?${qs({ login })}`),
+  stopFresh: body => call('POST', 'privacy-plus/stop', body),
   keys: address => call('GET', `keys?${qs({ address })}`),
   contactKeys: () => call('GET', 'contact-keys'),
   saveContactKeys: armored => call('PUT', 'contact-keys', { armored }),
@@ -242,8 +244,7 @@ export const api = {
   exportState: () => call('GET', 'export'),
   startExport: (auth, code) => call('POST', 'export', { auth, code }),
   cancelExport: () => call('DELETE', 'export'),
-  lockedCreate: (armored, days, hint, from) =>
-    call('POST', 'locked', { armored, days, hint, from }),
+  lockedCreate: body => call('POST', 'locked', body),
   blocked: () => call('GET', 'blocked'),
   block: address => call('POST', 'blocked', { address }),
   unblock: id => call('DELETE', `blocked/${id}`),
@@ -415,6 +416,20 @@ async function officialKeys(onEach = () => {}, ask = false) {
     onEach(made, list.length, a.address);
   }
   return made;
+}
+
+function proveLater(pauth, s, waits = [2, 10, 30, 65]) {
+  if (!waits.length) return;
+  setTimeout(
+    () =>
+      api.ppCheck(pauth).then(
+        () => (s.fresh_start = null),
+        x => {
+          if (x.status === 429 || !x.status) proveLater(pauth, s, waits.slice(1));
+        },
+      ),
+    waits[0] * 60000,
+  );
 }
 
 export const account = {
@@ -728,7 +743,8 @@ export const account = {
     try {
       await api.ppCheck(pauth);
       s.fresh_start = null;
-    } catch {
+    } catch (x) {
+      if (x.status === 429 || !x.status) proveLater(pauth, s);
       if (s.fresh_start)
         await api.freshCancel().then(
           () => (s.fresh_start = null),
@@ -750,6 +766,12 @@ export const account = {
     if (!pgp.kdfOk(s.privacy_plus.kdf))
       throw new ApiError('This key could not be checked safely. Try again later.', 400);
     return pgp.ppAuth(pkey, s.privacy_plus.kdf);
+  },
+  async ppStop(login, pkey) {
+    const { kdf } = await api.stopPrelogin(login);
+    if (!pgp.kdfOk(kdf))
+      throw new ApiError('This key could not be checked safely. Try again later.', 400);
+    return (await api.stopFresh({ login, pauth: await pgp.ppAuth(pkey, kdf) })).password_back;
   },
   async ppProve(pkey, s) {
     await api.ppCheck(await account.ppAuth(pkey, s));
@@ -1030,6 +1052,10 @@ const htmlText = h => {
     return '';
   }
 };
+const openPart = async (m, armored, signerKey) => {
+  const d = await pgp.decrypt(armored, signerKey);
+  return m.answer ? pgp.asAnswer(d, htmlText) : d;
+};
 function keepText(m, d) {
   const id = String(m.id),
     had = textMem.get(id);
@@ -1127,6 +1153,7 @@ export const mail = {
           raw: pgp.rawMessage({ from: c.from, to: e.to, cc: e.cc, armored, names: c.names }),
           draft_id: c.draft_id,
           in_reply_to: c.in_reply_to,
+          locked: c.locked,
           send_at: c.send_at,
           ...(c.send_key ? { send_key: `${c.send_key}-e` } : {}),
         })
@@ -1170,6 +1197,7 @@ export const mail = {
         ...(noCopy ? { no_copy: true } : {}),
         draft_id: mixed ? undefined : c.draft_id,
         in_reply_to: c.in_reply_to,
+        locked: c.locked,
         send_at: c.send_at,
         ...(c.send_key ? { send_key: `${c.send_key}-p` } : {}),
       });
@@ -1190,7 +1218,7 @@ export const mail = {
       { subject: c.subject, text: c.text, ...(c.html ? { html: c.html } : {}), files },
       [],
       c.from,
-      { bcc: lower(c.bcc || []) },
+      { bcc: lower(c.bcc || []), lock: c.lock },
     );
     return api.saveDraft(id, {
       raw: pgp.rawMessage({
@@ -1246,9 +1274,11 @@ export const mail = {
           ? await early
           : await keyOf(from);
       try {
-        const d = await pgp.decrypt(m.armored, sk?.public_key);
+        const d = await openPart(m, m.armored, sk?.public_key);
         Object.assign(m, { text: d.text, html: d.html, subject: d.subject || m.subject });
+        if (m.answer) m.attachments = [];
         if (d.bcc?.length && m.folder === 'drafts') m.bcc = d.bcc.map(addr => ({ name: '', addr }));
+        if (d.lock && m.folder === 'drafts') m.lock = true;
         if (d.files?.length)
           m.attachments = d.files.map((f, i) => ({
             id: `in:${i}`,
@@ -1329,7 +1359,7 @@ export const mail = {
             armored = full.armored;
             keepBody(m.id, full);
           }
-          const d = await pgp.decrypt(armored);
+          const d = await openPart(m, armored);
           m.subject = d.subject || m.subject;
           m.preview = previewOf(d.text);
           m.opened = true;
@@ -1361,7 +1391,7 @@ export const mail = {
     }
     const full = keptBody(m.id) || (await api.message(m.id));
     if (!full.armored) return keepText(m, full);
-    const d = await pgp.decrypt(full.armored);
+    const d = await openPart(full, full.armored);
     if (!m.opened) {
       m.subject = d.subject || m.subject;
       m.preview = previewOf(d.text);
@@ -1833,7 +1863,7 @@ const freshObj = s => {
 const ppRight = (s, pauth) => {
   if (!pauth) err('Type your privacy+ key first.', 403);
   if (pauth !== s.pp.pauth) err('Your privacy+ key is wrong.', 403);
-  s.fresh_at = null;
+  s.fresh_at = s.password_before = null;
 };
 const copiesOut = s =>
   s.keys
@@ -1878,6 +1908,20 @@ async function standIn(method, path, body) {
     if (a === s.address && s.recovery) return { kdf: s.recovery.kdf };
     const k = await fakeKdf('recovery:' + a);
     return { kdf: k };
+  }
+  if (parts[0] === 'privacy-plus' && parts[1] === 'stop') {
+    const s = await state(),
+      a = (q.login || body.login || '').toLowerCase(),
+      mine = a === s.address && s.pp?.on;
+    if (method === 'GET') return { kdf: mine ? s.pp.kdf : await fakeKdf('privacy:' + a) };
+    const back = s.password_before;
+    if (!mine || body.pauth !== s.pp.pauth || !(freshObj(s) || back))
+      err('Wrong address or privacy+ key, or there is nothing to stop.');
+    if (back) Object.assign(s, back);
+    s.fresh_at = s.password_before = null;
+    s.sessionOn = false;
+    save();
+    return { ok: true, password_back: !!back };
   }
   if (r === 'POST reset' && parts[1] === 'code' && parts[2] === 'check') {
     const s = await state(),
@@ -1938,6 +1982,8 @@ async function standIn(method, path, body) {
         err('Wrong two-factor code.', 400, { two_factor: true });
       if (s.pp?.on) {
         if (!body.auth || !pgp.kdfOk(body.kdf)) err('The new password could not be set.');
+        s.password_before ||= { auth: s.auth, kdf: s.kdf };
+        s.fresh_at = null;
         s.kdf = body.kdf;
         s.auth = body.auth;
         s.sessionOn = false;
