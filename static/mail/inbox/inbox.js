@@ -3,6 +3,7 @@ import {
   pgp,
   account,
   mail,
+  keysFailed,
   fold,
   FOLDOY,
   PLANS_URL,
@@ -2633,7 +2634,10 @@ async function bulk(kind) {
     beforeRaw = S.raw ? S.raw.slice() : null,
     beforeKey = S.key;
   const undo =
-    kind === 'delete' || (kind === 'trash' && from === 'trash') || S.q
+    kind === 'delete' ||
+    (kind === 'trash' && from === 'trash') ||
+    (gone && from === 'scheduled') ||
+    S.q
       ? null
       : async () => {
           if (S.key === beforeKey && app.dataset.view === 'mail') {
@@ -3660,7 +3664,8 @@ async function openMessage(id) {
     const r = S.resume;
     S.resume = null;
     startCompose(r.mode || 'reply', m);
-    if (S.compose) Object.assign(fromDraft(S.compose, r.draft), { resumed: true, quote: '' });
+    if (S.compose?.ref === id)
+      Object.assign(fromDraft(S.compose, r.draft), { resumed: true, quote: '' });
   }
 }
 
@@ -4063,7 +4068,11 @@ const snzWhen = iso => {
 };
 function rowLock(m) {
   if (m.folder === 'sent' || m.folder === 'drafts' || m.folder === 'scheduled') return 'Encrypted';
-  return !m.arrival || m.arrival === 'e2e' ? 'End-to-end encrypted' : 'Encrypted on arrival';
+  return m.verified
+    ? 'End-to-end encrypted'
+    : !m.arrival || m.arrival === 'e2e'
+      ? 'Encrypted'
+      : 'Encrypted on arrival';
 }
 const ARRIVAL = {
   e2e: `<span class="mint">${icon('key')}End-to-end encrypted</span>`,
@@ -4913,7 +4922,45 @@ function fromDraft(c, m) {
     wantLock: !!m.lock,
   });
 }
-function startCompose(mode, m) {
+async function openCompose(c, back) {
+  const old = S.compose;
+  if (old && old !== c && old.sendBusy) {
+    while (old.sendBusy) await new Promise(r => setTimeout(r, 60));
+    if (S.compose) return false;
+  } else if (old && old !== c && !old.sent) {
+    read();
+    clearTimeout(old.t);
+    let kept = await saveDraft(true);
+    for (let i = 0; kept && old.dirty && S.compose === old && i < 2; i++)
+      kept = await saveDraft(true);
+    if (!kept) {
+      toast(
+        `The draft couldn't be saved: ${(old.saveErr || '').replace(/\.+$/, '')}. It is still open.`,
+        { label: 'Try again', run: () => openCompose(c, back) },
+        12000,
+      );
+      return false;
+    }
+    if (S.compose !== old) return false;
+    if (
+      old.ref &&
+      ['reply', 'replyall', 'forward'].includes(old.mode) &&
+      (old.dirty || old.draftId)
+    )
+      (S.parked ||= {})[old.ref] = old;
+  }
+  S.compose = c;
+  S.back = back || (location.hash.startsWith('#/compose') ? S.back : location.hash || '#/f/inbox');
+  if (location.hash === '#/compose') {
+    $('#dock')?.remove();
+    $('.reader #cform', pane)?.remove();
+    const bar = $('.reader .replybar', pane);
+    if (bar) bar.hidden = false;
+    showCompose();
+  } else location.hash = '#/compose';
+  return true;
+}
+function startCompose(mode, m, seed) {
   if (m?.pending) {
     const id = m.id,
       t0 = Date.now();
@@ -4924,14 +4971,26 @@ function startCompose(mode, m) {
     };
     return wait();
   }
+  const now = S.compose;
+  if (
+    m &&
+    now &&
+    !now.sent &&
+    now.ref === m.id &&
+    now.mode === mode &&
+    location.hash === '#/compose' &&
+    $('#ced')
+  ) {
+    $('#ced').focus();
+    return Promise.resolve(true);
+  }
   if (m && ['reply', 'replyall', 'forward'].includes(mode) && S.parked?.[m.id]?.mode === mode) {
     const c = S.parked[m.id];
-    delete S.parked[m.id];
     c.resumed = true;
-    S.compose = c;
-    S.back = location.hash.startsWith('#/compose') ? S.back : location.hash || '#/f/inbox';
-    location.hash = '#/compose';
-    return;
+    return openCompose(c).then(ok => {
+      if (ok && S.parked[m.id] === c) delete S.parked[m.id];
+      return ok;
+    });
   }
   const me = S.me.primary_address || S.me.address;
   const re = s => (/^re:/i.test(s) ? s : `Re: ${s}`),
@@ -5010,9 +5069,7 @@ function startCompose(mode, m) {
     c.text = `${sig}\n\n${c.fwd}`;
   } else if (mode === 'draft') fromDraft(c, m);
   else c.text = sig;
-  S.compose = c;
-  S.back = location.hash.startsWith('#/compose') ? S.back : location.hash || '#/f/inbox';
-  location.hash = '#/compose';
+  return openCompose(Object.assign(c, seed));
 }
 async function showCompose() {
   if (!S.compose) {
@@ -5036,7 +5093,7 @@ async function showCompose() {
     }
     if (!phone() && !list.querySelector('.rows[data-k]'))
       await showMail({ folder: S.folder || 'inbox' });
-    startCompose('draft', m);
+    return startCompose('draft', m);
   }
   const c = S.compose;
   if (location.hash !== '#/compose') return;
@@ -5054,6 +5111,7 @@ async function showCompose() {
     ),
   ];
   if (!phone() && !list.querySelector('.rows[data-k]')) await showMail({ folder: S.folder });
+  if (S.compose !== c || location.hash !== '#/compose') return;
   const title = {
     reply: 'Reply',
     replyall: 'Reply all',
@@ -6557,10 +6615,12 @@ async function whoGets() {
   const lines = [];
   if (k.e2e.length)
     lines.push(
-      `<p class="ok">${icon('key')}<span>End-to-end: only ${esc(list3([...k.e2e.map(x => who(x.addr)), 'you']))} can read this.</span></p>`,
+      k.plain.length || k.failed.length
+        ? `<p class="ok">${icon('key')}<span>End-to-end encrypted for ${esc(list3(k.e2e.map(x => who(x.addr))))}.</span></p>`
+        : `<p class="ok">${icon('key')}<span>End-to-end: only ${esc(list3([...k.e2e.map(x => who(x.addr)), 'you']))} can read this.</span></p>`,
     );
   if (k.plain.length && !c.lock)
-    lines.push(
+    lines.unshift(
       `<p><span>${k.e2e.length ? 'Not encrypted for ' + esc(list3(k.plain)) + '.' : "This email won't be encrypted."}</span><button class="linkbtn" type="button" data-act="lockon">Encrypt with a password</button></p>`,
     );
   if (k.plain.length && c.lock)
@@ -6568,6 +6628,7 @@ async function whoGets() {
       `<p class="ok lockline">${icon('lock')}<span>Password-encrypted for ${esc(list3(k.plain))}</span><button class="linkbtn" type="button" data-act="lockoff">Don't encrypt</button></p>`,
     );
   c.outsiders = k.plain;
+  if (k.failed.length) lines.push(`<p class="bad"><span>${esc(keysFailed(k.failed))}</span></p>`);
   if (k.unknown.length)
     lines.push(`<p class="bad"><span>No foldoy account has ${esc(list3(k.unknown))}.</span></p>`);
   for (const x of k.changed)
@@ -6648,7 +6709,12 @@ const aliasOf = c => (c.from.toLowerCase() === S.me.address ? null : c.from.toLo
 const takesAnswers = async c => !S.me.key?.own && (await pgp.takesAnswers(aliasOf(c)));
 async function sendNow(c) {
   const b = body(c, true);
-  const outside = c.lock ? (await mail.classify([...b.to, ...b.cc, ...b.bcc])).plain : [];
+  let outside = [];
+  if (c.lock) {
+    const k = await mail.classify([...b.to, ...b.cc, ...b.bcc]);
+    if (k.failed.length) throw new Error(keysFailed(k.failed));
+    outside = k.plain;
+  }
   if (c.lock && outside.length) {
     const hidden = b.bcc.map(a => a.toLowerCase());
     const ans = c.lock.answers && !S.me.key?.own ? await pgp.answerWith(aliasOf(c)) : null;
@@ -7120,6 +7186,10 @@ async function sendOnce(c) {
   }
   try {
     const k = await mail.classify([...addrs(c.to), ...addrs(c.cc), ...addrs(c.bcc)]);
+    if (k.failed.length) {
+      err.textContent = keysFailed(k.failed);
+      return;
+    }
     if (lockFirst(c, k.plain)) return;
     const moved = k.changed.filter(x => !(c.accept_keys || []).includes(x.now));
     if (moved.length) {
@@ -7186,17 +7256,8 @@ async function sendOnce(c) {
           run: () => {
             clearTimeout(timer);
             S.outbox = null;
-            if (S.compose && S.compose !== c) {
-              S.compose.dirty = true;
-              saveDraft(true);
-              const d = $('#dock');
-              if (d) d.parentNode.removeChild(d);
-            }
             c.sent = false;
-            S.compose = c;
-            S.back = back;
-            if (location.hash === '#/compose') showCompose();
-            else location.hash = '#/compose';
+            openCompose(c, back);
           },
         },
       ],
@@ -7319,10 +7380,7 @@ async function deliver(c) {
       x instanceof TypeError ? sendErr(x) : `Not sent: ${x.message}`,
       {
         label: 'Open',
-        run: () => {
-          S.compose = c;
-          location.hash = '#/compose';
-        },
+        run: () => openCompose(c),
       },
       12000,
     );
@@ -7621,20 +7679,11 @@ async function closeCompose(discard) {
       had
         ? {
             label: 'Undo',
-            run: () => {
-              if (S.compose && S.compose !== c) {
-                S.compose.dirty = true;
-                saveDraft(true);
-                const d = $('#dock');
-                if (d) d.parentNode.removeChild(d);
-              }
+            run: async () => {
               c.sent = false;
               c.gone = false;
               c.dirty = true;
-              S.compose = c;
-              S.back = back;
-              if (location.hash === '#/compose') showCompose();
-              else location.hash = '#/compose';
+              if (!(await openCompose(c, back))) return;
               setTimeout(() => {
                 if (S.compose === c) saveDraft(true);
               }, 400);
@@ -7708,7 +7757,14 @@ async function act(kind) {
     if (!af) return;
     op = Promise.all(ids.map(id => inOrder(id, () => api.update(id, { folder: af.id }))));
   }
-  if (kind === 'trash') op = Promise.all(ids.map(id => inOrder(id, () => api.remove(id))));
+  const gone = from === 'trash',
+    home = schedOf(m) ? 'drafts' : from;
+  if (kind === 'trash')
+    op = Promise.all(
+      ids.map(id =>
+        inOrder(id, () => (gone ? api.remove(id) : api.update(id, { folder: 'trash' }))),
+      ),
+    );
   leave(
     m,
     n,
@@ -7717,7 +7773,7 @@ async function act(kind) {
     from === 'trash'
       ? null
       : async () => {
-          await Promise.all(ids.map(id => api.update(id, { folder: from })));
+          await Promise.all(ids.map(id => api.update(id, { folder: home })));
         },
     op,
   );
@@ -8176,8 +8232,7 @@ async function unsubscribe() {
     } catch (x) {
       b.disabled = false;
       b.removeAttribute('aria-busy');
-      startCompose('new');
-      Object.assign(S.compose, { from, to, subject, text, dirty: true });
+      startCompose('new', null, { from, to, subject, text, dirty: true });
       return toast(`${x.message} The unsubscribe request is ready to send.`);
     }
   }
@@ -8971,7 +9026,7 @@ function searchIndexRow(row, btn) {
       'Not kept',
       '',
       S.me.privacy_plus?.on
-        ? 'With privacy+ on, search reads each message as it looks.'
+        ? 'With privacy+ on, search reads each message as it looks. The words you search for are also sent to our server, which searches what it can read.'
         : S.me.key?.own
           ? 'With your own key, search reads each message as it looks.'
           : 'Search reads each message as it looks.',
@@ -9496,6 +9551,7 @@ function drawSettings(key) {
           <label class="label" for="ppk1">Set your privacy+ key</label><div class="field"><input id="ppk1" type="password" autocomplete="new-password" spellcheck="false"></div>
           <label class="label" for="ppk2">Type it again</label><div class="field"><input id="ppk2" type="password" autocomplete="new-password" spellcheck="false"></div>
           <p class="t ppwarn">Only you know this key. Lose it and the mail it encrypts can't be opened. We can't reset it.</p>
+          <p class="t">With privacy+ on, the words you search for are also sent to our server, which searches what it can read.</p>
           ${pw('ppw')}
           ${err('pperr')}
           ${acts('Turn on privacy+')}

@@ -235,8 +235,14 @@ export async function rewrapAll(password) {
   const { auth, wrap } = await derive(password, kdf);
   const keys = [];
   for (const k of ring) keys.push({ id: k.id, ...(await sealKey(wrap, k.priv, k.fp ?? '')) });
-  wrapKey = wrap;
-  return { auth, kdf, keys };
+  return {
+    auth,
+    kdf,
+    keys,
+    use: () => {
+      wrapKey = wrap;
+    },
+  };
 }
 export const hasKey = () => ring.length > 0 || extra.length > 0 || past.length > 0;
 export async function newMainKey(address, password, kdf) {
@@ -1494,8 +1500,14 @@ export async function ppWrapAll(pkey) {
   const { pauth, pwrap } = await derivePP(pkey, kdf);
   const keys = [];
   for (const k of ring) keys.push({ id: k.id, ...(await sealKey(pwrap, k.priv, k.fp ?? '')) });
-  wrapKey = pwrap;
-  return { pauth, kdf, keys };
+  return {
+    pauth,
+    kdf,
+    keys,
+    use: () => {
+      wrapKey = pwrap;
+    },
+  };
 }
 export async function ppUnwrapAll(pkey, ppKdf, password, kdf) {
   if (opening) await opening;

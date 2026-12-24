@@ -2553,8 +2553,13 @@ body.dock-drag {
 }
 @media (min-width: 1024px), (hover: hover) {
   .toast {
+    z-index: 80;
     min-width: 280px;
     justify-content: space-between;
+  }
+  body:has(.dock) .toast {
+    left: max(196px, calc((100vw - 644px) / 2));
+    max-width: max(360px, calc(100vw - 680px));
   }
 }
 

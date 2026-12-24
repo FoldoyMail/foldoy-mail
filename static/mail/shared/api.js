@@ -432,6 +432,24 @@ function proveLater(pauth, s, waits = [2, 10, 30, 65]) {
   );
 }
 
+async function taken(req, w, kdfOf) {
+  try {
+    const r = await req;
+    w.use();
+    return r;
+  } catch (x) {
+    if (!(x instanceof ApiError) || x.status >= 500) {
+      let s = null;
+      for (let i = 0; !s && i < 4; i++) {
+        if (i) await new Promise(r => setTimeout(r, i * 1000));
+        s = await api.session().catch(() => null);
+      }
+      if (s && kdfOf(s)?.salt === w.kdf.salt) w.use();
+    }
+    throw x;
+  }
+}
+
 export const account = {
   officialKeys,
   passwordProblem: p =>
@@ -669,13 +687,17 @@ export const account = {
       return r;
     }
     const w = await pgp.rewrapAll(next);
-    const r = await api.changePassword({
-      current_auth: cur,
-      new_auth: w.auth,
-      kdf: w.kdf,
-      keys: w.keys,
-      code,
-    });
+    const r = await taken(
+      api.changePassword({
+        current_auth: cur,
+        new_auth: w.auth,
+        kdf: w.kdf,
+        keys: w.keys,
+        code,
+      }),
+      w,
+      n => n.kdf,
+    );
     pgp.setDeviceSecret(null);
     s.device_kept = false;
     await pgp.remember(s.address);
@@ -696,13 +718,17 @@ export const account = {
     if (OPENED) await OPENED;
     const auth = await pgp.authFor(password, s.kdf);
     const k = await pgp.ppWrapAll(pkey);
-    const r = await api.ppOn({
-      auth,
-      code,
-      pauth: k.pauth,
-      kdf: k.kdf,
-      keys: k.keys.filter(x => x.id),
-    });
+    const r = await taken(
+      api.ppOn({
+        auth,
+        code,
+        pauth: k.pauth,
+        kdf: k.kdf,
+        keys: k.keys.filter(x => x.id),
+      }),
+      k,
+      n => n.privacy_plus?.kdf,
+    );
     await pgp.remember(s.address);
     REC = null;
     return r;
@@ -1024,8 +1050,9 @@ function lookup(a) {
     return { public_key: k.public_key, fingerprint: c.fingerprint, matches };
   })();
   keyMem.set(a, { at: Date.now(), p });
-  p.catch(() => {
-    if (FOLDOY.test(a) && keyMem.get(a)?.p === p) keyMem.delete(a);
+  p.catch(x => {
+    if ((FOLDOY.test(a) || !(x instanceof ApiError && x.status === 404)) && keyMem.get(a)?.p === p)
+      keyMem.delete(a);
   });
   return p;
 }
@@ -1078,9 +1105,12 @@ function keepText(m, d) {
 const cutWords = (t, n = 160) => (t.length > n ? `${t.slice(0, n).replace(/\s+\S*$/, '')}…` : t);
 const previewOf = t => cutWords((t || '').replace(/^>.*$/gm, '').replace(/\s+/g, ' ').trim());
 
+export const keysFailed = list =>
+  `The ${list.length > 1 ? 'keys' : 'key'} for ${list.join(', ')} could not be checked. Try again later.`;
+
 export const mail = {
   async classify(addrs) {
-    const out = { e2e: [], plain: [], unknown: [], changed: [] };
+    const out = { e2e: [], plain: [], unknown: [], changed: [], failed: [] };
     const m = await seenMap();
     const list = [...new Set(lower(addrs))].filter(a => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a));
     const got = await Promise.all(
@@ -1096,8 +1126,8 @@ export const mail = {
             { addr: a, public_key: c.public_key, fingerprint: c.fingerprint },
             was && was !== c.fingerprint ? { addr: a, was, now: c.fingerprint } : null,
           ];
-        } catch {
-          return [miss, a];
+        } catch (x) {
+          return [x instanceof ApiError && x.status === 404 ? miss : 'failed', a];
         }
       }),
     );
@@ -1109,6 +1139,7 @@ export const mail = {
   },
   async send(c, s) {
     const k = await mail.classify([...c.to, ...c.cc, ...c.bcc]);
+    if (k.failed.length) throw new ApiError(keysFailed(k.failed), 503);
     if (k.unknown.length) {
       api.oops('send-unknown-recipient');
       throw new ApiError(`No foldoy account has ${k.unknown.join(', ')}.`, 400);
