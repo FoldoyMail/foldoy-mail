@@ -6085,7 +6085,7 @@ body.locked .lockst .way .acts {
   }
 }
 
-:root[data-look='b'] .app[data-view='settings'] {
+:root[data-look='b'] :is(.app:is([data-view='settings'], [data-view='page']), .pb) {
   --st-box: #181818;
   --st-edge: rgba(255, 255, 255, 0.075);
   --st-rule: rgba(255, 255, 255, 0.065);
@@ -6097,8 +6097,10 @@ body.locked .lockst .way .acts {
   --ctl: #292929;
   --ctl-hover: #333333;
   --ctl-press: #3b3b3b;
+  --pb-on: #47474b;
 }
-:root[data-look='b'][data-theme-pick='black'] .app[data-view='settings'] {
+:root[data-look='b'][data-theme-pick='black']
+  :is(.app:is([data-view='settings'], [data-view='page']), .pb) {
   --st-box: #0e0e0e;
   --st-edge: rgba(255, 255, 255, 0.11);
   --st-rule: rgba(255, 255, 255, 0.09);
@@ -6107,8 +6109,10 @@ body.locked .lockst .way .acts {
   --ctl: #232323;
   --ctl-hover: #2d2d2d;
   --ctl-press: #353535;
+  --pb-on: #3c3c40;
 }
-:root[data-look='b'][data-theme='light'] .app[data-view='settings'] {
+:root[data-look='b'][data-theme='light']
+  :is(.app:is([data-view='settings'], [data-view='page']), .pb) {
   --st-box: #ffffff;
   --st-edge: rgba(0, 0, 0, 0.1);
   --st-rule: rgba(0, 0, 0, 0.075);
@@ -6118,6 +6122,7 @@ body.locked .lockst .way .acts {
   --ctl: #ededef;
   --ctl-hover: #e1e1e4;
   --ctl-press: #d7d7db;
+  --pb-on: #ffffff;
 }
 
 :root[data-look='b'] .app[data-view='settings'] .in.set {

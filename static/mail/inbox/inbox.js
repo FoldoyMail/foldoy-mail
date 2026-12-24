@@ -582,18 +582,7 @@ async function start() {
         .catch(() => {});
     }, 5000);
   const idle = window.requestIdleCallback || (f => setTimeout(f, 1500));
-  setTimeout(
-    () =>
-      idle(() => {
-        if (!S.sd)
-          fetchSettings()
-            .then(d => {
-              if (!S.sd) S.sd = d;
-            })
-            .catch(() => {});
-      }),
-    1500,
-  );
+  setTimeout(() => idle(warmSettings), 1500);
 }
 
 function bannedPane(e) {
@@ -1514,6 +1503,11 @@ function renderRail() {
     fs = folded();
   const setMenu = h.startsWith('#/settings') && !phone(),
     at = setMenu && (setOf(h.split('/')[2]) || 'account');
+  const nav = $('#folders'),
+    was = nav.dataset.menu,
+    lit = setMenu && was === 'settings' && nav.querySelector('.sgrp [aria-current]'),
+    from = lit && [lit.offsetTop, lit.offsetHeight];
+  nav.dataset.menu = setMenu ? 'settings' : 'folders';
   $('#folders').setAttribute('aria-label', setMenu ? 'Settings' : 'Folders');
   $('#folders').innerHTML = setMenu
     ? `<a href="#/f/${esc(S.folder || 'inbox')}">${icon('back')}<span>Back to mail</span></a><p class="seth">Settings</p>${[
@@ -1628,6 +1622,29 @@ ${
       else ub.remove();
     }
   }
+  if (was && was !== nav.dataset.menu && !phone()) {
+    const x = setMenu ? 14 : -14;
+    for (const n of [nav, $('#nav2'), $('#nav3')])
+      move(n, { opacity: [0.3, 1], transform: [`translateX(${x}px)`, 'none'] }, 200);
+  } else if (from) {
+    const now = nav.querySelector('.sgrp [aria-current]');
+    if (now && now.offsetTop !== from[0]) {
+      const g = document.createElement('i');
+      g.className = 'nav-lit';
+      Object.assign(g.style, {
+        top: `${now.offsetTop}px`,
+        left: `${now.offsetLeft}px`,
+        width: `${now.offsetWidth}px`,
+        height: `${now.offsetHeight}px`,
+        background: getComputedStyle(now).backgroundColor,
+      });
+      nav.append(g);
+      move(now, { backgroundColor: ['transparent', 'transparent'] }, 200);
+      const a = move(g, { transform: [`translateY(${from[0] - now.offsetTop}px)`, 'none'] }, 200);
+      if (a) a.onfinish = a.oncancel = () => g.remove();
+      else g.remove();
+    }
+  }
 }
 
 let backingT = 0;
@@ -1708,6 +1725,11 @@ split.addEventListener('keydown', e => {
   setListW(colW() + d);
   requestAnimationFrame(() => remember(SPLIT_KEY, String(Math.round(colW()))));
 });
+const move = (el, how, ms) =>
+  el && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    ? el.animate(how, { duration: ms, easing: 'cubic-bezier(0.3, 0.7, 0.1, 1)' })
+    : null;
+const arrive = el => !phone() && move(el, { opacity: [0.4, 1] }, 160);
 function setView(view, depth) {
   requestAnimationFrame(placeSplit);
   if (app.dataset.depth === 'pane' && depth === 'list') {
@@ -8188,6 +8210,7 @@ function showPage() {
   S.key = '';
   list.innerHTML = '';
   drawPage();
+  arrive(pane.querySelector('.yp'));
 }
 const pageErr = x => (x.status ? x.message : 'No connection. Try again.');
 async function drawPage(naming = false, typed = null) {
@@ -8200,6 +8223,7 @@ async function drawPage(naming = false, typed = null) {
       ${made ? '<p class="hint">Your old link stops working for good.</p>' : ''}
       <p class="say bad" id="pagesay" role="alert"></p>
       <div class="acts"><button class="pill light md" type="submit">${made ? 'Save' : 'Make my page'}</button>${made ? '<button class="pill ghost md" type="button" id="pageno">Cancel</button>' : ''}</div></form>`;
+  const was = pane.querySelector('.yp-set') && places();
   pane.innerHTML = `<div class="yp${made ? '' : ' new'}${made && !w.on ? ' off' : ''}">
     <header class="yp-h"><button class="menu-btn" type="button" data-act="rail" aria-label="Folders and settings">${icon('menu')}</button><h1 id="h-page" tabindex="-1">Your page</h1></header>
     <div class="yp-top">${
@@ -8222,6 +8246,7 @@ async function drawPage(naming = false, typed = null) {
         : ''
     }
   </div>`;
+  if (was) glide(was);
   const inp = $('#pagein'),
     f = $('#pagef');
   const again = (me, n = false, t = null) => {
@@ -8363,7 +8388,9 @@ function loadingView(view, title, depth) {
   pane.innerHTML =
     phone() && depth !== 'pane'
       ? ''
-      : `<div class="in skpane" aria-busy="true"><i class="skh"></i>${Array.from({ length: 5 }, (_, i) => `<div class="skline"><i style="width:${[22, 30, 18, 26, 34][i]}%"></i><i style="width:${[30, 20, 26, 16, 22][i]}%"></i></div>`).join('')}</div>`;
+      : view === 'settings'
+        ? `<div class="in set sk-set" aria-busy="true"><div class="sph"><h1>${SECS.find(x => x[0] === (S.lastSec || 'account'))?.[1] || title}</h1></div><section><div class="bx"></div></section><section><div class="bx"></div></section></div>`
+        : `<div class="in skpane" aria-busy="true"><i class="skh"></i>${Array.from({ length: 5 }, (_, i) => `<div class="skline"><i style="width:${[22, 30, 18, 26, 34][i]}%"></i><i style="width:${[30, 20, 26, 16, 22][i]}%"></i></div>`).join('')}</div>`;
 }
 function aliasSub() {
   const lim = S.me.alias_limit,
@@ -8682,6 +8709,19 @@ const SET_AT = {
 const setOf = k => (k ? SET_AT[k]?.[0] || 'account' : null);
 const onSec = k => /^#\/settings\b/.test(location.hash) && S.lastSec === setOf(k);
 let setAsk = null;
+function warmSettings() {
+  if (S.sd || setAsk || !S.me) return;
+  setAsk = fetchSettings().finally(() => (setAsk = null));
+  setAsk.then(
+    d => {
+      if (S.sd) return;
+      S.sd = d;
+      S.sdAt = Date.now();
+      if (d.extras) S.addresses = d.extras;
+    },
+    () => {},
+  );
+}
 let setGo = null;
 for (const ev of ['wheel', 'touchstart', 'pointerdown', 'keydown'])
   document.addEventListener(ev, () => (setGo = null), { passive: true, capture: true });
@@ -8829,15 +8869,7 @@ document.addEventListener(
     const a = e.target.closest?.('a[href^="#/settings"], a[href^="#/aliases"]');
     if (!a || Date.now() - warmAt < 30000 || app.dataset.view !== 'mail') return;
     warmAt = Date.now();
-    if (!S.sd)
-      fetchSettings()
-        .then(d => {
-          if (!S.sd) {
-            S.sd = d;
-            S.sdAt = Date.now();
-          }
-        })
-        .catch(() => {});
+    warmSettings();
     if (!S.aliases)
       api
         .aliases()
@@ -8969,6 +9001,44 @@ idx.on(x => {
   const v = $('#sidxv');
   if (v && x && !x.off) v.textContent = sidxSays(x);
 });
+const spots = () => [...pane.querySelectorAll('.set > section, .yp > .yp-set')];
+const places = () => ({
+  at: new Map(
+    spots().map(s => [
+      s.getAttribute('aria-labelledby'),
+      [s.offsetTop, [...s.querySelectorAll('.bx')].map(b => b.offsetHeight)],
+    ]),
+  ),
+  on: new Map(
+    [...pane.querySelectorAll('.sw')].map(b => [
+      b.getAttribute('aria-labelledby'),
+      b.getAttribute('aria-checked'),
+    ]),
+  ),
+});
+function glide(was) {
+  for (const s of spots()) {
+    const [top, tall] = was.at.get(s.getAttribute('aria-labelledby')) || [];
+    if (top === undefined) continue;
+    const by = top - s.offsetTop;
+    if (by) move(s, { transform: [`translateY(${by}px)`, 'none'] }, 220);
+    const boxes = [...s.querySelectorAll('.bx')];
+    if (boxes.length === tall.length)
+      boxes.forEach((b, i) => {
+        const more = b.offsetHeight - tall[i];
+        if (more > 0)
+          move(b, { clipPath: [`inset(0 0 ${more}px 0 round 10px)`, 'inset(0 round 10px)'] }, 220);
+      });
+  }
+  for (const b of pane.querySelectorAll('.sw')) {
+    const old = was.on.get(b.getAttribute('aria-labelledby')),
+      now = b.getAttribute('aria-checked');
+    if (!old || old === now) continue;
+    b.setAttribute('aria-checked', old);
+    getComputedStyle(b, '::after').transform;
+    b.setAttribute('aria-checked', now);
+  }
+}
 function drawSettings(key) {
   const sec = setOf(key) || (phone() ? null : 'account');
   if (sec !== S.lastSec) return;
@@ -10505,6 +10575,7 @@ function drawSettings(key) {
     S.setList = listOnly ? lh : '';
   }
   markCurrent(null);
+  const was = pane.querySelector('.set')?.dataset.sec === cur ? places() : null;
   pane.innerHTML = listOnly
     ? ''
     : `
@@ -10512,6 +10583,8 @@ function drawSettings(key) {
       <div class="sph"><button class="iconbtn back" type="button" data-act="sback" aria-label="Back to settings">${icon('back')}</button><h1 tabindex="-1" id="h-sec">${title}</h1></div>
       ${body[cur]()}
     </div>`;
+  if (was) glide(was);
+  else arrive(pane.querySelector('.set'));
   const payf = $('#payf');
   if (payf)
     onSubmit(payf, async e => {
@@ -11249,6 +11322,7 @@ function drawSettings(key) {
 
 function openRail() {
   app.classList.add('rail-open');
+  warmSettings();
   $('.scrim').hidden = false;
   $('#rail').querySelector('a[aria-current], a')?.focus();
 }

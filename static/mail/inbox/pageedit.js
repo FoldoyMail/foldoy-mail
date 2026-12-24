@@ -64,7 +64,7 @@ const NAMES = {
   btn: 'Button',
 };
 const TABS = [
-  ['looks', 'Looks'],
+  ['looks', 'Look'],
   ['colours', 'Colours'],
   ['back', 'Background'],
   ['font', 'Letters'],
@@ -82,7 +82,7 @@ const PIECES = {
 const ASKS = { hide: 'Off', show: 'Optional', need: 'Required' };
 const OPTIONS = {
   size: ['Size', { s: 'S', m: 'M', l: 'L', xl: 'XL' }],
-  align: ['Position', { '': 'As the page', left: 'Left', center: 'Centre', right: 'Right' }],
+  align: ['Position', { '': 'Auto', left: 'Left', center: 'Centre', right: 'Right' }],
   w: ['Width', { full: 'Full', half: 'Half' }],
   on: ['Style', { tile: 'On a tile', plain: 'Large' }],
   kind: ['Style', { line: 'Line', dots: 'Dots', wave: 'Wave' }],
@@ -91,6 +91,7 @@ const OPTIONS = {
   topic: ['Subject', ASKS],
   font: ['Letters', { '': 'As the page', ...Object.fromEntries(LISTS.font) }],
 };
+const FEW = 6;
 const any = l => l[Math.floor(Math.random() * l.length)];
 const G = {
   grip: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/>',
@@ -101,6 +102,14 @@ const G = {
   undo: '<path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 6 6"/>',
   redo: '<path d="M15 7l5 5-5 5M20 12H10a6 6 0 0 0-6 6"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  add: '<path d="M12 5v14M5 12h14"/>',
+  phone:
+    '<path d="M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2"/>',
+  wide: '<path d="M4 5h16v11H4zM9 20h6M12 16v4"/>',
+  more: '<path d="M9 6l6 6-6 6"/>',
+  left: '<path d="M4 6h16M4 12h9M4 18h13"/>',
+  center: '<path d="M4 6h16M7.5 12h9M5.5 18h13"/>',
+  right: '<path d="M4 6h16M11 12h9M7 18h13"/>',
 };
 const pic = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${G[k]}</svg>`;
 
@@ -158,17 +167,36 @@ export function pageView(root, { page, name, now, esc, save, toast, code }) {
   sheet().then(() => {
     styled = true;
     draw();
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      see.animate({ opacity: [0, 1] }, 160);
   });
   return draw;
 }
 
+function grow(from, to, go) {
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches)
+    return go();
+  const name = (el, v) => el && (el.style.viewTransitionName = v);
+  name(from(), 'your-page');
+  const t = document.startViewTransition(() => {
+    name(from(), '');
+    go();
+    name(to(), 'your-page');
+  });
+  const end = () => name(to(), '');
+  t.ready.catch(() => {});
+  t.finished.then(end, end);
+}
+const small = () => document.querySelector('.yp-see');
+
 function build({ d: start, u, link, esc, toast, save }) {
+  if (document.querySelector('dialog.pb')) return;
   let kept = start,
     d = start,
     sel = -1,
-    view = 'design',
     tab = 'looks',
-    wide = innerWidth > 1023,
+    all = false,
+    wide = false,
     last = '',
     past = [],
     next = [],
@@ -183,13 +211,20 @@ function build({ d: start, u, link, esc, toast, save }) {
   dlg.innerHTML = `
     <header class="pb-top">
       <button class="pb-i" type="button" data-do="close" aria-label="Close">${pic('close')}</button>
-      <button class="pb-i" type="button" data-do="undo" aria-label="Undo">${pic('undo')}</button>
-      <button class="pb-i" type="button" data-do="redo" aria-label="Redo">${pic('redo')}</button>
-      <div class="pe-chips pb-view" role="group" aria-label="Preview"><button type="button" data-view="">Phone</button><button type="button" data-view="1">Computer</button></div>
-      <span class="pb-say" role="status"></span>
-      <button class="pill line md" type="button" data-do="any">Surprise me</button>
+      <button class="pb-plus" type="button" data-do="add" aria-expanded="false" aria-controls="pb-add">${pic('add')}Add</button>
+      <button class="pb-i" type="button" data-do="undo" aria-label="Undo" hidden>${pic('undo')}</button>
+      <button class="pb-i" type="button" data-do="redo" aria-label="Redo" hidden>${pic('redo')}</button>
+      <div class="pb-seg pb-view" role="group" aria-label="Preview"><button type="button" data-view="" aria-label="Phone" title="Phone">${pic('phone')}</button><button type="button" data-view="1" aria-label="Computer" title="Computer">${pic('wide')}</button></div>
       <button class="pill light md" type="button" data-do="save">Save</button>
+      <div class="pb-add" id="pb-add" role="group" aria-label="Add" hidden>${Object.keys(PIECES)
+        .filter(t => t !== 'form')
+        .map(
+          t =>
+            `<button type="button" data-add="${t}"><span class="pb-g" data-g="${t}" aria-hidden="true"></span>${PIECES[t]}</button>`,
+        )
+        .join('')}</div>
     </header>
+    <span class="pb-say" role="status"></span>
     <div class="pb-ask" hidden><span>You have unsaved changes.</span><button class="pill light sm" type="button" data-do="saveclose">Save</button><button class="pill line sm" type="button" data-do="discard">Discard</button><button class="pill line sm" type="button" data-do="stay">Keep editing</button></div>
     <div class="pb-stage"><div class="pb-paper"><div class="pl"></div></div><div class="pb-drop" hidden></div><div class="pb-tools" role="toolbar" aria-label="This piece" hidden></div></div>
     <aside class="pb-side"></aside>`;
@@ -202,7 +237,17 @@ function build({ d: start, u, link, esc, toast, save }) {
     tools = $('.pb-tools'),
     drop = $('.pb-drop'),
     side = $('.pb-side'),
-    say = t => ($('.pb-say').textContent = t);
+    menu = $('.pb-add'),
+    plus = $('[data-do="add"]'),
+    sheetUp = matchMedia('(max-width: 1023px)'),
+    say = t => {
+      $('.pb-say').textContent = t;
+      $('.pb-say').classList.toggle('sr', t === 'Saved');
+    };
+  const adding = on => {
+    menu.hidden = !on;
+    plus.setAttribute('aria-expanded', on);
+  };
   const at = n => see.querySelector(`[data-n="${n}"]`);
   const words = el => el.querySelector('h1, h2, span') || el;
 
@@ -251,17 +296,34 @@ function build({ d: start, u, link, esc, toast, save }) {
     const el = at(sel);
     tools.hidden = !el;
     if (!el) return;
+    if (sheetUp.matches) return tools.removeAttribute('style');
     const r = el.getBoundingClientRect(),
       s = stage.getBoundingClientRect(),
       h = tools.offsetHeight,
-      over = r.top - s.top - h - 10;
-    tools.style.top = `${(over > 4 ? over : Math.min(r.bottom - s.top + 10, stage.clientHeight - h - 8)) + stage.scrollTop}px`;
-    tools.style.left = `${Math.max(8, Math.min(r.right - s.left + 4 - tools.offsetWidth, stage.clientWidth - tools.offsetWidth - 8))}px`;
+      w = tools.offsetWidth,
+      edge = paper.getBoundingClientRect().right - s.left + 14,
+      beside = edge + w + 8 < stage.clientWidth,
+      over = r.top - s.top - h - 10,
+      top = beside
+        ? Math.max(
+            8,
+            Math.min(r.top - s.top + Math.min(r.height - h, 0) / 2, stage.clientHeight - h - 8),
+          )
+        : over > 4
+          ? over
+          : Math.min(r.bottom - s.top + 10, stage.clientHeight - h - 8);
+    tools.style.top = `${top + stage.scrollTop}px`;
+    tools.style.left = `${beside ? edge : Math.max(8, Math.min(r.right - s.left + 4 - w, stage.clientWidth - w - 8))}px`;
   };
   const state = () => {
-    $('[data-do="undo"]').disabled = !past.length;
-    $('[data-do="redo"]').disabled = !next.length;
-    $('[data-do="save"]').disabled = !dirty();
+    const undo = $('[data-do="undo"]'),
+      redo = $('[data-do="redo"]'),
+      keepB = $('[data-do="save"]');
+    undo.hidden = redo.hidden = !past.length && !next.length;
+    undo.disabled = !past.length;
+    redo.disabled = !next.length;
+    keepB.disabled = !dirty();
+    keepB.textContent = dirty() ? 'Save' : 'Saved';
     if (dirty()) say('');
     $$('.pb-view [data-view]').forEach(b =>
       b.setAttribute('aria-pressed', !!b.dataset.view === wide),
@@ -274,10 +336,16 @@ function build({ d: start, u, link, esc, toast, save }) {
     press('[data-k]', x => d[x.k] === x.v);
     press('[data-look]', x => has(LOOKS[+x.look][1]));
     press('[data-pal]', x => has(PALETTES[+x.pal][1]));
-    press('[data-auto]', x => !d[x.auto]);
+    side.querySelectorAll('[data-auto]').forEach(x => (x.hidden = !d[x.dataset.auto]));
+    side
+      .querySelectorAll('select[data-pick]')
+      .forEach(x => (x.value = (x.dataset.of === 'page' ? d : b)?.[x.dataset.pick] ?? ''));
+    side
+      .querySelectorAll('[data-now]')
+      .forEach(x => (x.textContent = NOW[x.dataset.now]?.() || ''));
     press('[data-mark]', x => (x.for === 'tile' ? d.tile : b?.mark) === x.mark);
     press('[data-b]', x => b?.[x.b] === x.v);
-    press('[data-same]', () => !b?.color);
+    side.querySelectorAll('[data-same]').forEach(x => (x.hidden = !b?.color));
     const now = document.activeElement;
     for (const [k, , auto] of COLOURS) {
       const i = side.querySelector(`[data-c="${k}"]`);
@@ -293,22 +361,31 @@ function build({ d: start, u, link, esc, toast, save }) {
     place();
   };
 
-  const chips = (k, t, list, set) =>
-    `<h4 id="pb-${k}">${t}</h4><div class="pe-chips" role="group" aria-labelledby="pb-${k}">${list.map(([v, n]) => `<button type="button" ${set}="${k}" data-v="${v}">${n}</button>`).join('')}</div>`;
-  const page = k => chips(k, NAMES[k], LISTS[k], 'data-k');
+  const choose = (k, t, list, of) => {
+    const set = of === 'page' ? 'data-k' : 'data-b',
+      short = list.length < 5 && (k === 'align' || list.reduce((n, [, x]) => n + x.length, 0) < 23);
+    return `<div class="pb-row"><span id="pb-${k}">${t}</span>${
+      short
+        ? `<div class="pb-seg" role="group" aria-labelledby="pb-${k}">${list.map(([v, n]) => `<button type="button" ${set}="${k}" data-v="${v}"${k === 'align' && G[v] ? ` aria-label="${n}" title="${n}">${pic(v)}` : `>${n}`}</button>`).join('')}</div>`
+        : `<select data-pick="${k}" data-of="${of}" aria-labelledby="pb-${k}">${list.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select>`
+    }</div>`;
+  };
+  const page = k => choose(k, NAMES[k], LISTS[k], 'page');
   const option = k =>
-    chips(
+    choose(
       k,
       OPTIONS[k][0],
       BLOCK_LISTS[k].map(v => [v, OPTIONS[k][1][v]]),
-      'data-b',
+      'piece',
     );
+  const seen = k =>
+    `<div class="pe-looks pb-${k}" role="group" aria-label="${NAMES[k]}">${LISTS[k].map(([v, n]) => `<button type="button" data-k="${k}" data-v="${v}"><span class="pe-thumb pl" data-as="${k}" inert>${k === 'font' ? '<b>Aa</b>' : ''}</span>${n}</button>`).join('')}</div>`;
   const field = (k, t, ph) =>
     `<label class="pe-f">${t}<input data-f="${k}" maxlength="${k === 'url' ? 200 : WORDS[k === 'text' ? 'link' : k]}" value="${esc(d.blocks[sel][k])}" placeholder="${esc(ph)}" autocomplete="off"${k === 'url' ? ' inputmode="url" autocapitalize="none" spellcheck="false"' : ''}></label>`;
   const marks = (k, first, now) =>
     `<div class="pe-marks" role="group" aria-label="Icon"><button type="button" data-mark="" data-for="${k}">${esc(first)}</button>${EMOJI.map(e => `<button type="button" data-mark="${e}" data-for="${k}">${e}</button>`).join('')}<input data-own="${k}" maxlength="12" aria-label="Your own" placeholder="Other" value="${EMOJI.includes(now) ? '' : esc(now)}"></div>`;
   const colour = () =>
-    `<h4>Colour</h4><div class="pe-c"><label><input type="color" data-bc>Your own</label><button type="button" data-same>As the page</button></div>`;
+    `<div class="pb-row"><label for="pb-bc">Colour</label><span class="pb-own"><button type="button" data-same hidden>Reset</button><input type="color" id="pb-bc" data-bc></span></div>`;
   const PANELS = {
     title: () => option('size') + option('align') + option('font') + colour() + option('w'),
     text: () => option('size') + option('align') + option('font') + colour() + option('w'),
@@ -331,14 +408,19 @@ function build({ d: start, u, link, esc, toast, save }) {
       `${option('name')}${option('mail')}${option('topic')}<h4>Words</h4>${field('ask', 'Inside the message box', '')}${field('button', 'Button', 'Send')}${field('thanks', 'After they send', `Sent to ${u}.`)}<h4>Lines they can tap to start with</h4>${['What should I listen to next?', 'Tell me a secret', 'Ask me a question'].map((ph, i) => field(`t${i + 1}`, `<span class="sr">Line ${i + 1}</span>`, ph)).join('')}`,
   };
   const DESIGN = {
-    looks: () =>
-      `<div class="pe-looks">${LOOKS.map(([t], i) => `<button type="button" data-look="${i}"><span class="pe-thumb pl" inert><b>Aa</b><i></i></span>${t}</button>`).join('')}</div>`,
+    looks: () => `<div class="pe-looks">${LOOKS.slice(0, all ? LOOKS.length : FEW)
+      .map(
+        ([t], i) =>
+          `<button type="button" data-look="${i}"><span class="pe-thumb pl" inert><b>Aa</b><i></i></span>${t}</button>`,
+      )
+      .join('')}</div>
+      <div class="pb-more">${all ? '' : '<button type="button" data-do="all">All looks</button>'}<button type="button" data-do="any">Surprise me</button></div>`,
     colours:
       () => `<div class="pe-pals">${PALETTES.map(([t, c], i) => `<button type="button" data-pal="${i}"><svg viewBox="0 0 60 28" aria-hidden="true"><path fill="${c.bg}" d="M0 0h20v28H0z"/><path fill="${c.panel || c.bg2}" d="M20 0h20v28H20z"/><path fill="${c.accent}" d="M40 0h20v28H40z"/></svg>${t}</button>`).join('')}</div>
       <h4>Your own</h4><div class="pe-cols">${COLOURS.map(([k, t, auto]) => `<div class="pe-c"><label><input type="color" data-c="${k}">${t}</label>${auto ? `<button type="button" data-auto="${k}">Automatic</button>` : ''}</div>`).join('')}</div>`,
     back: () =>
-      `${page('back')}<div id="pbtile"><h4>Emoji</h4>${marks('tile', 'Same as icon', d.tile)}</div><div id="pbagain">${page('dense')}${page('move')}</div>`,
-    font: () => page('font') + page('size') + page('text'),
+      `${seen('back')}<div id="pbtile"><h4>Emoji</h4>${marks('tile', 'Same as icon', d.tile)}</div><div id="pbagain">${page('dense')}${page('move')}</div>`,
+    font: () => seen('font') + page('size') + page('text'),
     shape: () =>
       page('align') +
       page('wide') +
@@ -348,23 +430,35 @@ function build({ d: start, u, link, esc, toast, save }) {
       page('shape') +
       page('btn'),
   };
+  const called = (l, v) => l.find(x => x[0] === v)?.[1];
+  const like = l => l.find(([, x]) => Object.entries(x).every(([k, v]) => d[k] === v))?.[0];
+  const NOW = {
+    looks: () => like(LOOKS),
+    colours: () => like(PALETTES),
+    back: () => called(LISTS.back, d.back),
+    font: () => called(LISTS.font, d.font),
+  };
+  const part = (k, name, open, inner) =>
+    `<section class="pb-part${open ? ' open' : ''}"><h3><button type="button" data-tab="${k}" aria-expanded="${open}"${open ? ' aria-controls="pbopen"' : ''}>${name}<span data-now="${k}"></span>${pic('more')}</button></h3>${open ? `<div class="pb-body" id="pbopen">${inner()}</div>` : ''}</section>`;
   const panel = () => {
     letGo?.();
+    const was = side.querySelector('.pb-part.open [data-tab]')?.dataset.tab;
     const b = d.blocks[sel];
-    side.innerHTML = b
-      ? `<div class="pb-head"><h3>${PIECES[b.t]}</h3><button class="pill line sm" type="button" data-do="done">Done</button></div><div class="pb-body">${PANELS[b.t]()}</div>`
-      : `<div class="pe-chips pb-pick" role="group" aria-label="Panel"><button type="button" data-panel="add" aria-pressed="${view === 'add'}">Add</button><button type="button" data-panel="design" aria-pressed="${view === 'design'}">Design</button></div>${
-          view === 'add'
-            ? `<div class="pb-body pb-add">${Object.keys(PIECES)
-                .filter(t => t !== 'form')
-                .map(
-                  t =>
-                    `<button type="button" data-add="${t}"><span class="pb-g" data-g="${t}" aria-hidden="true"></span>${PIECES[t]}</button>`,
-                )
-                .join('')}</div>`
-            : `<div class="pe-tabs" role="tablist" aria-label="Design">${TABS.map(([k, t]) => `<button type="button" role="tab" aria-selected="${k === tab}" aria-controls="pbtab" tabindex="${k === tab ? 0 : -1}" data-tab="${k}">${t}</button>`).join('')}</div><div class="pb-body" role="tabpanel" id="pbtab">${DESIGN[tab]()}</div>`
-        }`;
-    side.querySelectorAll('.pe-looks .pl').forEach((el, i) => paint(el, LOOKS[i][1]));
+    side.innerHTML =
+      (b ? part('piece', PIECES[b.t], true, PANELS[b.t]) : '') +
+      TABS.map(([k, t]) => part(k, t, !b && k === tab, DESIGN[k])).join('');
+    const open = b ? 'piece' : tab;
+    if (was && was !== open) side.querySelector('.pb-part.open .pb-body')?.classList.add('fresh');
+    side
+      .querySelectorAll('.pe-looks .pl')
+      .forEach((el, i) =>
+        paint(
+          el,
+          el.dataset.as
+            ? { ...d, blocks: null, [el.dataset.as]: LISTS[el.dataset.as][i][0] }
+            : LOOKS[i][1],
+        ),
+      );
     side.scrollTop = 0;
     const can = b && b.t !== 'form',
       go = (k, t, off) =>
@@ -513,12 +607,19 @@ function build({ d: start, u, link, esc, toast, save }) {
   const close = () => {
     done = true;
     letGo?.();
+    sheetUp.removeEventListener('change', turned);
     removeEventListener('hashchange', leave);
     removeEventListener('beforeunload', warn);
     watch.disconnect();
-    dlg.close();
-    dlg.remove();
-    document.getElementById('pestart')?.focus();
+    grow(
+      () => (dlg.open ? paper : null),
+      small,
+      () => {
+        dlg.close();
+        dlg.remove();
+        document.getElementById('pestart')?.focus();
+      },
+    );
   };
   const warn = e => {
     if (!dirty()) return;
@@ -554,6 +655,18 @@ function build({ d: start, u, link, esc, toast, save }) {
       change({ blocks: d.blocks.filter((_, n) => n !== sel) });
       select(-1);
     },
+    add: () => {
+      adding(menu.hidden);
+      if (!menu.hidden) menu.querySelector('button').focus();
+    },
+    all: () => {
+      all = true;
+      const top = side.scrollTop;
+      panel();
+      state();
+      side.scrollTop = top;
+      side.querySelector(`[data-look="${FEW}"]`).focus({ preventScroll: true });
+    },
     any: () => {
       change(surprise());
       draw();
@@ -564,6 +677,7 @@ function build({ d: start, u, link, esc, toast, save }) {
 
   dlg.addEventListener('click', e => {
     e.stopPropagation();
+    if (!menu.hidden && !menu.contains(e.target) && !plus.contains(e.target)) adding(false);
     const b = e.target.closest('button');
     if (b && !see.contains(b)) {
       const s = b.dataset;
@@ -572,18 +686,20 @@ function build({ d: start, u, link, esc, toast, save }) {
         wide = !!s.view;
         return draw();
       }
-      if (s.panel) {
-        view = s.panel;
-        panel();
-        return state();
-      }
       if (s.tab) {
-        tab = s.tab;
+        const same = s.tab === 'piece' || (sel < 0 && s.tab === tab);
+        if (s.tab !== 'piece') tab = same ? '' : s.tab;
+        last = '';
+        sel = -1;
+        draw();
         panel();
-        side.querySelector(`[data-tab="${tab}"]`).focus();
-        return state();
+        state();
+        side.querySelector(`[data-tab="${s.tab}"]`)?.focus();
+        side.querySelector('.pb-part.open')?.scrollIntoView({ block: 'nearest' });
+        return;
       }
       if (s.add) {
+        adding(false);
         const form = d.blocks.findIndex(x => x.t === 'form');
         return add({ t: s.add, ...BLOCKS[s.add] }, form);
       }
@@ -660,10 +776,20 @@ function build({ d: start, u, link, esc, toast, save }) {
     else return;
     draw();
   });
+  side.addEventListener('change', e => {
+    const { pick, of } = e.target.dataset;
+    if (!pick) return;
+    if (of === 'page') change({ [pick]: e.target.value });
+    else piece({ [pick]: e.target.value });
+    draw();
+  });
   dlg.addEventListener('focusout', () => (last = ''));
   const back = () => {
     if (letGo) letGo();
-    else if (!$('.pb-ask').hidden) DO.stay();
+    else if (!menu.hidden) {
+      adding(false);
+      plus.focus();
+    } else if (!$('.pb-ask').hidden) DO.stay();
     else if (sel >= 0) select(-1);
     else leave();
   };
@@ -695,11 +821,11 @@ function build({ d: start, u, link, esc, toast, save }) {
       return;
     }
     const t = e.target.closest('[data-tab]'),
-      way = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      way = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (t && way) {
-      const l = TABS.map(x => x[0]);
+      const l = [...side.querySelectorAll('[data-tab]')];
       e.preventDefault();
-      side.querySelector(`[data-tab="${l[(l.indexOf(tab) + way + l.length) % l.length]}"]`).click();
+      l[(l.indexOf(t) + way + l.length) % l.length].focus();
       return;
     }
     const el = e.target.closest('.pb-paper [data-n]');
@@ -809,13 +935,22 @@ function build({ d: start, u, link, esc, toast, save }) {
   stage.addEventListener('scroll', () => letGo || place(), { passive: true });
   watch.observe(stage);
   watch.observe(see);
+  const turned = () => place();
+  sheetUp.addEventListener('change', turned);
   addEventListener('hashchange', leave);
   addEventListener('beforeunload', warn);
   draw();
   panel();
   state();
-  dlg.showModal();
-  $('.pb-side [aria-selected="true"]')?.focus();
+  grow(
+    small,
+    () => paper,
+    () => {
+      dlg.showModal();
+      dlg.focus({ preventScroll: true });
+      place();
+    },
+  );
   sheet().then(() => document.fonts.ready.then(place));
 }
 
