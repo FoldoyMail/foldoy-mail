@@ -171,6 +171,8 @@ export const api = {
   addContactKeys: (entries, auth) =>
     call('POST', 'contact-keys', { entries, ...(auth ? { auth } : {}) }),
   setKey: body => call('PUT', 'key', body),
+  contacts: () => call('GET', 'contacts'),
+  saveContacts: (armored, rev) => call('PUT', 'contacts', { armored, rev }),
   folders: () => call('GET', 'folders'),
   messages: ({ folder, q, alias, cursor, unread } = {}) =>
     call(
@@ -2204,6 +2206,18 @@ async function standIn(method, path, body) {
     }
     save();
     return { ok: true, changed: changed.length };
+  }
+  if (r === 'GET contacts') return { armored: s.book?.armored || null, rev: s.book?.rev || 0 };
+  if (r === 'PUT contacts') {
+    const now = s.book?.rev || 0;
+    if (body.rev !== now)
+      err('Your contacts changed on another device.', 409, {
+        rev: now,
+        armored: s.book?.armored || null,
+      });
+    s.book = { armored: body.armored, rev: now + 1 };
+    save();
+    return { ok: true, rev: s.book.rev };
   }
   if (r === 'PUT contact-keys') {
     s.seen = body.armored;

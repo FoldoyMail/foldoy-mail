@@ -70,6 +70,8 @@ const P = {
   lock: '<rect x="5" y="9" width="10" height="7.5" rx="1.5"/><path d="M7.5 9V7a2.5 2.5 0 015 0v2"/>',
   block: '<circle cx="10" cy="10" r="6.5"/><path d="M6.5 10h7"/>',
   screener: '<circle cx="10" cy="7" r="3"/><path d="M4.5 16.5a5.5 5.5 0 0111 0"/>',
+  contacts:
+    '<rect x="4" y="3" width="12" height="14" rx="2"/><circle cx="10" cy="8.6" r="2.2"/><path d="M6.6 14.2a3.5 3.5 0 016.8 0"/>',
   unread: '<rect x="3" y="5" width="14" height="10.5" rx="1.5"/><path d="M3.5 6l6.5 5 6.5-5"/>',
 };
 export const icon = (n, cls = 'i') =>

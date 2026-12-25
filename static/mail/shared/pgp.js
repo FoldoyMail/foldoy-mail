@@ -1277,6 +1277,49 @@ export async function verifyOwn(armored) {
   }
   return mime(data);
 }
+const ownKey = () => acct() || extra[0] || null;
+export async function sealOwn(text) {
+  if (opening) await opening;
+  const o = await load();
+  const me = ownKey();
+  if (!me) throw new Error('nokey');
+  return o.encrypt({
+    message: await o.createMessage({ text: String(text) }),
+    encryptionKeys: me.toPublic(),
+    signingKeys: me,
+  });
+}
+export async function sealedToday(armored) {
+  if (opening) await opening;
+  const me = acct();
+  if (!me) return true;
+  const ids = (await (await load()).readMessage({ armoredMessage: armored }))
+    .getEncryptionKeyIDs()
+    .map(x => x.toHex());
+  return me.getKeys().some(k => ids.includes(k.getKeyID().toHex()));
+}
+export async function openOwn(armored) {
+  if (opening) await opening;
+  const o = await load();
+  const keys = [...ring.map(k => k.priv), ...extra, ...past];
+  if (!keys.length) throw new Error('nokey');
+  let data, signatures;
+  try {
+    ({ data, signatures } = await o.decrypt({
+      message: await o.readMessage({ armoredMessage: armored }),
+      decryptionKeys: keys,
+      verificationKeys: keys.map(k => k.toPublic()),
+    }));
+  } catch {
+    throw new Error('nokey');
+  }
+  try {
+    if (!signatures.length || (await signatures[0].verified) !== true) throw 0;
+  } catch {
+    throw new Error('unsigned');
+  }
+  return data;
+}
 export async function myFingerprint() {
   if (opening) await opening;
   const k = acct();

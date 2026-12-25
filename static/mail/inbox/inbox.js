@@ -42,6 +42,7 @@ import {
   fontSizeAttr,
 } from '../shared/richfmt.js';
 import { idx } from '../shared/search-index.js';
+import * as C from './contacts.js';
 
 const app = $('#app'),
   list = $('#list'),
@@ -156,6 +157,7 @@ function acctCard() {
     ${meter()}
     <div class="ac-acts">
       <a role="menuitem" href="#/settings">${icon('gear')}<span>Settings</span></a>
+      <a role="menuitem" href="#/contacts">${icon('contacts')}<span>Contacts</span></a>
       <a role="menuitem" href="#/aliases">${icon('at')}<span>Aliases</span></a>
     </div>
     <div class="ac-acts">
@@ -563,6 +565,19 @@ async function start() {
   window.addEventListener('focus', back);
   window.addEventListener('online', back);
   if (keptFlag()) await keptFirst().catch(() => {});
+  C.initContacts({
+    S,
+    list,
+    pane,
+    app,
+    setView,
+    markCurrent,
+    loadingView,
+    renderRail,
+    phone,
+    avatar,
+    write: writeTo,
+  });
   window.addEventListener('hashchange', routeSafe);
   if (!location.hash) history.replaceState(null, '', '#/f/inbox');
   api
@@ -1595,6 +1610,7 @@ ${
     <a class="two" href="#/settings/invite" ${h.startsWith('#/settings/invite') ? 'aria-current="page"' : ''}>${icon('gift')}<span class="two-t">Invite rewards<small>${esc(S.me.invite.share)}% of what friends pay</small></span></a>`
     : ''
 }
+    <a title="Contacts" href="#/contacts" ${h.startsWith('#/contacts') ? 'aria-current="page"' : ''}>${icon('contacts')}<span>Contacts</span></a>
     <a title="Aliases" href="#/aliases" ${h.startsWith('#/aliases') ? 'aria-current="page"' : ''}>${icon('at')}<span>Aliases</span><span class="n">${ofLim(S.me.alias_count, S.me.alias_limit, 'aliases')}</span></a>
     ${S.me.write_page ? `<a title="Your page" href="#/page" ${h.startsWith('#/page') ? 'aria-current="page"' : ''}>${icon('page')}<span>Your page</span></a>` : ''}
     <a title="Settings" href="#/settings" ${h.startsWith('#/settings') && !h.startsWith('#/settings/invite') ? 'aria-current="page"' : ''}>${icon('gear')}<span>Settings</span></a>`;
@@ -1814,6 +1830,7 @@ async function route() {
   }
   if (h[0] === 'settings') return showSettings({ instant: true });
   if (h[0] === 'aliases') return showAliases(h[1]);
+  if (h[0] === 'contacts') return C.showContacts(h.slice(1));
   if (S.me.mailbox !== 'active') return showPending();
   if (h[0] === 'compose') return showCompose();
   if (h[0] === 'm') {
@@ -2231,13 +2248,15 @@ function setTitle() {
         ? 'Settings'
         : h[0] === 'aliases'
           ? 'Aliases'
-          : h[0] === 'page'
-            ? 'Your page'
-            : h[0] === 'admin'
-              ? 'Admin'
-              : h[0] === 'compose'
-                ? 'New message'
-                : (S.folders.find(f => f.id === id) || { name: PLACE_NAMES[id] || 'Inbox' }).name;
+          : h[0] === 'contacts'
+            ? 'Contacts'
+            : h[0] === 'page'
+              ? 'Your page'
+              : h[0] === 'admin'
+                ? 'Admin'
+                : h[0] === 'compose'
+                  ? 'New message'
+                  : (S.folders.find(f => f.id === id) || { name: PLACE_NAMES[id] || 'Inbox' }).name;
   const t = `${n ? `(${n}) ` : ''}${place} · foldoy`;
   if (document.title !== t) document.title = t;
 }
@@ -2295,6 +2314,12 @@ function bigTitle(f) {
     <button class="me-b" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Your account">${avatar({ addr: S.me.address, name: S.me.display })}</button></div>`;
 }
 function renderList() {
+  if (
+    (S.me?.admin ? /^#\/(aliases|contacts|admin)\b/ : /^#\/(aliases|contacts)\b/).test(
+      location.hash,
+    )
+  )
+    return;
   const first = !!list.querySelector('.sk-rows');
   const f = S.folders.find(x => x.id === S.folder);
   const locked = S.me.key?.own && !pgp.ownLoaded() && S.items.some(m => m.locked);
@@ -3785,6 +3810,8 @@ function renderReader(m) {
     !mine(m.from.addr) &&
     ![ORDERS, VISITOR].includes(m.from.addr) &&
     !['drafts', 'sent'].includes(m.folder);
+  const canContact =
+    !!m.from?.addr && !mine(m.from.addr) && ![ORDERS, VISITOR].includes(m.from.addr);
   const junkF = S.folders.find(f => f.role === 'junk');
   const rec = [...(m.to || []), ...(m.cc || [])];
   const toLine = rec.length
@@ -3801,6 +3828,7 @@ function renderReader(m) {
           ${m.folder !== 'drafts' ? `<button class="ph-only" type="button" role="menuitem" data-act="move">${icon('folder')}<span>Move to…</span></button>` : ''}
           ${!['drafts', 'sent', 'trash', 'junk'].includes(m.folder) ? `<button class="ph-only" type="button" role="menuitem" data-act="snooze">${icon('clock')}<span>Snooze…</span></button>` : ''}
           ${junkF && !['junk', 'drafts', 'sent'].includes(m.folder) ? `<button type="button" role="menuitem" data-act="junk">${icon('junk')}<span>Move to Junk</span></button>` : ''}
+          ${canContact ? `<button type="button" role="menuitem" data-act="addcontact">${icon('contacts')}<span>${C.contactFor(m.from.addr) ? 'Open contact' : 'Add sender to contacts'}</span></button>` : ''}
           ${canBlock ? `<button type="button" role="menuitem" data-act="block">${icon('block')}<span>Block sender</span></button>` : ''}
           <button type="button" role="menuitem" data-act="print"><svg class="i" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="M6 7V3.5h8V7"/><rect x="3.5" y="7" width="13" height="7" rx="1.5"/><path d="M6 12h8v4.5H6z"/></svg><span>Print</span></button>
           <button type="button" role="menuitem" data-act="original">${icon('more')}<span>Show original</span></button>
@@ -3871,7 +3899,7 @@ function renderReader(m) {
         </span>
       </div>
       <dl class="who-det" id="whodet" hidden>
-        <dt>From</dt><dd>${esc(m.from.name ? `${m.from.name} <${m.from.addr}>` : m.from.addr)}</dd>
+        <dt>From</dt><dd>${esc(m.from.name ? `${m.from.name} <${m.from.addr}>` : m.from.addr)}${canContact ? ` <button class="linkbtn wd-add" type="button" data-act="addcontact">${C.contactFor(m.from.addr) ? 'Open contact' : 'Add to contacts'}</button>` : ''}</dd>
         ${m.to?.length ? `<dt>To</dt><dd>${esc(m.to.map(p => (p.name ? `${p.name} <${p.addr}>` : p.addr)).join(', '))}</dd>` : ''}
         ${m.cc?.length ? `<dt>Cc</dt><dd>${esc(m.cc.map(p => (p.name ? `${p.name} <${p.addr}>` : p.addr)).join(', '))}</dd>` : ''}
         <dt>Date</dt><dd>${esc(new Date(m.date).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}</dd>
@@ -5085,6 +5113,7 @@ async function ownLists() {
   }
 }
 const wordsOf = (m, o) => (m.text?.trim() || !m.html ? m.text || '' : htmlWords(m.html, o));
+const writeTo = people => startCompose('new', null, { to: people.map(p => p.addr).join(', ') });
 function startCompose(mode, m, seed, asked) {
   if (m?.pending) {
     const id = m.id,
@@ -6501,14 +6530,18 @@ document.addEventListener(
 );
 function known() {
   const k = new Map();
+  for (const p of C.contactPeople())
+    if (!k.has(p.addr) && p.addr !== S.me.address) k.set(p.addr, p.name);
   for (const m of S.items)
     for (const p of [m.from, ...(m.to || []), ...(m.cc || [])])
       if (p?.addr && p.addr !== S.me.address && !k.has(p.addr)) k.set(p.addr, p.name || '');
   return [...k].map(([addr, name]) => ({ addr, name }));
 }
+const chipName = (a, n) => (n && !(n.includes('@') && n.trim().toLowerCase() !== a) ? n : a);
 function chips(id) {
   const inp = $('#' + id);
   if (!inp) return;
+  C.warmBook();
   const row = inp.closest('.cr');
   inp.insertAdjacentHTML('beforebegin', `<span class="rcs" id="${id}-chips"></span>`);
   inp.insertAdjacentHTML(
@@ -6528,13 +6561,23 @@ function chips(id) {
     box.innerHTML = list
       .map(
         a =>
-          `<span class="rc${okAddr(a) ? '' : ' bad'}" data-a="${esc(a)}" title="${esc(okAddr(a) ? a : `${a} is not an email address`)}"><span class="rcn">${esc(nm[a] || nameFor(a) || a)}</span><button type="button" aria-label="Remove ${esc(a)}" data-rc>${icon('close')}</button></span>`,
+          `<span class="rc${okAddr(a) ? '' : ' bad'}" data-a="${esc(a)}" title="${esc(okAddr(a) ? a : `${a} is not an email address`)}"><span class="rcn">${esc(chipName(a, C.contactName(a) || S.compose?.names?.[a] || nm[a] || nameFor(a)))}</span><button type="button" aria-label="Remove ${esc(a)}" data-rc>${icon('close')}</button></span>`,
       )
       .join('');
   };
   const add = v => {
     if (!S.compose) return;
     const now = [...$$('.rc', box).map(x => x.dataset.a)];
+    const g = C.groupNamed(
+      String(v || '')
+        .trim()
+        .replace(/[,;]$/, ''),
+    );
+    if (g) {
+      v = C.groupPeople(g)
+        .map(p => p.addr)
+        .join(', ');
+    }
     for (const { addr: a, name } of people(v)) {
       if (name && !S.compose.names?.[a]) (S.compose.names ||= {})[a] = name;
       if (!now.includes(a)) now.push(a);
@@ -6556,24 +6599,28 @@ function chips(id) {
     const q = inp.value.trim().toLowerCase(),
       have = new Set($$('.rc', box).map(x => x.dataset.a));
     const hits = q
-      ? known()
-          .filter(
-            k => !have.has(k.addr) && (k.addr.includes(q) || k.name.toLowerCase().includes(q)),
-          )
-          .slice(0, 6)
+      ? [
+          ...C.groupHits(q).map(g => ({ g })),
+          ...known()
+            .filter(
+              k => !have.has(k.addr) && (k.addr.includes(q) || k.name.toLowerCase().includes(q)),
+            )
+            .slice(0, 6),
+        ].slice(0, 7)
       : [];
     sug.innerHTML = hits
-      .map(
-        (k, i) =>
-          `<div class="so" role="option" id="${id}-o${i}" data-a="${esc(k.addr)}">${k.name ? `<b>${esc(k.name)}</b>` : ''}<span>${esc(k.addr)}</span></div>`,
+      .map((k, i) =>
+        k.g
+          ? `<div class="so sog" role="option" id="${id}-o${i}" data-g="${esc(k.g.name)}"><b>${esc(k.g.name)}</b><span>Group, ${C.groupPeople(k.g).length} ${C.groupPeople(k.g).length === 1 ? 'person' : 'people'}</span></div>`
+          : `<div class="so" role="option" id="${id}-o${i}" data-a="${esc(k.addr)}">${k.name ? `<b>${esc(k.name)}</b>` : ''}<span>${esc(k.addr)}</span></div>`,
       )
       .join('');
     sug.hidden = !hits.length;
     inp.setAttribute('aria-expanded', String(!!hits.length));
-    pick = hits.length ? 0 : -1;
-    if (hits.length) {
-      $('.so', sug).setAttribute('aria-selected', 'true');
-      inp.setAttribute('aria-activedescendant', `${id}-o0`);
+    pick = !hits.length ? -1 : okAddr(q) ? hits.findIndex(k => k.addr === q) : 0;
+    if (pick >= 0) {
+      $$('.so', sug)[pick].setAttribute('aria-selected', 'true');
+      inp.setAttribute('aria-activedescendant', `${id}-o${pick}`);
     } else inp.removeAttribute('aria-activedescendant');
   };
   draw(addrs(inp.value));
@@ -6595,7 +6642,7 @@ function chips(id) {
   const take = () => {
     const v = inp.value.trim().replace(/[,;]$/, '');
     if (!v) return false;
-    if (okAddr(v)) {
+    if (okAddr(v) || C.groupNamed(v)) {
       add(v);
       return true;
     }
@@ -6626,10 +6673,10 @@ function chips(id) {
       inp.setAttribute('aria-activedescendant', opts[pick].id);
     } else if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
-      if (pick >= 0 && opts[pick]) add(opts[pick].dataset.a);
+      if (pick >= 0 && opts[pick]) add(opts[pick].dataset.g || opts[pick].dataset.a);
       else if (inp.value.trim()) take();
     } else if (e.key === 'Tab' && inp.value.trim()) {
-      if (pick >= 0 && opts[pick]) add(opts[pick].dataset.a);
+      if (pick >= 0 && opts[pick]) add(opts[pick].dataset.g || opts[pick].dataset.a);
       else take();
     } else if (e.key === 'Backspace' && !inp.value) {
       const last = $$('.rc', box).pop();
@@ -6655,7 +6702,7 @@ function chips(id) {
     const o = e.target.closest('.so');
     if (o) {
       e.preventDefault();
-      add(o.dataset.a);
+      add(o.dataset.g || o.dataset.a);
       inp.focus();
     }
   });
@@ -6823,7 +6870,7 @@ async function whoGets() {
       );
   box.innerHTML = lines.join('');
 }
-const nameFor = a => S.compose?.names?.[a] || NAMES()[a] || knownName(a) || '';
+const nameFor = a => S.compose?.names?.[a] || C.contactName(a) || NAMES()[a] || knownName(a) || '';
 const namesOf = c =>
   Object.fromEntries(
     [...addrs(c.to), ...addrs(c.cc), ...addrs(c.bcc)]
@@ -8321,6 +8368,28 @@ async function snoozeRow(id, iso) {
       back();
       await Promise.all(ids.map(x => api.unsnooze(x)));
       railSoon();
+    },
+  });
+}
+async function addSender() {
+  const m = S.open;
+  if (!m?.from?.addr) return;
+  let r;
+  try {
+    r = await C.addFromMail(m.from);
+  } catch (x) {
+    return toast(x.message);
+  }
+  if (!r.added) {
+    location.hash = `#/contacts/${r.contact.id}`;
+    return;
+  }
+  for (const b of $$('[data-act="addcontact"]', pane))
+    (b.querySelector('span') || b).textContent = 'Open contact';
+  toast(`${r.contact.name || r.contact.emails[0]} added to contacts`, {
+    label: 'Edit',
+    run: () => {
+      location.hash = `#/contacts/${r.contact.id}/edit`;
     },
   });
 }
@@ -12267,6 +12336,7 @@ document.addEventListener('click', async e => {
     return;
   }
   if (a === 'block') return blockAsk();
+  if (a === 'addcontact') return addSender();
   if (a === 'blockok') return blockNow();
   if (a === 'blockno') {
     $('#actnote').innerHTML = '';
@@ -13030,6 +13100,7 @@ document.addEventListener('keydown', e => {
       if (
         inMail ||
         app.dataset.view === 'aliases' ||
+        app.dataset.view === 'contacts' ||
         (app.dataset.view === 'settings' && list.contains(document.activeElement))
       ) {
         e.preventDefault();
@@ -13041,6 +13112,7 @@ document.addEventListener('keydown', e => {
       if (
         inMail ||
         app.dataset.view === 'aliases' ||
+        app.dataset.view === 'contacts' ||
         (app.dataset.view === 'settings' && list.contains(document.activeElement))
       ) {
         e.preventDefault();
