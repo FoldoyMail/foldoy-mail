@@ -4937,6 +4937,7 @@ const sendWait = () =>
       : 'New accounts made over a VPN or Tor are reviewed before they can send.'
     : `Sending opens on ${dayMonth(S.me.send_opens)}, or now with the $${Number(S.me.sending?.unlock_price || 5).toFixed(0)} unlock.`;
 const cantSend = () => !!(S.me.send_opens || S.me.sending?.hold || S.me.sending?.suspended);
+const sendShut = () => cantSend() && !S.me.sending?.suspended;
 function freshNoticeHtml() {
   if (!S.me.fresh_start || S.folder !== 'inbox') return '';
   return `<div class="rcnote"><a class="rc-go" href="#/settings/security"><span class="rc-ic" aria-hidden="true">${icon('key')}</span>
@@ -5307,10 +5308,10 @@ async function showCompose() {
         }
         <div id="laterbox"></div>
         <div id="cwall">${c.wall || ''}</div>
-        ${cantSend() ? `<p class="cwait">${S.me.sending?.suspended ? (S.me.sending.bounced ? 'Sending is paused because messages bounced. Write to support@foldoy.com to ask for a review.' : 'Sending is paused on this account while we look at unusual activity. Write to support@foldoy.com.') : `${sendWait()} <a href="#/settings/plan">Unlock sending</a>`}</p>` : ''}
+        ${cantSend() ? `<p class="cwait">${S.me.sending?.suspended ? (S.me.sending.bounced ? 'Sending is paused because messages bounced. Write to support@foldoy.com to ask for a review.' : 'Sending is paused on this account while we look at unusual activity. You can still write to support@foldoy.com.') : `${sendWait()} <a href="#/settings/plan">Unlock sending</a>`}</p>` : ''}
         <div class="cfoot">
-          <button class="pill light md" type="submit" id="csend" title="Send (Ctrl+Enter)" ${cantSend() ? 'disabled' : ''}>Send</button>
-          <button class="pill soft md" type="button" data-act="later" title="Send later" aria-haspopup="menu" ${cantSend() ? 'disabled' : ''}>${icon('clock')}<span class="desk">Send later</span></button>
+          <button class="pill light md" type="submit" id="csend" title="Send (Ctrl+Enter)" ${sendShut() ? 'disabled' : ''}>Send</button>
+          <button class="pill soft md" type="button" data-act="later" title="${S.me.sending?.later === false ? `Send later opens when your account is ${S.me.sending.first_days} days old` : 'Send later'}" aria-haspopup="menu" ${cantSend() || S.me.sending?.later === false ? 'disabled' : ''}>${icon('clock')}<span class="desk">Send later</span></button>
           <label class="u-ptr pill soft md" title="Attach">${icon('clip')}<span class="desk">Attach</span><input type="file" id="cfile" class="cfile" multiple aria-label="Attach"></label>
           <span class="st" id="cst" aria-live="polite"></span>
           <span class="sp"></span>
@@ -6232,8 +6233,13 @@ function richEditor(c) {
   });
   const fresh =
     !c.ref && !c.resumed && !c.draftId && /^\n/.test(c.text || '') ? ed.innerHTML : null;
-  ed.addEventListener('click', () => {
+  ed.addEventListener('click', e => {
     if (fresh === null || ed.innerHTML !== fresh || !getSelection().isCollapsed) return;
+    const all = document.createRange();
+    all.selectNodeContents(ed);
+    const last = [...all.getClientRects()].filter(r => r.width && r.height).pop();
+    if (!last || e.clientY < last.top || (e.clientY <= last.bottom && e.clientX <= last.right))
+      return;
     const r = document.createRange();
     r.setStart(ed, 0);
     r.collapse(true);
@@ -9838,8 +9844,12 @@ function drawSettings(key) {
       s = S.me.sending || {};
     const tierLine =
       {
-        plan: `Your plan: ${s.messages} messages and ${s.recipients} recipients a day`,
-        unlocked: `Unlocked: ${s.recipients} recipients a day`,
+        plan: s.short_usd
+          ? `${s.messages} messages and ${s.recipients} recipients a day. Your plan's limits start once this account has paid in $${s.short_usd}.`
+          : `Your plan: ${s.messages} messages and ${s.recipients} recipients a day`,
+        unlocked: s.short_usd
+          ? `${s.messages} messages and ${s.recipients} recipients a day. The unlock starts once this account has paid in $${s.short_usd}.`
+          : `Unlocked: ${s.recipients} recipients a day`,
         invited: `${s.messages} messages and ${s.recipients} recipients a day`,
         free: `${s.messages} messages and ${s.recipients} recipients a day`,
         waiting: `Receive only until ${S.me.send_opens ? dayMonth(S.me.send_opens) : 'sending opens'}`,
