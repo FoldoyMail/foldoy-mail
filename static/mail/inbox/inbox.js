@@ -116,7 +116,7 @@ const goUrl = () =>
 const SEES_URL = location.hostname.startsWith('mail.')
   ? `${location.protocol}//${location.hostname.slice(5)}/what-we-can-see/`
   : '/what-we-can-see/';
-const PLAN = { free: 'Free', plus: 'foldoy+', polar: 'Polar', early: 'Early supporter' };
+const PLAN = { free: 'Free', plus: 'Basic', polar: 'Polar', early: 'Early supporter' };
 const planText = (me = S.me) => me?.plan_name || PLAN[me?.plan] || '';
 const planName = (me = S.me) => esc(planText(me));
 const usd = n => `$${Number(n || 0).toFixed(2)}`;
@@ -8857,7 +8857,7 @@ function newAlias() {
   ]
     .filter(d => !CLOSED_DOMAINS.includes(d) || (paying && PLUS_DOMAINS.includes(d)) || mayPlan(d))
     .map(d => ({ d, plan: '' }))
-    .concat(paying ? [] : PLUS_DOMAINS.map(d => ({ d, plan: 'foldoy+', off: true, lock: true })))
+    .concat(paying ? [] : PLUS_DOMAINS.map(d => ({ d, plan: 'Basic', off: true, lock: true })))
     .concat(
       planDoms
         .filter(d => !mayPlan(d))
@@ -9438,6 +9438,7 @@ function drawSettings(key) {
           ${sm.when ? `<p class="psum-when">${esc(sm.when)}${sm.when_in ? `<span>, ${esc(sm.when_in)}</span>` : ''}</p>` : ''}
           ${sm.note ? `<p class="psum-note">${esc(sm.note)}</p>` : ''}
           ${sm.balance ? `<p class="psum-note">${esc(sm.balance)}</p>` : ''}
+          ${sm.formerly ? `<p class="psum-note">${esc(sm.formerly)}</p>` : ''}
           ${
             asking
               ? `<div class="psum-ask"><p class="psum-note">${esc(sm.cancel)}</p><div class="psum-acts"><button class="pill danger md" type="button" data-set="plan-cancel-ok">Cancel plan</button><button class="pill line md" type="button" data-set="">Keep ${esc(sm.name)}</button></div></div>`
@@ -9739,7 +9740,7 @@ function drawSettings(key) {
       'h-pp',
       'privacy+',
       `${ul(`
-          ${sw('pp', `privacy+ is ${pp.on ? 'on' : 'off'}`, pp.on, `data-set="${pp.on ? 'pp-off' : 'pp-on'}"`, pp.on ? "Your mail opens only with the privacy+ key you set. We can't reset it." : 'Your mail is encrypted by default. With privacy+, you set the key yourself, and only that key opens it.')}
+          ${sw('pp', `privacy+ is ${pp.on ? 'on' : 'off'}`, pp.on, `data-set="${pp.on ? 'pp-off' : 'pp-on'}"`, pp.on ? "Your mail opens only with the privacy+ key you set. We can't reset it." : 'Your mail is encrypted by default. With privacy+, you set the key yourself, and only that key opens it. Included on every plan, including Free. Nobody, us included, can reset the key if you lose it, and with privacy+ on the words you search for are also sent to our server.')}
           ${pp.on ? row('privacy+ backup file', '', btn('pp-backup', 'Download', ppBackup ? 'light' : 'line'), 'Your keys, encrypted with your privacy+ key. Any PGP app opens it with that key.') : ''}
           ${
             !pp.on
@@ -9965,7 +9966,7 @@ function drawSettings(key) {
                 `You keep ${esc(iv.share)}% of what your friends pay`,
                 `<b class="long grow">${esc(iv.link)}</b>`,
                 `<a class="pill line sm" href="${siteUrl('/terms/')}">The rule in full</a>${cpy(iv.link, 'Copy your link')}`,
-                `For ${esc(iv.what || 'foldoy+ or Polar')}${iv.span ? `, in their ${esc(iv.span)}` : ', for as long as they pay'}. They sign up through your link. Each share is added to your balance as credit ${esc(String(iv.hold_days))} days after the payment${iv.hold_card ? ` (${esc(String(iv.hold_card))} days after a card payment)` : ''}.${iv.payout.open ? ' A share from a crypto payment can also be paid to you in Monero.' : ''} You see the amounts, never their mail.`,
+                `For ${esc(iv.what || 'Basic or Polar')}${iv.span ? `, in their ${esc(iv.span)}` : ', for as long as they pay'}. They sign up through your link. Each share is added to your balance as credit ${esc(String(iv.hold_days))} days after the payment${iv.hold_card ? ` (${esc(String(iv.hold_card))} days after a card payment)` : ''}.${iv.payout.open ? ' A share from a crypto payment can also be paid to you in Monero.' : ''} You see the amounts, never their mail.`,
                 'stack',
               )
             : row(
@@ -10664,7 +10665,7 @@ function drawSettings(key) {
                   'Paid once, for life',
                   `$${esc(S.me.early_offer.price)}`,
                   `<a class="pill line sm" href="${siteUrl('/pricing/early/')}">See it</a>`,
-                  `Everything in foldoy+ with ${esc(S.me.early_offer.storage)}${S.me.early_offer.domains ? `, plus ${esc(S.me.early_offer.domains)}` : ''}`,
+                  `Everything in Basic with ${esc(S.me.early_offer.storage)}${S.me.early_offer.domains ? `, plus ${esc(S.me.early_offer.domains)}` : ''}`,
                 ),
               ),
             )

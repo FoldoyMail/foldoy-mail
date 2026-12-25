@@ -2621,7 +2621,7 @@ async function standIn(method, path, body) {
     if (body.from && !froms.includes(body.from)) err("You can't send from that address.", 403);
     if (s.plan === 'free' && body.from && s.aliases.some(a => a.address === body.from))
       err(
-        'Aliases on the free plan receive mail only. Send from your address, or move to foldoy+.',
+        'Aliases on the free plan receive mail only. Send from your address, or move to Basic.',
         403,
       );
     if (s.used >= PLANS[s.plan].quota)
@@ -2799,10 +2799,10 @@ async function standIn(method, path, body) {
   if (r === 'GET domains') return s.domains;
   if (r === 'POST domains' && parts.length === 1) {
     const lim = PLANS[s.plan].domains;
-    if (!lim) err('Custom domains come with foldoy+.', 403);
+    if (!lim) err('Custom domains come with Basic.', 403);
     if (s.domains.length >= lim)
       err(
-        `${s.plan === 'polar' ? 'Polar' : 'foldoy+'} has ${lim} custom domain${lim > 1 ? 's' : ''}.`,
+        `${s.plan === 'polar' ? 'Polar' : 'Basic'} has ${lim} custom domain${lim > 1 ? 's' : ''}.`,
         403,
       );
     const d = (body.domain || '')
@@ -2838,7 +2838,7 @@ async function standIn(method, path, body) {
     return {
       plans: Object.entries(PLANS).map(([id, p]) => ({
         id,
-        name: { free: 'Free', plus: 'foldoy+', polar: 'Polar' }[id],
+        name: { free: 'Free', plus: 'Basic', polar: 'Polar' }[id],
         prices:
           id === 'free'
             ? null
@@ -2856,7 +2856,7 @@ async function standIn(method, path, body) {
     return {
       plans: Object.entries(PLANS).map(([id, p]) => ({
         id,
-        name: { free: 'Free', plus: 'foldoy+', polar: 'Polar' }[id],
+        name: { free: 'Free', plus: 'Basic', polar: 'Polar' }[id],
         prices:
           id === 'free'
             ? null
@@ -2885,7 +2885,7 @@ async function standIn(method, path, body) {
               },
               {
                 date: iso(18 * 1440),
-                what: 'foldoy+, a month',
+                what: 'Basic, a month',
                 usd: '-4.00',
                 status: '',
                 href: '',
@@ -3360,7 +3360,7 @@ function demoSenders(s, r, method, parts, q, body) {
 }
 
 function demoSummary(s) {
-  const name = { free: 'Free', plus: 'foldoy+', polar: 'Polar' }[s.plan] || 'Free',
+  const name = { free: 'Free', plus: 'Basic', polar: 'Polar' }[s.plan] || 'Free',
     bal = Number(s.balance_usd || 0);
   if (s.plan === 'free' || !PLAN_PRICE[s.plan])
     return {

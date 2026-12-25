@@ -175,6 +175,7 @@ function mode(m) {
   $('#picker').hidden = !up;
   $('#avail').hidden = !up;
   $('#sugg').hidden = !up;
+  if ($('#seriesnote')) $('#seriesnote').hidden = !up;
   $('#pwrule').hidden = !up;
   $('#recwrap').hidden = !up;
   $('#terms').hidden = !up;
