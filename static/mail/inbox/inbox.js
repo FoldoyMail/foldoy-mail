@@ -10513,7 +10513,7 @@ function drawSettings(key) {
                   'Paid once, for life',
                   `$${esc(S.me.early_offer.price)}`,
                   `<a class="pill line sm" href="${siteUrl('/pricing/early/')}">See it</a>`,
-                  `Everything in foldoy+ with ${esc(S.me.early_offer.storage)}${S.me.early_offer.domain ? ` and @${esc(S.me.early_offer.domain)} addresses` : ''}`,
+                  `Everything in foldoy+ with ${esc(S.me.early_offer.storage)}${S.me.early_offer.domains ? `, plus ${esc(S.me.early_offer.domains)}` : ''}`,
                 ),
               ),
             )
