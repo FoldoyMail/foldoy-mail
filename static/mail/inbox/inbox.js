@@ -8713,6 +8713,16 @@ function loadingView(view, title, depth) {
         ? `<div class="in set sk-set" aria-busy="true"><div class="sph"><h1>${SECS.find(x => x[0] === (S.lastSec || 'account'))?.[1] || title}</h1></div><section><div class="bx"></div></section><section><div class="bx"></div></section></div>`
         : `<div class="in skpane" aria-busy="true"><i class="skh"></i>${Array.from({ length: 5 }, (_, i) => `<div class="skline"><i style="width:${[22, 30, 18, 26, 34][i]}%"></i><i style="width:${[30, 20, 26, 16, 22][i]}%"></i></div>`).join('')}</div>`;
 }
+const aliasRule = () =>
+  S.me.alias_new_days
+    ? `You can make ${S.me.alias_limit} new alias${S.me.alias_limit === 1 ? '' : 'es'} every ${S.me.alias_new_days} days.`
+    : '';
+const aliasWait = () => {
+  const at = S.me.alias_new_at && new Date(S.me.alias_new_at);
+  return at && at > Date.now()
+    ? `You can make your next alias on ${at.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}.`
+    : '';
+};
 function aliasSub() {
   const lim = S.me.alias_limit,
     used = S.aliases.length;
@@ -8723,7 +8733,7 @@ function aliasSub() {
     lifts('aliases', () => {
       if ($('#alsub')) $('#alsub').innerHTML = aliasSub();
     });
-  return `<b>${used}</b>${unl(lim, 'aliases') ? '' : ` of ${lim}`} on ${planName()}${S.me.plan === 'free' ? '. They receive mail only. You can kill one and revive it later, but not delete it.' : ''}${more ? ` <a class="more" href="${PLANS_URL}">See plans</a>` : ''}`;
+  return `<b>${used}</b>${unl(lim, 'aliases') ? '' : ` of ${lim}`} on ${planName()}${S.me.aliases_send === false ? `. They receive mail only.${aliasRule() ? ` ${aliasRule()}` : ''}` : ''}${more ? ` <a class="more" href="${PLANS_URL}">See plans</a>` : ''}`;
 }
 function drawAliases(id) {
   setView('aliases', id ? 'pane' : 'list');
@@ -8796,9 +8806,10 @@ async function aliasDetail(a) {
           a.locked
             ? '<p class="plain">Part of your account. It always receives.</p>'
             : `${a.active ? `<button class="pill danger md" type="button" data-alias-act="kill">Kill alias</button>` : `<button class="pill md" type="button" data-alias-act="revive">Revive</button>`}
-        ${S.me.plan === 'free' ? '' : '<button class="pill ghost md" type="button" data-alias-act="delete">Delete</button>'}`
+        <button class="pill ghost md" type="button" data-alias-act="delete">Delete</button>`
         }
       </div>
+      <p class="plain held-line" id="adelsay" aria-live="polite" hidden>Mail to this address will be refused, and the address can never be used again.</p>
       ${a.held ? `<p class="plain held-line">Paused: over your plan. It takes no mail in and cannot send until you pay for the plan again. <a href="${PLANS_URL}">See plans</a></p>` : ''}
       <h3 class="h3">What it received</h3>
       <div class="recv" id="recv"></div>
@@ -8873,6 +8884,7 @@ async function aliasAct(kind) {
         b.dataset.sure = '1';
         b.textContent = 'Delete for good';
         b.className = 'pill kill md';
+        if ($('#adelsay')) $('#adelsay').hidden = false;
         return;
       }
       await api.deleteAlias(id);
@@ -8905,7 +8917,8 @@ function ownDomains(redraw) {
 }
 function newAlias() {
   const lim = S.me.alias_limit,
-    full = S.aliases.length >= lim;
+    wait = S.aliases.length < lim ? aliasWait() : '',
+    full = S.aliases.length >= lim || !!wait;
   const own = S.me.address.split('@')[1];
   const mine =
     ownDomains(() => {
@@ -8947,7 +8960,9 @@ function newAlias() {
         full
           ? wall(
               'aliases',
-              `Your plan holds ${lim} alias${lim === 1 ? '' : 'es'}.${S.me.plan === 'free' ? '' : ' Delete one to make room.'}`,
+              wait
+                ? `${aliasRule()} ${wait}`
+                : `Your plan holds ${lim} alias${lim === 1 ? '' : 'es'}. Delete one to make room.`,
               () => {
                 if (location.hash === '#/aliases/new') newAlias();
               },
@@ -10907,7 +10922,7 @@ function drawSettings(key) {
             : ''
         }
         <ul class="sl sess">${sessions()}</ul>
-        ${S.me.device_kept ? ul(row('This device stays unlocked', '', '<button class="pill line sm" type="button" data-act="lockdevice">Lock this device</button>')) : ''}`,
+        ${S.me.device_kept ? ul(row('This device stays unlocked', '', '<button class="pill line sm" type="button" data-act="lockdevice">Lock this device</button>', S.me.stay_days ? `You stay logged in here for ${S.me.stay_days} days without use.` : '')) : S.me.stay_days ? ul(row(`You stay logged in here for ${S.me.stay_days} days without use.`)) : ''}`,
         {
           head:
             (sess.some(x => !x.current) || S.me.mail_hosts) && setMode !== 'sess-others'

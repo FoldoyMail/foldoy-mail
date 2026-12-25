@@ -1614,7 +1614,7 @@ async function scenario(name, extra) {
     keys: clone(M.keys).filter(k => !k.extra || name === 'polar'),
     seen: X.seen,
     privacy_plus: { enabled: name === 'pplus', applied: true },
-    aliases: ALIASES.map(a => ({ ...a, created: iso(a.created_ago), permanent: false })),
+    aliases: ALIASES.map(a => ({ ...a, created: iso(a.created_ago) })),
     messages: MESSAGES.map(m => {
       const x = {
         ...clone(m),
@@ -2737,6 +2737,11 @@ async function standIn(method, path, body) {
   if (r === 'POST aliases') {
     const limit = PLANS[s.plan].alias_limit;
     if (s.aliases.length >= limit) err(`Your plan holds ${limit} aliases.`, 400);
+    if (s.plan === 'free' && s.alias_made && Date.now() - s.alias_made < 30 * 864e5)
+      err(
+        `Free lets you make 1 new alias every 30 days. You can make the next one on ${new Date(s.alias_made + 30 * 864e5).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}.`,
+        400,
+      );
     if (!body.key?.public_key) err('The alias key is missing.');
     const domain = body.domain || s.address.split('@')[1];
     let name = (body.name || '').trim().toLowerCase();
@@ -2756,12 +2761,12 @@ async function standIn(method, path, body) {
       address,
       note: (body.note || '').trim(),
       active: true,
-      permanent: s.plan === 'free',
       created: new Date().toISOString(),
       received: 0,
       blocked: 0,
     };
     s.aliases.unshift(a);
+    if (s.plan === 'free') s.alias_made = Date.now();
     s.keys.push(keyRow(s, body.key, address));
     save();
     return a;
@@ -2783,7 +2788,6 @@ async function standIn(method, path, body) {
   }
   if (r === 'DELETE aliases') {
     const a = al();
-    if (s.plan === 'free') err('Aliases on the free plan are permanent. Turn it off instead.', 400);
     s.aliases = s.aliases.filter(x => x !== a);
     save();
     return {};
@@ -2859,7 +2863,7 @@ async function standIn(method, path, body) {
             : { month: id === 'plus' ? '4.00' : '7.00', year: id === 'plus' ? '36.00' : '69.00' },
         storage_gb: p.quota / 1e9,
         aliases: p.alias_limit,
-        aliases_permanent: id === 'free',
+        aliases_permanent: false,
         aliases_send: id !== 'free',
         custom_domains: p.domains,
         extra_addresses: p.addresses,
@@ -2877,7 +2881,7 @@ async function standIn(method, path, body) {
             : { month: id === 'plus' ? '4.00' : '7.00', year: id === 'plus' ? '36.00' : '69.00' },
         storage_gb: p.quota / 1e9,
         aliases: p.alias_limit,
-        aliases_permanent: id === 'free',
+        aliases_permanent: false,
         aliases_send: id !== 'free',
         custom_domains: p.domains,
         extra_addresses: p.addresses,
@@ -3438,6 +3442,11 @@ function session(s) {
     waiting_for: s.mailbox === 'pending' ? s.waiting_for || 'server' : null,
     mail_hosts: null,
     alias_count: s.aliases.length,
+    alias_new_days: s.plan === 'free' ? 30 : null,
+    alias_new_at:
+      s.plan === 'free' && s.alias_made && Date.now() - s.alias_made < 30 * 864e5
+        ? new Date(s.alias_made + 30 * 864e5).toISOString()
+        : null,
     balance_usd: s.balance_usd,
     two_factor: !!s.two_factor,
     csrf_token: 'proto',

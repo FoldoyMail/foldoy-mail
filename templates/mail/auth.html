@@ -80,7 +80,9 @@
         </div>
         <button class="human" type="button" id="human" aria-live="polite"{% if mode != "signup" %} hidden{% endif %}><span class="box" aria-hidden="true"><svg class="i" viewBox="0 0 20 20"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg></span><span class="ht">Verify you're human</span><span class="hw">Proof of work</span></button>
         {% if device_choice %}<label class="check keep" id="keepl"><input type="checkbox" id="keep"><span>Keep this device unlocked</span></label>
-        <p class="keepsay" id="keepsay" hidden>Your mail opens without your password on this device until you log out.</p>{% endif %}
+        <p class="keepsay" id="keepsay" hidden>Your mail opens without your password on this device until you log out.{% if stay_on %} You stay logged in for {{ stay.long_idle }} without use.{% endif %}</p>
+        {% elif stay_on %}<label class="check keep" id="keepl"><input type="checkbox" id="keep"><span>Stay logged in</span></label>
+        <p class="keepsay" id="keepsay" hidden>You stay logged in on this device for {{ stay.long_idle }} without use.</p>{% endif %}
         <p class="say bad" id="err" aria-live="assertive"></p>
       </div>
       {% if invited_share %}<p class="termsline" id="invitenote"{% if mode != "signup" %} hidden{% endif %}>You are signing up through an invite link. The person who invited you gets {{ invited_share }}% of what you pay for a plan{% if invite_terms.span %} in your {{ invite_terms.span }}{% endif %}, and sees those amounts. They never see your mail.</p>{% endif %}
