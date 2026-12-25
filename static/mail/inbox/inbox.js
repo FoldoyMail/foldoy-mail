@@ -26,14 +26,16 @@ import {
   PLUS_DOMAINS,
   PLAN_DOMAINS,
 } from '../shared/ui.js';
-import { cleanHtml, htmlWords } from '../shared/clean.js';
+import { cleanHtml, htmlWords, untag } from '../shared/clean.js';
 import { hold, loadPictures } from '../shared/pictures.js';
+import { linked, linkNodes, says } from '../shared/links.js';
 import {
   COLOURS,
   HILITES,
   FONTS,
   SIZES,
   SIZE_STEP,
+  NORMAL,
   richStyle,
   hex,
   familyOf,
@@ -4469,11 +4471,13 @@ const qblock = lines => {
   );
 };
 const quote = t => {
-  const lines = esc(
+  const lines = linked(
       String(t || '')
         .replace(/\r/g, '')
         .replace(/\n{3,}/g, '\n\n')
-        .replace(/\s+$/, ''),
+        .trimEnd(),
+      esc,
+      untag,
     ).split('\n'),
     out = [];
   for (let i = 0; i < lines.length;) {
@@ -4490,7 +4494,7 @@ const quote = t => {
     const inner = `<div class="qn">${qblock(run.map(l => l.replace(/^&gt; ?/, '')))}</div>`;
     let head = '';
     const b = out.length - 1 - (out.length && !out[out.length - 1].trim() ? 1 : 0);
-    if (b >= 0 && ATTRIB.test(out[b]) && out[b].length < 300) {
+    if (b >= 0 && out[b].length < 900 && ATTRIB.test(out[b])) {
       head = out[b];
       out.splice(b);
     }
@@ -4654,6 +4658,7 @@ function mountHtml(fr, { html, css = '', styled = false }, storeOrder, key = S.o
   };
   fr._place = place;
   fr.onload = () => {
+    if (!storeOrder && fr.contentDocument?.body) linkNodes(fr.contentDocument.body, untag);
     if (!storeOrder) foldQuote(fr);
     edge();
     const d = fr.contentDocument;
@@ -5634,7 +5639,8 @@ const FMT_BAR = [
   '<button type="button" tabindex="-1" data-fmt="bold" data-state="bold" aria-pressed="false" aria-label="Bold (Ctrl B)" title="Bold"><b>B</b></button>',
   '<button type="button" tabindex="-1" data-fmt="italic" data-state="italic" aria-pressed="false" aria-label="Italic (Ctrl I)" title="Italic"><i>I</i></button>',
   '<button type="button" tabindex="-1" data-fmt="underline" data-state="underline" aria-pressed="false" aria-label="Underline (Ctrl U)" title="Underline"><u>U</u></button>',
-  '<button type="button" tabindex="-1" data-fmt="aa" class="fm-aa" aria-haspopup="menu" aria-expanded="false" aria-label="Font and size" title="Font and size">Aa</button>',
+  '<button type="button" tabindex="-1" data-fmt="aa" class="fm-aa" aria-haspopup="menu" aria-expanded="false" aria-label="Font" title="Font">Aa</button>',
+  `<button type="button" tabindex="-1" data-fmt="sizes" class="fm-size" aria-haspopup="menu" aria-expanded="false" aria-label="Text size" title="Text size"><span>14</span>${icon('chevd')}</button>`,
   `<button type="button" tabindex="-1" data-fmt="colour" aria-haspopup="menu" aria-expanded="false" aria-label="Text colour and highlight" title="Colour">${FMT_ICON.colour}</button>`,
   '<span class="fsep" aria-hidden="true"></span>',
   `<button type="button" tabindex="-1" data-fmt="link" aria-label="Link (Ctrl K)" title="Link">${FMT_ICON.link}</button>`,
@@ -5672,20 +5678,24 @@ const emojiGrid = q => {
         .join('')
     : '<p class="fp-none">No emoji by that name</p>';
 };
+const SIZE_MENU = SIZES.filter(z => z[0] !== '16');
+const sizeNow = here => SIZES.find(z => z[1] && z[1] === here('font-size'))?.[0] || NORMAL;
 const FMT_MENUS = {
   emoji: () =>
     `<input class="fp-q" type="search" autocomplete="off" spellcheck="false" placeholder="Search" aria-label="Search emoji"><div class="fp-emo" role="group" aria-label="Emoji">${emojiGrid('')}</div>`,
   aa: here => {
-    const font = FONTS.find(f => f[1] && f[1] === here('font-family'))?.[0] || 'Sans',
-      size = SIZES.find(z => z[1] && z[1] === here('font-size'))?.[0] || 'Normal';
+    const font = FONTS.find(f => f[1] && f[1] === here('font-family'))?.[0] || 'Sans';
     return `<div class="fp-list" role="group" aria-label="Font">${FONTS.map(
       ([n, css]) =>
         `<button type="button" role="menuitemradio" aria-checked="${n === font}" data-fmt="font" data-v="${n}"${css ? ` style="font-family:${css.replace(/'/g, '&#39;')}"` : ''}><span>${n}</span>${FMT_ICON.check}</button>`,
-    ).join('')}</div>
-      <div class="fp-seg" role="group" aria-label="Size">${SIZES.map(
-        ([n]) =>
-          `<button type="button" role="menuitemradio" aria-checked="${n === size}" data-fmt="size" data-v="${n}">${n}</button>`,
-      ).join('')}</div>`;
+    ).join('')}</div>`;
+  },
+  sizes: here => {
+    const now = sizeNow(here);
+    return `<div class="fp-list fp-sizes" role="group" aria-label="Text size">${SIZE_MENU.map(
+      ([n]) =>
+        `<button type="button" role="menuitemradio" aria-checked="${n === now}" data-fmt="size" data-v="${n}"><span>${n}</span>${FMT_ICON.check}</button>`,
+    ).join('')}</div>`;
   },
   colour: here =>
     `<p class="fp-h">Text</p>${swatches('color', COLOURS, 'Default', here('color'))}<p class="fp-h">Highlight</p>${swatches('hilite', HILITES, 'None', here('background-color'))}`,
@@ -5798,7 +5808,7 @@ function richText(ed) {
   for (const im of c.querySelectorAll('img'))
     im.replaceWith(`[image${im.alt ? `: ${im.alt}` : ''}]`);
   for (const a of c.querySelectorAll('a[href]'))
-    if (a.textContent.trim() !== a.getAttribute('href')) a.append(` (${a.getAttribute('href')})`);
+    if (!says(a.textContent, a.getAttribute('href'))) a.append(` (${a.getAttribute('href')})`);
   const box = Object.assign(document.createElement('div'), {
     style: 'position:fixed;left:-9999px;top:0;white-space:pre-wrap',
   });
@@ -5855,7 +5865,13 @@ const picOf = (c, src) => {
 const richOf = ed => {
   const c = S.compose;
   const h = safeRich(ed.innerHTML, src => (picOf(c, src) ? `cid:${picOf(c, src)}` : null));
-  return richUsed(h) ? h : null;
+  if (!richUsed(h)) return null;
+  const t = document.createElement('template');
+  t.innerHTML = h;
+  linkNodes(t.content, undefined, true);
+  for (const a of t.content.querySelectorAll('a'))
+    for (const k of ['target', 'rel', 'title']) a.removeAttribute(k);
+  return t.innerHTML;
 };
 function richShow(c) {
   c.picUrl ||= {};
@@ -6098,12 +6114,16 @@ function richEditor(c) {
         new RegExp(`(?:^|; )${prop}: ([^;]+)`),
       );
       if (m) return m[1];
+      if (prop === 'font-size' && n.tagName === 'FONT' && n.hasAttribute('size'))
+        return fontSizeAttr(n.getAttribute('size'));
     }
     return null;
   };
   const pressed = () => {
     for (const b of bar.querySelectorAll('[data-fmt][data-state]'))
       b.setAttribute('aria-pressed', String(!!document.queryCommandState(b.dataset.state)));
+    const z = bar.querySelector('.fm-size span');
+    if (z) z.textContent = sizeNow(here);
   };
   const onSel = () => {
     if (!ed.isConnected) return document.removeEventListener('selectionchange', onSel);
@@ -6188,8 +6208,10 @@ function richEditor(c) {
     else if (f === 'color') exec('foreColor', v || BLANK.color, true);
     else if (f === 'hilite') exec('hiliteColor', v || BLANK.hilite, true);
     else if (f === 'font') exec('fontName', FONTS.find(x => x[0] === v)?.[1] || BLANK.font, true);
-    else if (f === 'size') exec('fontSize', SIZE_STEP[v] || SIZE_STEP.Normal, true);
-    else if (f === 'align') exec(`justify${v}`, null, true);
+    else if (f === 'size') {
+      exec('fontSize', SIZE_STEP[v] || SIZE_STEP[NORMAL], true);
+      bar.querySelector('.fm-size span').textContent = v;
+    } else if (f === 'align') exec(`justify${v}`, null, true);
     else if (f === 'emo') exec('insertText', v);
     else if (f === 'clear') {
       exec('removeFormat');
@@ -10389,9 +10411,9 @@ function drawSettings(key) {
             ? `<dialog class="sdlg" id="deldlg" aria-labelledby="delh"><form id="delf" novalidate>
           <h2 id="delh">Delete your account?</h2>
           <ul class="what">
-            <li><span>Your mail</span><span>Erased</span></li>
+            <li><span>Your mail</span><span>Deleted</span></li>
             <li><span>${esc(S.me.address)}${S.me.alias_count ? ` and ${S.me.alias_count} ${S.me.alias_count === 1 ? 'alias' : 'aliases'}` : ''}</span><span>Retired for good</span></li>
-            <li><span>Your keys</span><span>Erased</span></li>
+            <li><span>Your keys</span><span>Deleted</span></li>
             ${apps?.length ? `<li><span>${apps.length === 1 ? 'Your app password' : `${apps.length} app passwords`}</span><span>Revoked</span></li>` : ''}
           </ul>
           <p class="t">This can't be undone.</p>
