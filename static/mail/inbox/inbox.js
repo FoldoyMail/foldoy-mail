@@ -944,7 +944,7 @@ function lockedPane() {
     ${censQ}
     <p class="lockmore"><button class="linkbtn" type="button" data-act="logout">${T ? T.out : 'Log out'}</button><a href="mailto:support@foldoy.com">support@foldoy.com</a><button class="linkbtn" type="button" id="lockdel">Delete account</button></p>
     <form class="lockdelf" id="lockdelf" hidden novalidate>
-      <p>Your address, mail and keys are erased for good.</p>
+      <p>Your mail and keys are deleted, and your address is retired. Backups hold them for up to 30 days more.</p>
       <label class="label" for="lockdelpw">Your login password</label><div class="field"><input id="lockdelpw" type="password" autocomplete="current-password"></div>
       ${S.me.two_factor ? '<label class="label" for="lockdeltfa">Two-factor code</label><div class="field"><input id="lockdeltfa" inputmode="numeric" autocomplete="one-time-code" maxlength="40"></div>' : ''}
       <p class="say bad" id="lockdelerr" aria-live="assertive"></p>
@@ -10383,7 +10383,7 @@ function drawSettings(key) {
         'h-del',
         'Log out or delete your account',
         `${ul(`${row('This device', '', '<button class="pill line sm" type="button" data-act="logout">Log out</button>', esc(mySess?.device || ''))}
-        ${row('Delete account', '', btn('del', 'Delete account', 'danger'), 'Your mail, address, aliases and keys are erased for good.')}`)}
+        ${row('Delete account', '', btn('del', 'Delete account', 'danger'), 'Your mail and keys are deleted, and your address and aliases are retired. Backups hold them for up to 30 days more.')}`)}
         ${
           setMode === 'del'
             ? `<dialog class="sdlg" id="deldlg" aria-labelledby="delh"><form id="delf" novalidate>
