@@ -7824,7 +7824,7 @@ addEventListener('beforeunload', e => {
   const c = S.compose,
     unsaved = c && !c.sent && c.dirty;
   if (unsaved) saveDraft(true);
-  if (S.outbox || unsaved) {
+  if (S.outbox || unsaved || fileCopying()) {
     e.preventDefault();
     e.returnValue = '';
   }
@@ -9045,6 +9045,43 @@ let freshCodes = null,
 let appKeyPass = null;
 let impWho = 'gmail',
   impTimer = 0;
+let fimp = null;
+const fileCopying = () => fimp?.state?.status === 'running';
+async function pickImport(files) {
+  const mine = (fimp = { note: 'Reading the files' });
+  drawSettings('import');
+  try {
+    mine.lib = await import('../shared/mailfiles.js');
+    mine.found = await mine.lib.scan(files);
+    mine.note = '';
+  } catch {
+    mine.note = 'The files could not be read. Try again.';
+  }
+  if (fimp === mine && onSec('import')) drawSettings('import');
+}
+async function runImport() {
+  const mine = fimp;
+  mine.state = { status: 'running' };
+  let at = 0;
+  const show = () => {
+    if (Date.now() - at < 700 && mine.state.status === 'running') return;
+    at = Date.now();
+    redrawQuiet('import');
+  };
+  const box = S.me.address,
+    to = {
+      importIds: api.importIds,
+      importFiles: m => api.importFiles(m, box),
+      importDone: () => api.importDone(box),
+    };
+  const p = mine.lib.run(mine.found, mine.state, to, show);
+  drawSettings('import');
+  await p;
+  mine.found = null;
+  redrawQuiet('import');
+  if (!onSec('import'))
+    toast(mine.state.status === 'done' ? 'Your mail is imported' : 'The import stopped');
+}
 const SWITCH_ITEMS = [
   ['bank', 'Bank and payment apps'],
   ['shops', 'Online shops'],
@@ -9090,7 +9127,7 @@ function redrawQuiet(sec) {
     sel = getSelection();
   if (
     pane.contains(a?.closest('input, textarea, select') || null) ||
-    $('[aria-busy="true"], [aria-expanded="true"]', pane) ||
+    $('[aria-busy="true"], button[aria-expanded="true"]', pane) ||
     document.querySelector('dialog[open]') ||
     (!sel.isCollapsed && pane.contains(sel.anchorNode))
   ) {
@@ -10092,9 +10129,61 @@ function drawSettings(key) {
   const part = ['import', 'switch', 'export'].includes(S.setKey) ? S.setKey : '';
   const opener = (k, id, t, v, sub) =>
     `<li class="r lk"><a href="#/settings/${part === k ? 'move' : k}" aria-expanded="${part === k}"><div class="t"><b id="${id}" tabindex="-1">${t}</b>${sub ? `<p>${sub}</p>` : ''}</div><div class="v">${v ? `<span class="x">${v}</span>` : ''}${chev}</div></a></li>`;
+  const fst = fimp?.state,
+    fword =
+      fst &&
+      {
+        running: fst.cancel ? 'Cancelling' : fst.wait ? 'Waiting' : 'Copying',
+        done: 'Done',
+        cancelled: 'Cancelled',
+        failed: 'Stopped',
+        full: 'Stopped: mailbox full',
+      }[fst.status];
+  const fileRows = () => {
+    const on = fst.status === 'running',
+      lost = (fst.failed || 0) + (fst.big || 0);
+    return ul(`
+          ${row(on ? 'Copying now' : 'Last import', `<b class="${['failed', 'full'].includes(fst.status) ? 'warn' : ''}">${fword}</b>`, on && !fst.cancel ? btn('fimp-cancel', 'Cancel') : '', on ? 'Keep this tab open until it is done.' : '')}
+          ${fst.status === 'full' ? `<li class="r note">${wall('storage', fst.error || 'Your mailbox is full.', again)}</li>` : ''}
+          ${fst.status === 'failed' ? `<li class="r note"><p>${esc(fst.error || 'Something went wrong.')} Mail that is already here is skipped when you start again.</p></li>` : ''}
+          ${on ? `<li class="r cols"><div class="ln"><b>Read so far</b><span class="x">${size(fst.done || 0)} of ${size(fst.bytes || 0)}</span></div><span class="bar"><i data-w="${Math.max(0.6, Math.min(100, ((fst.done || 0) / (fst.bytes || 1)) * 100))}"></i></span></li>` : ''}
+          ${row('Messages copied', num(fst.copied))}
+          ${row('Messages skipped', num(fst.skipped), '', 'Already in this mailbox, or twice in the files')}
+          ${lost ? row('Not copied', num(lost), '', 'Too large, or they could not be read or stored') : ''}`);
+  };
+  const fileForm = () => {
+    const f = fimp?.found,
+      left = f?.left,
+      some = (n, a, b) => `${num(n)} ${n === 1 ? a : b}`,
+      eml = f ? f.parts.filter(x => x.kind === 'eml').length : 0,
+      mb = f ? f.parts.length - eml : 0,
+      what = [eml && some(eml, 'message', 'messages'), mb && some(mb, '.mbox file', '.mbox files')]
+        .filter(Boolean)
+        .join(' and ');
+    return `<form class="sf on" id="fimpf" novalidate>
+          <p class="t">${S.me.any_app?.on ? 'Your mail is stored readable while Any mail app is on, and so is what you import.' : 'This browser reads and encrypts the mail before it goes to foldoy.'}</p>
+          <ul class="howto bul">
+            <li><b>Proton</b> Save your mail with the Proton Mail Export Tool and choose the folder it made.</li>
+            <li><b>Tuta</b> Export your mail in the Tuta desktop app and choose the TutaExport folder.</li>
+            <li><b>Thunderbird, Apple Mail and Google Takeout</b> Choose the .mbox files.</li>
+          </ul>
+          <input type="file" id="fimpd" class="cfile" webkitdirectory multiple aria-label="Choose a folder" tabindex="-1">
+          <input type="file" id="fimpn" class="cfile" multiple aria-label="Choose files" tabindex="-1">
+          <div class="acts"><button class="pill line md" type="button" data-set="fimp-dir">Choose a folder</button><button class="pill line md" type="button" data-set="fimp-files">Choose files</button></div>
+          <div aria-live="polite">
+          ${fimp?.note ? `<p class="t">${esc(fimp.note)}</p>` : ''}
+          ${f ? `<p class="t"><b>${what ? `Found ${what}, ${size(f.bytes)}.` : 'No mail was found there.'}</b></p>` : ''}
+          ${left?.zip ? `<p class="t">Unpack the ${left.zip === 1 ? 'archive' : 'archives'} first, then choose the folder.</p>` : ''}
+          ${left?.msg ? `<p class="t">${some(left.msg, 'Outlook .msg file', 'Outlook .msg files')} can't be read here.</p>` : ''}
+          ${left?.proton ? `<p class="t">Proton could not decrypt ${some(left.proton, 'message', 'messages')}, so ${left.proton === 1 ? 'it is' : 'they are'} not in the export.</p>` : ''}
+          </div>
+          ${what ? '<div class="acts"><button class="pill light md" type="submit">Start import</button></div>' : ''}
+        </form>`;
+  };
   const importPart = () => `
+      ${fst ? fileRows() : ''}
       ${
-        job
+        job && !(fst && impWho === 'files')
           ? ul(`
           ${row(
             running ? 'Copying now' : 'Last import',
@@ -10110,12 +10199,16 @@ function drawSettings(key) {
           : ''
       }
       ${
-        running
+        running || fst?.status === 'running'
           ? ''
           : `${ul(`<li class="r"><div class="t"><b id="h-impfrom">Import from</b></div><div class="v"><div class="seg" role="radiogroup" aria-labelledby="h-impfrom">
           <button type="button" role="radio" aria-checked="${gm}" data-set="imp-gmail">Gmail</button>
-          <button type="button" role="radio" aria-checked="${!gm}" data-set="imp-other">Another provider</button></div></div></li>`)}
-        <form class="sf${gm ? ' on' : ''}" id="impf" novalidate>
+          <button type="button" role="radio" aria-checked="${impWho === 'other'}" data-set="imp-other">Other</button>
+          <button type="button" role="radio" aria-checked="${impWho === 'files'}" data-set="imp-files">Files</button></div></div></li>`)}
+        ${
+          impWho === 'files'
+            ? fileForm()
+            : `<form class="sf${gm ? ' on' : ''}" id="impf" novalidate>
           ${
             gm
               ? `<div class="step"><span class="n" aria-hidden="true">1</span><div><h4 role="heading" aria-level="3">Turn on 2-Step Verification</h4>
@@ -10137,6 +10230,7 @@ function drawSettings(key) {
             <div class="acts"><button class="pill ${job?.status === 'full' ? 'line' : 'light'} md" type="submit">Start import</button></div>`
           }
         </form>`
+        }`
       }`;
   const switchPart = () => `<div class="sf on swg">
           <div class="step"><span class="n" aria-hidden="true">1</span><div><h4 role="heading" aria-level="3">Import your old mail</h4>
@@ -10792,7 +10886,7 @@ function drawSettings(key) {
         'h-move',
         'Import and export',
         [
-          `${ul(opener('import', 'h-impm', 'Import mail', job ? impStatus : '', 'Mail already here is skipped.'))}${part === 'import' ? importPart() : ''}`,
+          `${ul(opener('import', 'h-impm', 'Import mail', fword || (job ? impStatus : ''), 'Mail already here is skipped.'))}${part === 'import' ? importPart() : ''}`,
           `${ul(opener('switch', 'h-sw', 'Switch from Gmail', S.swDone?.length ? `${S.swDone.length} of ${SWITCH_ITEMS.length} done` : ''))}${part === 'switch' ? switchPart() : ''}`,
           `${ul(opener('export', 'h-exp', 'Export mail', xjob ? xStatus : '', 'One .zip file with an .mbox file for each folder.'))}${part === 'export' ? exportPart() : ''}`,
         ],
@@ -11043,6 +11137,14 @@ function drawSettings(key) {
         b.removeAttribute('aria-busy');
         b.textContent = 'Start import';
       }
+    });
+  if ($('#fimpf'))
+    onSubmit($('#fimpf'), async () => {
+      if (!fileCopying() && fimp?.found?.parts.length) runImport();
+    });
+  for (const id of ['#fimpd', '#fimpn'])
+    $(id)?.addEventListener('change', e => {
+      if (e.target.files.length) pickImport([...e.target.files]);
     });
   $$('.swl input[data-sw]').forEach(c =>
     c.addEventListener('change', async () => {
@@ -11791,7 +11893,13 @@ document.addEventListener('click', async e => {
     return showSettings();
   }
   if (t.dataset.set !== undefined) {
-    if (t.dataset.set === 'imp-gmail' || t.dataset.set === 'imp-other') {
+    if (t.dataset.set === 'fimp-dir') return $('#fimpd').click();
+    if (t.dataset.set === 'fimp-files') return $('#fimpn').click();
+    if (t.dataset.set === 'fimp-cancel') {
+      fimp.state.cancel = true;
+      return drawSettings('import');
+    }
+    if (['imp-gmail', 'imp-other', 'imp-files'].includes(t.dataset.set)) {
       if (impWho !== t.dataset.set.slice(4)) {
         for (const f of $$('#impf input', pane)) f.value = '';
         if ($('#imperr')) $('#imperr').textContent = '';

@@ -799,6 +799,7 @@ export async function decrypt(armored, signerKey) {
       message: await o.readMessage({ armoredMessage: armored }),
       decryptionKeys: keys,
       verificationKeys,
+      format: 'binary',
     }));
   } catch {
     throw new Error('nokey');
@@ -895,6 +896,18 @@ export async function sealOnArrival(parts, public_key) {
   return o.encrypt({
     message: await o.createMessage({ text: toMime(parts) }),
     encryptionKeys: await o.readKey({ armoredKey: public_key }),
+  });
+}
+
+export async function sealBytes(bytes) {
+  if (opening) await opening;
+  const o = await load(),
+    self = acct();
+  if (!self) throw new Error('Your key is not open in this browser. Sign in again.');
+  return o.encrypt({
+    message: await o.createMessage({ binary: bytes }),
+    encryptionKeys: self.toPublic(),
+    config: { preferredCompressionAlgorithm: o.enums.compression.zlib },
   });
 }
 
@@ -1060,8 +1073,33 @@ const joinHtml = bs =>
   bs.length === 1 ? bs[0].html : bs.map(b => b.html ?? asHtml(b.text || '')).join('\n');
 export const MIME_DEPTH = 12;
 export const MIME_PARTS = 500;
+const wide = b => {
+  let s = '';
+  for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768));
+  return s;
+};
+const utf8 = b => {
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(b);
+  } catch {
+    return null;
+  }
+};
 export function mime(raw) {
+  let eight = false;
+  if (raw instanceof Uint8Array) {
+    const s = utf8(raw);
+    eight = s === null;
+    raw = eight ? wide(raw) : s;
+  }
   if (typeof raw !== 'string') raw = raw == null ? '' : String(raw);
+  const own = (s, charset) => {
+    if (!eight) return s;
+    const b = latin(s);
+    if (charset && !/^(us-)?ascii$|^utf-?8$/i.test(charset)) return textOf(b, charset);
+    return utf8(b) ?? textOf(b, 'windows-1252');
+  };
+  const bytesOf = s => (eight ? latin(s) : enc(s));
   const out = { text: null, html: null, subject: null, files: [], bcc: null };
   let parts = 0,
     over = false;
@@ -1073,7 +1111,7 @@ export function mime(raw) {
       return;
     }
     const cut = part.search(/\r?\n\r?\n/);
-    const head = cut < 0 ? part : part.slice(0, cut),
+    const head = own(cut < 0 ? part : part.slice(0, cut)),
       body = cut < 0 ? '' : part.slice(cut).replace(/^\r?\n\r?\n/, '');
     const h = head.replace(/\r?\n[ \t]+/g, ' ');
     if (top || (out.subject === null && /\bprotected-headers=/i.test(h))) {
@@ -1138,7 +1176,7 @@ export function mime(raw) {
       (fname && (sink.length > 0 || !words) && !alt)
     ) {
       const packed = te === 'base64' ? body.replace(/\s+/g, '') : null,
-        plain = () => (te === 'quoted-printable' ? unqp(body) : enc(body));
+        plain = () => (te === 'quoted-printable' ? unqp(body) : bytesOf(body));
       out.files.push({
         name: fname || `attachment${EXT[type] || ''}`,
         type,
@@ -1147,12 +1185,14 @@ export function mime(raw) {
           ? Math.floor((packed.length * 3) / 4) - (packed.match(/=+$/) || [''])[0].length
           : te === 'quoted-printable'
             ? body.replace(/=\r?\n/g, '').replace(/=[0-9A-F]{2}/gi, '.').length
-            : enc(body).length,
+            : eight
+              ? body.length
+              : enc(body).length,
         bytes: () => (packed ? unb64(packed) : plain()),
       });
       return;
     }
-    let txt = body;
+    let txt = te === 'base64' || te === 'quoted-printable' ? body : own(body, charset);
     if (te === 'base64') {
       try {
         txt = textOf(unb64(body.replace(/\s+/g, '')), charset);
@@ -1164,7 +1204,7 @@ export function mime(raw) {
     if (type === 'text/html') sink.push({ text: null, html: txt });
   };
   if (!/^[\w-]+:/m.test(raw.split(/\r?\n\r?\n/)[0] || ''))
-    return { text: raw, html: null, subject: null, files: [] };
+    return { text: own(raw), html: null, subject: null, files: [] };
   try {
     walk(raw, true);
   } catch {
@@ -1175,7 +1215,7 @@ export function mime(raw) {
   out.html = said.some(b => b.html !== null) ? joinHtml(said) : null;
   if (over)
     return {
-      text: raw.slice(0, 200000),
+      text: own(raw.slice(0, 200000)),
       html: null,
       subject: out.subject,
       files: [],
