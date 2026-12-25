@@ -83,7 +83,7 @@
         <p class="say bad" id="err" aria-live="assertive"></p>
       </div>
       {% if invited_share %}<p class="termsline" id="invitenote"{% if mode != "signup" %} hidden{% endif %}>You are signing up through an invite link. The person who invited you gets {{ invited_share }}% of what you pay for a plan{% if invite_terms.span %} in your {{ invite_terms.span }}{% endif %}, and sees those amounts. They never see your mail.</p>{% endif %}
-      {% if hold_note %}<p class="termsline" id="holdnote"{% if mode != "signup" %} hidden{% endif %}>{% if hold_note == "repeat" %}Another account was made from this connection recently. A new one opens when you verify an email address at a big provider (at once), explain in one sentence (usually within minutes) or pay ${{ hold_open }}.{% else %}Over a VPN or Tor, a new account opens when you verify an email address at a big provider (at once), explain in one sentence (usually within minutes) or pay ${{ hold_open }}.{% endif %}</p>{% endif %}
+      {% if hold_note %}<p class="termsline" id="holdnote"{% if mode != "signup" %} hidden{% endif %}>{% if hold_note == "repeat" %}Another account was made from this connection recently. A new one opens when you verify an email address at a big provider (at once, one account every 30 days), explain in one sentence {% if paddle_on %}(usually within minutes), or pay for a plan by card or ${{ hold_open }} in crypto.{% else %}(usually within minutes) or pay ${{ hold_open }} in crypto.{% endif %}{% else %}Over a VPN or Tor, a new account opens when you verify an email address at a big provider (at once), explain in one sentence {% if paddle_on %}(usually within minutes), or pay for a plan by card or ${{ hold_open }} in crypto.{% else %}(usually within minutes) or pay ${{ hold_open }} in crypto.{% endif %}{% endif %}</p>{% endif %}
       <p class="termsline" id="terms"{% if mode != "signup" %} hidden{% endif %}>By creating an account you accept the <a href="/terms/">terms</a> and <a href="/privacy/">privacy policy</a>.</p>
       <div class="acts"><button class="pill light" type="submit" id="go">{% if mode == "signup" %}Create account{% else %}Log in{% endif %}</button></div>
       <div class="links" id="forgotl"{% if mode == "signup" %} hidden{% endif %}><a href="#recover">Forgot password?</a></div>
@@ -187,7 +187,7 @@
 
     <form class="step" id="k1" novalidate hidden>
       <h1 class="hl" tabindex="-1">Reset with your recovery code</h1>
-      <p class="lead">While privacy+ is on, the code changes your password only; your mail opens with your privacy+ key.</p>
+      <p class="lead">Sets a new password and keeps all your mail. With privacy+ on, your mail still opens with your privacy+ key.</p>
       <div class="fields">
         <label class="label" for="kaddr">Address</label>
         <div class="field"><input id="kaddr" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="you@foldoy.com"></div>

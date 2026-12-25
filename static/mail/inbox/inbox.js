@@ -596,7 +596,7 @@ function bannedPane(e) {
     <svg class="lockmark" viewBox="0 0 100 100" aria-label="foldoy"><path d="M14 47.75H76A31 31 0 0 0 14 47.75Z"/><path d="M24 52.25H86A31 31 0 0 1 24 52.25Z"/></svg>
     <h2>This account is locked.</h2>
     <p><b>${esc(S.me.address)}</b></p>
-    <p><a href="mailto:support@foldoy.com">support@foldoy.com</a></p>
+    <p>Write to <a href="mailto:support@foldoy.com">support@foldoy.com</a>.</p>
     <div class="acts"><button class="pill ghost md" type="button" data-act="logout">Log out</button></div>
   </div></div>`;
 }
@@ -1125,8 +1125,18 @@ async function checkNewOnce() {
   const was = S.folders.find(x => x.role === 'inbox') || {},
     now = f.find(x => x.role === 'inbox') || {};
   const show = () => {
+    const same = JSON.stringify(f) === JSON.stringify(S.folders);
     S.folders = f;
-    renderRail();
+    if (!same) {
+      const at = document.activeElement
+        ?.closest?.('.rail a[href], #folders a[href], #nav2 a[href]')
+        ?.getAttribute('href');
+      renderRail();
+      if (at)
+        document
+          .querySelector(`#folders a[href="${CSS.escape(at)}"], #nav2 a[href="${CSS.escape(at)}"]`)
+          ?.focus({ preventScroll: true });
+    }
     idx.folders(f);
   };
   if (!(now.total > (was.total ?? now.total) || now.unread > (was.unread ?? now.unread)))
@@ -1547,7 +1557,7 @@ function renderRail() {
               (f.id === 'inbox' && (h === '' || h === '#/')) ||
               (h.startsWith('#/compose') && !phone() && f.id === S.folder));
           const kids = !f.role && parents.has(f.id);
-          const a = `<a href="#/f/${f.id}" class="${pend ? 'off' : ''}${d > 1 ? ' sub' : ''}${kids ? ' kids' : ''}"${d > 1 ? ` style="--d:${d - 1}"` : ''} ${cur ? 'aria-current="page"' : ''}>${icon(FOLDER_ICON[f.role] || 'folder')}<span>${esc(f.name)}</span>${n ? `<span class="n ${!COUNTED.includes(f.role) ? 'unread' : ''}">${n}</span>` : ''}</a>`;
+          const a = `<a href="#/f/${f.id}" title="${esc(f.name)}" class="${pend ? 'off' : ''}${d > 1 ? ' sub' : ''}${kids ? ' kids' : ''}"${d > 1 ? ` style="--d:${d - 1}"` : ''} ${cur ? 'aria-current="page"' : ''}>${icon(FOLDER_ICON[f.role] || 'folder')}<span>${esc(f.name)}</span>${n ? `<span class="n ${!COUNTED.includes(f.role) ? 'unread' : ''}">${n}</span>` : ''}</a>`;
           const row =
             cur && !pend
               ? `<div class="navcur">${a}<button class="iconbtn railrf" type="button" data-act="refresh" title="Check for new mail" aria-label="Check for new mail"${S.refreshing ? ' aria-busy="true"' : ''}>${icon('refresh')}</button></div>`
@@ -1585,9 +1595,9 @@ ${
     <a class="two" href="#/settings/invite" ${h.startsWith('#/settings/invite') ? 'aria-current="page"' : ''}>${icon('gift')}<span class="two-t">Invite rewards<small>${esc(S.me.invite.share)}% of what friends pay</small></span></a>`
     : ''
 }
-    <a href="#/aliases" ${h.startsWith('#/aliases') ? 'aria-current="page"' : ''}>${icon('at')}<span>Aliases</span><span class="n">${ofLim(S.me.alias_count, S.me.alias_limit, 'aliases')}</span></a>
-    ${S.me.write_page ? `<a href="#/page" ${h.startsWith('#/page') ? 'aria-current="page"' : ''}>${icon('page')}<span>Your page</span></a>` : ''}
-    <a href="#/settings" ${h.startsWith('#/settings') && !h.startsWith('#/settings/invite') ? 'aria-current="page"' : ''}>${icon('gear')}<span>Settings</span></a>`;
+    <a title="Aliases" href="#/aliases" ${h.startsWith('#/aliases') ? 'aria-current="page"' : ''}>${icon('at')}<span>Aliases</span><span class="n">${ofLim(S.me.alias_count, S.me.alias_limit, 'aliases')}</span></a>
+    ${S.me.write_page ? `<a title="Your page" href="#/page" ${h.startsWith('#/page') ? 'aria-current="page"' : ''}>${icon('page')}<span>Your page</span></a>` : ''}
+    <a title="Settings" href="#/settings" ${h.startsWith('#/settings') && !h.startsWith('#/settings/invite') ? 'aria-current="page"' : ''}>${icon('gear')}<span>Settings</span></a>`;
   }
   const dm = document.querySelector('.demo-mark');
   if (dm) document.body.append(dm);
@@ -1770,7 +1780,7 @@ async function route() {
     h[0] === 'f' && (h[1] || 'inbox') !== S.folder && !!list.querySelector('.rows[data-k]');
   if (h[0] !== 'compose' && S.compose && !S.compose.sent && !(await saveDraft(true))) {
     toast(
-      `The draft couldn't be saved: ${S.compose.saveErr.replace(/\.+$/, '')}. It is still open.`,
+      `The draft couldn't be saved: ${S.compose.saveErr.replace(/\.+$/, '')}. It is still open. Discard it to leave.`,
     );
     history.replaceState(null, '', '#/compose');
     return showCompose();
@@ -2562,7 +2572,7 @@ async function typed(v) {
   if (rows) rows.dataset.k = S.key;
   search(v, S.searchGen);
 }
-const unused = () => !S.folders.some(f => f.total);
+const unused = () => !S.folders.some(f => f.total && f.role !== 'sent' && f.role !== 'drafts');
 function rowsInner() {
   const searching = S.q && S.searching?.q === S.q ? S.searching : null;
   const building = !searching && S.q && idx.running && !idx.complete() && idx.state?.listed;
@@ -2798,7 +2808,8 @@ function rowsHtml(items, base) {
 }
 function rowHtml(m, base) {
   {
-    const out = S.folder === 'sent' || S.folder === 'drafts' || S.folder === 'scheduled';
+    const own = ['sent', 'drafts', 'scheduled'];
+    const out = own.includes(S.folder) || own.includes(m.folder);
     const n = m.group?.length || 1;
     const who = n > 1 ? threadNames(m) : out ? `To ${m.to.map(nameOf).join(', ')}` : nameOf(m.from);
     const wait = m.encrypted && !m.opened && !m.locked && !m.subject;
@@ -4960,8 +4971,17 @@ function pagePop() {
 }
 const twoLines = c => c.replace(/^((?:.{4}-){3}.{4})-/, '$1\n');
 
+let pendTimer = 0;
 function showPending() {
   setView('pending', 'pane');
+  clearInterval(pendTimer);
+  if (S.me.waiting_for !== 'plan')
+    pendTimer = setInterval(async () => {
+      if (app.dataset.view !== 'pending') return clearInterval(pendTimer);
+      if (document.hidden) return;
+      const me = await api.session().catch(() => null);
+      if (me?.mailbox === 'active') location.reload();
+    }, 20000);
   pane.innerHTML = `
     <div class="lh pend-h"><button class="menu-btn" type="button" data-act="rail" aria-label="Folders and settings">${icon('menu')}</button><span class="word pend-w">foldoy</span></div>
     <div class="u-fill72 blank"><div class="state">
@@ -5017,7 +5037,7 @@ async function openCompose(c, back) {
       kept = await saveDraft(true);
     if (!kept) {
       toast(
-        `The draft couldn't be saved: ${(old.saveErr || '').replace(/\.+$/, '')}. It is still open.`,
+        `The draft couldn't be saved: ${(old.saveErr || '').replace(/\.+$/, '')}. It is still open. Discard it to leave.`,
         { label: 'Try again', run: () => openCompose(c, back) },
         12000,
       );
@@ -5291,7 +5311,7 @@ async function showCompose() {
         <div class="cfoot">
           <button class="pill light md" type="submit" id="csend" title="Send (Ctrl+Enter)" ${cantSend() ? 'disabled' : ''}>Send</button>
           <button class="pill soft md" type="button" data-act="later" title="Send later" aria-haspopup="menu" ${cantSend() ? 'disabled' : ''}>${icon('clock')}<span class="desk">Send later</span></button>
-          <label class="u-ptr pill soft md" title="Attach">${icon('clip')}<span class="desk">Attach</span><input type="file" id="cfile" multiple hidden></label>
+          <label class="u-ptr pill soft md" title="Attach">${icon('clip')}<span class="desk">Attach</span><input type="file" id="cfile" class="cfile" multiple aria-label="Attach"></label>
           <span class="st" id="cst" aria-live="polite"></span>
           <span class="sp"></span>
           ${c.quote ? '<button class="pill soft md" type="button" data-act="quote" title="Add the message you are answering, quoted">Quote</button>' : ''}
@@ -5389,6 +5409,10 @@ async function showCompose() {
     filesChanged(c);
   });
   richEditor(c);
+  for (const id of ['#cto', '#ccc', '#cbcc'])
+    $(id)?.addEventListener('input', () => {
+      if (/^Add someone/.test($('#cerr').textContent)) $('#cerr').textContent = '';
+    });
   const first =
     c.mode === 'reply' || c.mode === 'replyall' || (c.mode === 'forward' && c.to)
       ? $('#ced')
@@ -5636,7 +5660,7 @@ const EMOJI = `😀 grinning smile happy
   .map(l => [l.slice(0, l.indexOf(' ')), l.slice(l.indexOf(' ') + 1)]);
 
 const FMT_BAR = [
-  '<button type="button" tabindex="-1" data-fmt="bold" data-state="bold" aria-pressed="false" aria-label="Bold (Ctrl B)" title="Bold"><b>B</b></button>',
+  '<button type="button" tabindex="0" data-fmt="bold" data-state="bold" aria-pressed="false" aria-label="Bold (Ctrl B)" title="Bold"><b>B</b></button>',
   '<button type="button" tabindex="-1" data-fmt="italic" data-state="italic" aria-pressed="false" aria-label="Italic (Ctrl I)" title="Italic"><i>I</i></button>',
   '<button type="button" tabindex="-1" data-fmt="underline" data-state="underline" aria-pressed="false" aria-label="Underline (Ctrl U)" title="Underline"><u>U</u></button>',
   '<button type="button" tabindex="-1" data-fmt="aa" class="fm-aa" aria-haspopup="menu" aria-expanded="false" aria-label="Font" title="Font">Aa</button>',
@@ -6194,6 +6218,27 @@ function richEditor(c) {
     if (f === 'link') return link();
     saved = null;
     run(f);
+  });
+  bar?.addEventListener('keydown', e => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key],
+      all = [...bar.querySelectorAll(':scope > button')].filter(b => b.offsetWidth),
+      at = all.indexOf(document.activeElement);
+    if (!step || at < 0) return;
+    e.preventDefault();
+    all[at].tabIndex = -1;
+    const next = all[(at + step + all.length) % all.length];
+    next.tabIndex = 0;
+    next.focus();
+  });
+  const fresh =
+    !c.ref && !c.resumed && !c.draftId && /^\n/.test(c.text || '') ? ed.innerHTML : null;
+  ed.addEventListener('click', () => {
+    if (fresh === null || ed.innerHTML !== fresh || !getSelection().isCollapsed) return;
+    const r = document.createRange();
+    r.setStart(ed, 0);
+    r.collapse(true);
+    getSelection().removeAllRanges();
+    getSelection().addRange(r);
   });
   bar?.addEventListener('mousedown', e => {
     if (e.target.closest('[data-fmt]') && !e.target.closest('.linkpop')) e.preventDefault();
@@ -7790,7 +7835,9 @@ async function closeCompose(discard) {
   if (!discard && c && !c.sent && (c.dirty || c.draftId)) {
     clearTimeout(c.t);
     if (!(await saveDraft(true))) {
-      toast(`The draft couldn't be saved: ${c.saveErr.replace(/\.+$/, '')}. It is still open.`);
+      toast(
+        `The draft couldn't be saved: ${c.saveErr.replace(/\.+$/, '')}. It is still open. Discard it to leave.`,
+      );
       return;
     }
     if (S.compose !== c) return;
@@ -8601,7 +8648,7 @@ function aliasSub() {
     lifts('aliases', () => {
       if ($('#alsub')) $('#alsub').innerHTML = aliasSub();
     });
-  return `<b>${used}</b>${unl(lim, 'aliases') ? '' : ` of ${lim}`} on ${planName()}${S.me.plan === 'free' ? '. They receive mail only and stay yours: turn one off, not delete.' : ''}${more ? ` <a class="more" href="${PLANS_URL}">See plans</a>` : ''}`;
+  return `<b>${used}</b>${unl(lim, 'aliases') ? '' : ` of ${lim}`} on ${planName()}${S.me.plan === 'free' ? '. They receive mail only. You can kill one and revive it later, but not delete it.' : ''}${more ? ` <a class="more" href="${PLANS_URL}">See plans</a>` : ''}`;
 }
 function drawAliases(id) {
   setView('aliases', id ? 'pane' : 'list');
@@ -9551,10 +9598,10 @@ function drawSettings(key) {
         ${
           setMode === 'tf-on' && setup && !setup.error
             ? `<form class="sf on" id="tff" novalidate>
-          <div class="step"><span class="n" aria-hidden="true">1</span><div><h4>Scan the code</h4><p class="t">Open your authenticator app and scan this, or type the key.</p>
+          <div class="step"><span class="n" aria-hidden="true">1</span><div><h4 role="heading" aria-level="3">Scan the code</h4><p class="t">Open your authenticator app and scan this, or type the key.</p>
             <div class="qr"><img alt="QR code for your authenticator app" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(setup.qr_svg)}">
               <div><p class="t">Key</p><p class="secret">${esc(setup.secret)}</p><button class="pill line sm u-mt8" type="button" data-copy="${esc(setup.secret.replace(/ /g, ''))}">Copy key</button></div></div></div></div>
-          <div class="step"><span class="n" aria-hidden="true">2</span><div><h4><label for="tfc">Enter the code from the app</label></h4>
+          <div class="step"><span class="n" aria-hidden="true">2</span><div><h4 role="heading" aria-level="3"><label for="tfc">Enter the code from the app</label></h4>
             <div class="field code6"><input id="tfc" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div>
             ${err('tferr')}
             ${acts('Turn on')}</div></div>
@@ -9972,12 +10019,12 @@ function drawSettings(key) {
       return `<div class="sf on dnsbox">
           ${
             h
-              ? `<div class="step"><span class="n" aria-hidden="true">1</span><div><h4>${h.name ? `Its DNS is at ${esc(h.name)}` : 'Find where its DNS is managed'}</h4>
+              ? `<div class="step"><span class="n" aria-hidden="true">1</span><div><h4 role="heading" aria-level="3">${h.name ? `Its DNS is at ${esc(h.name)}` : 'Find where its DNS is managed'}</h4>
               <ol class="howto">${h.steps.map(t => `<li>${esc(t)}</li>`).join('')}</ol>
               ${h.url ? `<div class="acts"><a class="pill line sm" href="${esc(h.url)}" target="_blank" rel="noopener noreferrer">Open ${esc(h.name)}</a></div>` : ''}</div></div>`
               : ''
           }
-          <div class="step"><span class="n" aria-hidden="true">${h ? 2 : 1}</span><div><h4>Add these records</h4>
+          <div class="step"><span class="n" aria-hidden="true">${h ? 2 : 1}</span><div><h4 role="heading" aria-level="3">Add these records</h4>
             ${(d.warnings || []).map(w => warn(d, w)).join('')}
             <div class="dns" role="table" aria-label="DNS records for ${esc(d.domain)}">
               <div class="dh" role="row"><span role="columnheader">Type</span><span role="columnheader">Name</span><span role="columnheader">Value</span><span role="columnheader">Status</span></div>
@@ -10061,11 +10108,11 @@ function drawSettings(key) {
         <form class="sf${gm ? ' on' : ''}" id="impf" novalidate>
           ${
             gm
-              ? `<div class="step"><span class="n" aria-hidden="true">1</span><div><h4>Turn on 2-Step Verification</h4>
+              ? `<div class="step"><span class="n" aria-hidden="true">1</span><div><h4 role="heading" aria-level="3">Turn on 2-Step Verification</h4>
               <p class="t">Google makes app passwords only for accounts with it on. ${ext('https://myaccount.google.com/signinoptions/twosv', 'Open 2-Step Verification')}</p></div></div>
-            <div class="step"><span class="n" aria-hidden="true">2</span><div><h4>Make an app password</h4>
+            <div class="step"><span class="n" aria-hidden="true">2</span><div><h4 role="heading" aria-level="3">Make an app password</h4>
               <p class="t">Open ${ext('https://myaccount.google.com/apppasswords', 'myaccount.google.com/apppasswords')}, type <b>foldoy</b> as the name and press <b>Create</b>. Google shows a password of 16 letters. Work and school accounts may not offer this page.</p></div></div>
-            <div class="step"><span class="n" aria-hidden="true">3</span><div><h4>Copy your mail</h4>
+            <div class="step"><span class="n" aria-hidden="true">3</span><div><h4 role="heading" aria-level="3">Copy your mail</h4>
               <label class="label" for="impu">Gmail address</label><div class="field"><input id="impu" type="email" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="you@gmail.com"></div>
               <label class="label" for="impp">App password</label><div class="field"><input id="impp" type="password" autocomplete="off" spellcheck="false"></div>
               <p class="t u-mt8">When the copy is done, delete it on the same Google page.</p>
@@ -10082,10 +10129,10 @@ function drawSettings(key) {
         </form>`
       }`;
   const switchPart = () => `<div class="sf on swg">
-          <div class="step"><span class="n" aria-hidden="true">1</span><div><h4>Import your old mail</h4>
+          <div class="step"><span class="n" aria-hidden="true">1</span><div><h4 role="heading" aria-level="3">Import your old mail</h4>
             ${running ? `<p class="t">Copying now: ${num(job.copied)} messages so far.</p>` : job?.status === 'done' ? `<p class="t">Done: ${num(job.copied)} messages copied.</p>` : ''}
             <div class="acts"><a class="pill line sm" href="#/settings/import">Import mail</a></div></div></div>
-          <div class="step"><span class="n" aria-hidden="true">2</span><div><h4>Forward new mail to foldoy</h4>
+          <div class="step"><span class="n" aria-hidden="true">2</span><div><h4 role="heading" aria-level="3">Forward new mail to foldoy</h4>
             <ol class="howto">
               <li>In Gmail on a computer, open Settings (the gear) and press <b>See all settings</b>.</li>
               <li>Open <b>Forwarding and POP/IMAP</b> and press <b>Add a forwarding address</b>.</li>
@@ -10094,7 +10141,7 @@ function drawSettings(key) {
               <li>Back in Gmail, reload the page, choose <b>Forward a copy of incoming mail to</b> your foldoy address, and press <b>Save Changes</b>.</li>
             </ol>
             <div class="acts"><button class="pill line sm" type="button" data-copy="${esc(myAddr)}">Copy your address</button>${`<a class="pill line sm" href="https://mail.google.com/mail/u/0/#settings/fwdandpop" target="_blank" rel="noopener noreferrer">Open Gmail settings</a>`}</div></div></div>
-          <div class="step"><span class="n" aria-hidden="true">3</span><div><h4>Move your accounts</h4>
+          <div class="step"><span class="n" aria-hidden="true">3</span><div><h4 role="heading" aria-level="3">Move your accounts</h4>
             ${
               movingStep(myAddr) ??
               `<p class="t">Change the email address on each to ${esc(myAddr)}. ${S.swDone ? `${S.swDone.length} of ${SWITCH_ITEMS.length} done.` : ''}</p>
@@ -10286,7 +10333,7 @@ function drawSettings(key) {
               : ''
         }`,
         {
-          lede: 'Up to 5. Changing your password, turning on two-factor, signing out other sessions (in Security), a password reset and deleting the account revoke every app password.',
+          lede: 'Up to 5. Changing your password, turning on two-factor, signing out other sessions (in Security and privacy), a password reset and deleting the account revoke every app password.',
           head: room ? btn('app', 'New app password') : '',
         },
       )}
@@ -11090,7 +11137,7 @@ function drawSettings(key) {
         return;
       }
       b.setAttribute('aria-busy', 'true');
-      b.textContent = on ? 'Locking your keys…' : 'Turning off…';
+      b.textContent = on ? 'Turning on…' : 'Turning off…';
       try {
         if (on) {
           await account.ppTurnOn($('#ppw').value, k, S.me, tfa());
@@ -12158,7 +12205,7 @@ document.addEventListener('click', async e => {
     return;
   }
   if (a === 'clear') {
-    location.hash = '#/f/inbox';
+    location.hash = `#/f/${S.folder || 'inbox'}`;
     return;
   }
   if (a === 'more' && S.q && S.next?.rest) {
@@ -12802,9 +12849,10 @@ document.addEventListener('keydown', e => {
       return;
     }
     if (app.dataset.view === 'mail' && S.q) {
-      location.hash = '#/f/inbox';
+      location.hash = `#/f/${S.folder || 'inbox'}`;
       return;
     }
+    if (app.dataset.view === 'settings') location.hash = `#/f/${S.folder || 'inbox'}`;
     return;
   }
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;

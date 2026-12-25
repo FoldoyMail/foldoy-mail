@@ -2134,6 +2134,13 @@ body:has(.dock, .compose, .list.sopen, .lh.lbar.on) .app[data-view][data-depth] 
     width: 40px;
     height: 40px;
   }
+  .pgp-pic {
+    display: none;
+  }
+  .pgpop h2 {
+    margin-top: 12px;
+    padding-right: 44px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .pgpop {
@@ -2756,6 +2763,21 @@ body:has(.dock, .compose, .list.sopen, .lh.lbar.on) .app[data-view][data-depth] 
 }
 .cr:focus-within {
   box-shadow: inset 0 -1px 0 var(--ring-2);
+}
+.cr:has(button:focus-visible, select:focus-visible) {
+  box-shadow: inset 0 -2px 0 var(--ink);
+}
+.cfile {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  clip-path: inset(50%);
+}
+label:has(> .cfile:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 .cr label,
 .cr .lb {

@@ -60,6 +60,13 @@ function planDomains() {
     if (off && input.checked) $('#dom input:not(:disabled)').checked = true;
   }
 }
+const ASKED = new URLSearchParams(location.search).get('plan');
+const DEEP = /^#\/(?!compose)/.test(location.hash) ? location.hash : '';
+const afterLogin = () => {
+  if (NEXT !== '/mail/') return NEXT;
+  if (['plus', 'mid', 'polar', 'early'].includes(ASKED)) return siteUrl(`/pricing/${ASKED}/`);
+  return NEXT + DEEP;
+};
 const EARLY = new URLSearchParams(location.search).get('plan') === 'early';
 const afterSignup = () =>
   new URLSearchParams(location.search).get('next')
@@ -290,7 +297,7 @@ function humanState(state, text) {
   human.dataset.state = state;
   human.querySelector('.ht').textContent = text;
   human.setAttribute('aria-busy', state === 'work' ? 'true' : 'false');
-  human.disabled = state === 'work' || state === 'done';
+  human.setAttribute('aria-disabled', String(state === 'work' || state === 'done'));
 }
 function verify() {
   if (H.job) return H.job;
@@ -318,6 +325,7 @@ function verify() {
   return H.job;
 }
 human.addEventListener('click', () => {
+  if (human.getAttribute('aria-disabled') === 'true') return;
   err.textContent = '';
   verify();
 });
@@ -351,7 +359,7 @@ async function logIn(b, errEl, code) {
     await cleared;
     await account.login(login, password, code, keep());
     ok = true;
-    location.replace(NEXT);
+    location.replace(afterLogin());
   } catch (x) {
     if (x.two_factor) {
       if (code) {
@@ -465,7 +473,10 @@ form.addEventListener('submit', e => {
 
 function showCode(code, address) {
   $('#rcv').textContent = code.replace(/^((?:.{4}-){3}.{4})-/, '$1\n');
+  const around = document.querySelectorAll('.sh, .sf');
+  for (const el of around) el.inert = true;
   const saved = () => {
+    for (const el of around) el.inert = false;
     $('#rcdone').disabled = false;
     $('#rcsay').hidden = true;
   };
@@ -744,6 +755,7 @@ $('#relog').onclick = e => {
 
 function route() {
   const h = location.hash.slice(1);
+  for (const el of document.querySelectorAll('.sh, .sf')) el.inert = false;
   if (h === 'recover' && $('#rq')) {
     $('#byemail').hidden = $('#byemailnote').hidden = !EMAIL_RESET;
     return show('rq');
