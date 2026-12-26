@@ -548,14 +548,15 @@ async function start() {
     });
   else idx.start(S.me).catch(() => {});
   let lastUse = Date.now(),
-    tick = 0;
+    lastLook = Date.now();
   ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(ev =>
     window.addEventListener(ev, () => (lastUse = Date.now()), { passive: true, capture: true }),
   );
   setInterval(() => {
-    tick += 1;
     const lively = !document.hidden && Date.now() - lastUse < 10 * 60e3;
-    if (lively || tick % 6 === 0) checkNew();
+    if (!lively && Date.now() - lastLook < 29e3) return;
+    lastLook = Date.now();
+    checkNew();
   }, 5e3);
   const back = () => {
     lastUse = Date.now();
@@ -1114,13 +1115,33 @@ const pendingDone = () =>
       ])
     : Promise.resolve();
 let againT = 0,
-  checking = null;
-function checkNew() {
-  return (checking ||= checkNewOnce().finally(() => (checking = null)));
+  checking = null,
+  unsaid = 0;
+const tabs = 'BroadcastChannel' in window ? new BroadcastChannel('foldoy-mail') : null;
+if (tabs)
+  tabs.onmessage = async () => {
+    if (S.me?.mailbox !== 'active' || !S.folders.length) return;
+    await checking?.catch(() => {});
+    checkNew();
+  };
+function checkNew(asked) {
+  return (checking ||= checkNewOnce(asked).finally(() => (checking = null)));
 }
-async function checkNewOnce() {
-  if (S.out || S.me.mailbox !== 'active' || S.me.sending?.hold) return;
+async function pagesAgain(o, have = 0) {
+  const r = await api.messages(o),
+    got = new Set(r.items.map(x => x.id));
+  for (let n = 1; n < 10 && got.size < have && r.next; n++) {
+    const more = await api.messages({ ...o, cursor: r.next });
+    for (const x of more.items) if (!got.has(x.id)) (r.items.push(x), got.add(x.id));
+    if (more.moved > 0) r.moved = (r.moved || 0) + more.moved;
+    r.next = more.next;
+  }
+  return r;
+}
+async function checkNewOnce(asked) {
+  if (S.out || S.me.mailbox !== 'active' || (S.me.sending?.hold && !asked)) return;
   await pendingDone();
+  const late = sending.size > 0;
   const gen = railGen;
   const stale = () => {
     if (gen === railGen) return false;
@@ -1154,14 +1175,29 @@ async function checkNewOnce() {
     }
     idx.folders(f);
   };
-  if (!(now.total > (was.total ?? now.total) || now.unread > (was.unread ?? now.unread)))
-    return show();
+  const inbox = () => S.folder === 'inbox' && !S.q;
+  const drawn = () => inbox() && list.querySelector('.rows[data-k]')?.dataset.k === S.key;
+  const free = () => drawn() && !S.picked.size;
+  const rose = now.total > (was.total ?? now.total) || now.unread > (was.unread ?? now.unread);
+  const fell = now.total < was.total && (S.next || (!S.unreadOnly && S.raw?.length > now.total));
+  if (inbox() && (now.unread < was.unread || fell)) S.behind = true;
+  if (!rose && !unsaid && !(S.behind && free())) return show();
+  const key = S.key;
+  const news = () => {
+    const x = f.find(y => y.role === 'inbox') || {};
+    return Math.max(0, x.total - was.total || 0, x.unread - was.unread || 0);
+  };
   let r;
   try {
-    r = await api.messages({ folder: 'inbox' });
+    r = await pagesAgain(
+      { folder: 'inbox', unread: drawn() && S.unreadOnly },
+      free() ? S.raw?.length : 0,
+    );
   } catch {
-    if (!stale()) show();
-    return;
+    if (stale()) return;
+    S.behind = inbox();
+    unsaid += news();
+    return show();
   }
   if (r.moved > 0) {
     try {
@@ -1170,21 +1206,20 @@ async function checkNewOnce() {
   }
   const items = await mail.open(r.items);
   if (stale()) return;
+  const fresh = items
+    .filter(m => m.unread && !S.seen?.has(m.id))
+    .slice(0, Math.min(3, news() + unsaid));
+  unsaid = 0;
   show();
-  S.seen ||= new Set();
-  const fresh = items.filter(m => m.unread && !S.seen.has(m.id)).slice(0, 3);
-  items.forEach(m => S.seen.add(m.id));
-  if (
-    S.folder === 'inbox' &&
-    !S.q &&
-    !S.picked.size &&
-    /^#\/f\/inbox/.test(location.hash || '#/f/inbox')
-  ) {
+  sawAll(items);
+  if (free() && S.key === key) {
     S.raw = items;
     S.items = groupThreads(items);
     S.next = r.next;
+    S.behind = false;
     patchRows();
-  }
+    S.behind = late;
+  } else S.behind = inbox();
   const tid = S.open?.thread_id;
   if (
     tid &&
@@ -1209,11 +1244,18 @@ async function checkNewOnce() {
     }
     n.onclick = () => {
       focus();
-      location.hash = `#/f/inbox/${m.id}`;
+      const to = `#/f/inbox/${m.id}`;
+      if (location.hash === to) openMessage(m.id);
+      else location.hash = to;
       n.close();
     };
   }
 }
+
+const sawAll = items => {
+  S.seen ||= new Set();
+  items.forEach(m => S.seen.add(m.id));
+};
 
 function unlockPane() {
   setView('pending', 'pane');
@@ -1507,6 +1549,11 @@ function claimPane() {
 
 let railGen = 0;
 async function refreshRail() {
+  if (S.folders.length && S.me.mailbox === 'active') {
+    if (checking) await checking.catch(() => {});
+    await checkNew(true);
+    return renderRail();
+  }
   const pre = S.pre?.folders;
   if (pre) S.pre.folders = null;
   if (!pre) await pendingDone();
@@ -1645,6 +1692,12 @@ ${
   const pc = list.querySelector('.ptitle h2');
   if (pc)
     pc.innerHTML = `${esc(folderName())}${f && f.unread ? ` <span class="pc">${f.unread}</span>` : ''}`;
+  for (const a of list.querySelectorAll('.fchips a.fchip')) {
+    const x = S.folders.find(y => a.getAttribute('href') === `#/f/${y.id}`);
+    a.querySelector('.fn')?.remove();
+    if (x) a.insertAdjacentHTML('beforeend', chipCount(x));
+  }
+  if ($('.glance', pane) && list.querySelector('.rows[data-k]')?.dataset.k === S.key) emptyPane();
   const uf = list.querySelector('.lh .ufilter'),
     un = f ? f.unread : 0;
   if (uf) {
@@ -1848,8 +1901,9 @@ async function showMail({ folder = 'inbox', q = '', id, force = false }) {
     gen = routeGen;
   const key = q ? `s:${q}` : `f:${folder}:${S.unreadOnly ? 'u' : ''}`;
   if (key !== S.key || !list.querySelector('.rows[data-k]')) {
-    if (!key.startsWith(`f:${folder}:`) || q) S.picked.clear();
+    if (key !== S.key) S.picked.clear();
     S.key = key;
+    S.behind = false;
     S.folder = q ? S.folder : folder;
     S.q = q;
     S.searchGen = (S.searchGen || 0) + 1;
@@ -1864,6 +1918,7 @@ async function showMail({ folder = 'inbox', q = '', id, force = false }) {
       if (S.key !== key) return;
       const raw = (S.raw = r.items);
       S.next = r.next;
+      if (folder === 'inbox') sawAll(raw);
       let due = 0;
       const paint = () => {
         if (S.raw !== raw || S.key !== key) return;
@@ -2178,12 +2233,20 @@ async function refreshList() {
   const folder = S.folder,
     started = Date.now();
   try {
-    const [, r] = await Promise.all([
-      refreshRail(),
-      api.messages({ folder, unread: S.unreadOnly }),
-    ]);
-    await mail.open(r.items);
-    if (S.folder === folder && !S.q && !S.picked.size) {
+    let r,
+      gen,
+      n = 0;
+    do {
+      await pendingDone();
+      gen = railGen;
+      [, r] = await Promise.all([
+        refreshRail(),
+        pagesAgain({ folder, unread: S.unreadOnly }, S.raw?.length),
+      ]);
+      await mail.open(r.items);
+    } while (gen !== railGen && ++n < 3);
+    if (gen === railGen && S.folder === folder && !S.q && !S.picked.size) {
+      if (folder === 'inbox') sawAll(r.items);
       S.raw = r.items;
       S.items = groupThreads(S.raw);
       S.next = r.next;
@@ -2261,7 +2324,7 @@ function setTitle() {
   if (document.title !== t) document.title = t;
 }
 addEventListener('hashchange', setTitle);
-addEventListener('foldoy-moved', () => railSoon());
+addEventListener('foldoy-moved', () => countsSoon());
 let lookedAt = 0;
 const lookAgain = () => {
   if (S.out) {
@@ -2300,10 +2363,13 @@ function chipsHtml(f) {
       : '';
   return `<nav class="fchips" aria-label="Folders">${uf}${ordered
     .map(x => {
-      const n = COUNTED.includes(x.role) ? x.total : x.role === 'sent' ? 0 : x.unread;
-      return `<a class="fchip" href="#/f/${x.id}"${x.id === S.folder ? ' aria-current="page"' : ''}>${esc(x.name)}${n ? `<span class="fn">${n > 99 ? '99+' : n}</span>` : ''}</a>`;
+      return `<a class="fchip" href="#/f/${x.id}"${x.id === S.folder ? ' aria-current="page"' : ''}>${esc(x.name)}${chipCount(x)}</a>`;
     })
     .join('')}</nav>`;
+}
+function chipCount(x) {
+  const n = COUNTED.includes(x.role) ? x.total : x.role === 'sent' ? 0 : x.unread;
+  return n ? `<span class="fn">${n > 99 ? '99+' : n}</span>` : '';
 }
 function bigTitle(f) {
   if (S.q) return '';
@@ -2321,6 +2387,18 @@ function renderList() {
   )
     return;
   const first = !!list.querySelector('.sk-rows');
+  if (S.picked.size) {
+    const here = new Set(S.items.map(m => m.id));
+    S.picked.forEach(id => here.has(id) || S.picked.delete(id));
+  }
+  if (!S.picked.size) S.lastPick = null;
+  const old = list.querySelector('.rows[data-k]'),
+    top = old?.dataset.k === S.key ? old.scrollTop : 0,
+    on =
+      old &&
+      document.activeElement?.closest?.(
+        '#list .row[data-id], #list .lh [data-bulk], #list .lh [data-act]',
+      );
   const f = S.folders.find(x => x.id === S.folder);
   const locked = S.me.key?.own && !pgp.ownLoaded() && S.items.some(m => m.locked);
   const ctl = !S.q && (S.items.length || S.unreadOnly);
@@ -2357,6 +2435,21 @@ function renderList() {
     ${chipsHtml(f)}
     ${locked ? `<div class="lockbar"><span>${icon('key')}Your own key isn't loaded</span><button class="pill soft sm" type="button" data-act="unlock">Load</button></div>` : ''}
     <div class="rows" data-k="${esc(S.key)}" role="list" ${S.picked.size ? 'data-picking="1"' : ''}>${S.q ? '' : bigTitle(f) + freshNoticeHtml() + rcNoticeHtml()}${rowsInner()}</div>`;
+  if (top) list.querySelector('.rows').scrollTop = top;
+  if (
+    !S.sel &&
+    app.dataset.view === 'mail' &&
+    /^#\/[fs]\/[^/]+$/.test(location.hash) &&
+    ($('.glance', pane) || !pane.firstChild)
+  )
+    emptyPane();
+  if (on)
+    (on.dataset.id
+      ? list.querySelector(`.row[data-id="${CSS.escape(on.dataset.id)}"]`)
+      : list.querySelector(
+          `.lh [data-${on.dataset.bulk ? 'bulk' : 'act'}="${on.dataset.bulk || on.dataset.act}"]`,
+        ) || list.querySelector('.lh .pickall')
+    )?.focus({ preventScroll: true });
   pagePop();
   $('#searchf').addEventListener('submit', e => {
     e.preventDefault();
@@ -2409,7 +2502,17 @@ function renderList() {
   watchFab();
   pullToRefresh();
   markCurrent(S.sel);
+  if (S.picked.size !== said)
+    sayPicked(S.picked.size ? `${S.picked.size} selected` : 'Nothing is selected');
+  said = S.picked.size;
+  if (S.behind && !said) setTimeout(checkNew);
 }
+let said = 0;
+const sayer = document.createElement('p');
+sayer.className = 'sr';
+sayer.setAttribute('role', 'status');
+document.body.append(sayer);
+const sayPicked = text => (sayer.textContent = text);
 const PULL = 64;
 function pullToRefresh() {
   const rows = list.querySelector('.rows[data-k]');
@@ -2599,6 +2702,7 @@ async function typed(v) {
 }
 const unused = () => !S.folders.some(f => f.total && f.role !== 'sent' && f.role !== 'drafts');
 function rowsInner() {
+  if (S.items.length) S.stuck = '';
   const searching = S.q && S.searching?.q === S.q ? S.searching : null;
   const building = !searching && S.q && idx.running && !idx.complete() && idx.state?.listed;
   return `${searching && !S.items.length ? skRows(6) : rowsHtml(S.items, S.q ? '#/s/' + encodeURIComponent(S.q) : '#/f/' + S.folder)}${
@@ -2610,15 +2714,25 @@ function rowsInner() {
       ? ''
       : S.items.length
         ? ''
-        : !S.q && S.folder === 'inbox' && unused()
-          ? splitPane()
-            ? ''
-            : phone()
-              ? emptyHtml()
-              : `<div class="blank">${emptyHtml()}</div>`
-          : `<div class="emptyf"><img class="art" src="/static/mail/shared/art/address-blank.svg" alt=""><p>${S.q ? `Nothing matches <b>${esc(S.q)}</b>.` : `Nothing in ${esc(folderName())}.`}</p></div>`
+        : !S.q && S.next
+          ? S.stuck === S.key
+            ? '<div class="emptyf"><p>The rest of your mail didn\'t load.</p></div>'
+            : skRows(6)
+          : !S.q && S.folder === 'inbox' && unused()
+            ? splitPane()
+              ? ''
+              : phone()
+                ? emptyHtml()
+                : `<div class="blank">${emptyHtml()}</div>`
+            : `<div class="emptyf"><img class="art" src="/static/mail/shared/art/address-blank.svg" alt=""><p>${S.q ? `Nothing matches <b>${esc(S.q)}</b>.` : `Nothing in ${esc(folderName())}.`}</p></div>`
   }
-    ${S.next ? '<button class="pill soft sm more-btn" type="button" data-act="more">Show more</button>' : ''}`;
+    ${
+      !S.next || (!S.q && !S.items.length && S.stuck !== S.key)
+        ? ''
+        : !S.q && !S.items.length
+          ? '<button class="pill soft sm more-btn" type="button" data-act="refresh">Try again</button>'
+          : '<button class="pill soft sm more-btn" type="button" data-act="more">Show more</button>'
+    }`;
 }
 function listBar() {
   const n = S.picked.size,
@@ -2652,8 +2766,20 @@ function listBar() {
 async function bulk(kind) {
   if (kind === 'archive' && S.folder === 'archive') return;
   if (kind === 'move') return moveMenu(true);
-  const ids = [...S.picked].flatMap(expand);
+  const ids = S.items.filter(x => S.picked.has(x.id)).flatMap(x => x.group || [x.id]);
   if (!ids.length) return;
+  const last =
+    kind === 'delete'
+      ? S.items.filter(x => S.picked.has(x.id) && (!S.q || x.folder === 'trash')).length
+      : 0;
+  if (
+    last > 1 &&
+    !confirm(
+      `Delete ${last} ${S.me.threads ? 'conversations' : 'messages'} for good? You can't get them back.`,
+    )
+  )
+    return;
+  if (kind === 'unread') ids.forEach(id => waitRead.delete(id));
   const to = kind.startsWith('move:') ? kind.slice(5) : null;
   const patch = to
     ? { folder: to }
@@ -2675,6 +2801,8 @@ async function bulk(kind) {
   ];
   const unread = msgs.filter(x => x.unread).length;
   const from = S.folder,
+    view = S.folders.find(f => f.id === from)?.view,
+    home = new Map(msgs.map(x => [x.id, view ? x.folder : from])),
     was = new Map(
       ids.map(id => {
         const x =
@@ -2726,7 +2854,9 @@ async function bulk(kind) {
           }
           try {
             if (gone)
-              await Promise.all(ids.map(id => inOrder(id, () => api.update(id, { folder: from }))));
+              await Promise.all(
+                ids.map(id => inOrder(id, () => api.update(id, { folder: home.get(id) }))),
+              );
             else
               await Promise.all(
                 ids.map(id =>
@@ -3220,9 +3350,12 @@ list.addEventListener(
         ids = S.items.map(m => m.id),
         a = ids.indexOf(S.lastPick),
         z = ids.indexOf(id);
-      if (e.shiftKey && a >= 0 && z >= 0 && S.picked.has(S.lastPick))
-        ids.slice(Math.min(a, z), Math.max(a, z) + 1).forEach(x => S.picked.add(x));
-      else if (S.picked.has(id)) S.picked.delete(id);
+      if (e.shiftKey && a >= 0 && z >= 0) {
+        const on = S.picked.has(S.lastPick);
+        ids
+          .slice(Math.min(a, z), Math.max(a, z) + 1)
+          .forEach(x => (on ? S.picked.add(x) : S.picked.delete(x)));
+      } else if (S.picked.has(id)) S.picked.delete(id);
       else S.picked.add(id);
       S.lastPick = id;
       return renderList();
@@ -3241,8 +3374,8 @@ list.addEventListener(
       return renderList();
     }
     if (t.dataset.act === 'pickall') {
-      if (S.picked.size === S.items.length && S.items.length) S.picked.clear();
-      else S.items.forEach(m => S.picked.add(m.id));
+      if (S.picked.size !== S.items.length) return pickAll();
+      S.picked.clear();
       return renderList();
     }
     S.unreadOnly = !S.unreadOnly;
@@ -3252,6 +3385,19 @@ list.addEventListener(
   },
   true,
 );
+function pickAll() {
+  getSelection()?.removeAllRanges();
+  if (!S.items.length || list.querySelector('.rows[data-k]')?.dataset.k !== S.key)
+    return sayPicked('There is nothing to select.');
+  S.items.forEach(m => S.picked.add(m.id));
+  S.lastPick = null;
+  renderList();
+}
+const listInFront = () =>
+  app.dataset.view === 'mail' &&
+  !!list.querySelector('.rows') &&
+  (splitPane() || app.dataset.depth !== 'pane');
+const picking = () => S.picked.size > 0 && listInFront();
 list.addEventListener(
   'click',
   async e => {
@@ -3492,30 +3638,52 @@ function stubOf(id) {
 let railT = 0;
 const railQuiet = () => refreshRail().catch(() => {});
 function railSoon(folder, d = 0) {
-  const f = folder && d && S.folders.find(x => x.id === folder);
+  railGen++;
+  const f = folder && d && countAt(folder);
   if (f) {
     f.unread = Math.max(0, (f.unread || 0) + d);
-    railGen++;
     renderRail();
   }
+  countsSoon();
+}
+const countAt = id => {
+  const f = S.folders.find(x => x.id === id);
+  return f?.view && f.role !== 'admin' ? null : f || S.folders.find(x => x.role === 'admin');
+};
+function countsSoon() {
   clearTimeout(railT);
   railT = setTimeout(() => refreshRail().catch(() => {}), 1500);
 }
 async function repage() {
   if (!S.next || S.q) return;
+  if (S.folder === 'inbox') {
+    S.behind = true;
+    return railQuiet();
+  }
   const folder = S.folder,
     key = S.key;
-  try {
-    const r = await api.messages({ folder, unread: S.unreadOnly });
-    await mail.open(r.items);
-    if (S.key === key && S.folder === folder && !S.q && !S.picked.size) {
+  for (const wait of [0, 2000, 5000]) {
+    if (wait) await new Promise(res => setTimeout(res, wait));
+    if (S.key !== key || S.folder !== folder || S.q || S.picked.size) return;
+    try {
+      await pendingDone();
+      const gen = railGen,
+        r = await pagesAgain({ folder, unread: S.unreadOnly }, S.raw?.length);
+      await mail.open(r.items);
+      if (S.key !== key || S.folder !== folder || S.q || S.picked.size) return;
+      if (gen !== railGen) continue;
       S.raw = r.items;
       S.items = groupThreads(S.raw);
       S.next = r.next;
       renderList();
       markCurrent(S.sel);
-    }
-  } catch {}
+      return;
+    } catch {}
+  }
+  if (S.key === key && !S.items.length && S.next) {
+    S.stuck = key;
+    renderList();
+  }
 }
 function rowRead(id) {
   const r = list.querySelector(`.row[data-id="${id}"]`);
@@ -3530,19 +3698,86 @@ function rowRead(id) {
   r.className = `row ${m.unread ? 'unread' : ''} ${S.picked.has(m.id) ? 'picked' : ''}${more.length ? ` ${more.join(' ')}` : ''}`;
   if (h) h.outerHTML = rowActs(m);
 }
-function markSeen(id, folder) {
-  const it = S.items.find(x => x.id === id),
-    was = it ? it.unread : true;
-  const n = it ? new Set([it, ...(it.members || [])].filter(x => x.unread).map(x => x.id)).size : 1;
-  if (it) {
-    it.unread = false;
-    it.members?.forEach(x => {
-      x.unread = false;
-    });
+function showRead(msgs, read) {
+  const ids = new Set(msgs.map(x => x.id)),
+    d = new Map();
+  for (const x of msgs) {
+    const at = !S.q && rowAt(x.id) ? S.folder : x.folder;
+    for (const f of new Set([countAt(at), countAt(x.folder)]))
+      if (f) d.set(f.id, (d.get(f.id) || 0) + (read ? -1 : 1));
   }
-  rowRead(id);
-  inOrder(id, () => api.update(id, { unread: false })).catch(() => {});
-  railSoon(folder, was ? -Math.max(1, n) : 0);
+  S.raw?.forEach(x => ids.has(x.id) && (x.unread = !read));
+  for (const r of S.items) {
+    const own = (r.members || [r]).filter(x => ids.has(x.id));
+    if (!own.length) continue;
+    own.forEach(x => (x.unread = !read));
+    r.unread = (r.members || [r]).some(x => x.unread);
+    rowRead(r.id);
+  }
+  if (!d.size) railSoon();
+  d.forEach((n, f) => railSoon(f, n));
+}
+const sendRead = id =>
+  inOrder(id, () =>
+    api.update(id, { unread: false }).catch(async x => {
+      if (x.status === 404) return;
+      await new Promise(r => setTimeout(r, 1500));
+      return api.update(id, { unread: false });
+    }),
+  );
+const talks = new Map();
+function talkOf(tid) {
+  if (!talks.has(tid))
+    talks.set(
+      tid,
+      api
+        .thread(tid)
+        .catch(() => new Promise(r => setTimeout(r, 1500)).then(() => api.thread(tid)))
+        .catch(() => null)
+        .finally(() => talks.delete(tid)),
+    );
+  return talks.get(tid);
+}
+const shownUnread = id => !!S.raw?.some(x => x.id === id && x.unread);
+const waitRead = new Set();
+function readWith(x, talk) {
+  waitRead.add(x.id);
+  return onWay(
+    {},
+    talk.then(t => {
+      if (!waitRead.delete(x.id)) return;
+      if (!t) throw new Error('not shown');
+      if (shownUnread(x.id)) showRead([x], true);
+      return sendRead(x.id);
+    }),
+  );
+}
+async function markRead(msgs, id, talk) {
+  showRead(msgs, true);
+  const send = x => (talk && x.id !== id ? readWith(x, talk) : sendRead(x.id));
+  const left = (
+    await Promise.all(
+      msgs.map(x =>
+        send(x).then(
+          () => null,
+          () => x,
+        ),
+      ),
+    )
+  ).filter(x => x && !shownUnread(x.id));
+  if (!left.length) return;
+  showRead(left, false);
+  if (left.some(x => x.id === S.open?.id)) S.open.unread = true;
+}
+function markSeen(id, folder, talk) {
+  const it = rowAt(id),
+    un = (it?.members || []).filter(x => x.unread && (talk || x.id === id));
+  if (it && (it.members ? !un.length : !it.unread))
+    sendRead(id).then(
+      () => railSoon(),
+      () => {},
+    );
+  else markRead(un.length ? un : [{ id, folder }], id, talk);
 }
 function oneEach(items, open) {
   const k = x => `${x.from?.addr}|${String(x.date).slice(0, 16)}|${x.subject}`,
@@ -3556,15 +3791,15 @@ function oneEach(items, open) {
     return true;
   });
 }
+const inTalk = (x, m) =>
+  x.id !== m.id &&
+  (m.folder === 'trash' || x.folder !== 'trash') &&
+  (m.folder === 'junk' || x.folder !== 'junk') &&
+  x.folder !== 'drafts';
 async function othersOf(t, m) {
   if (!t || t.items.length < 2) return null;
-  const keep = x =>
-    x.id !== m.id &&
-    (m.folder === 'trash' || x.folder !== 'trash') &&
-    (m.folder === 'junk' || x.folder !== 'junk') &&
-    x.folder !== 'drafts';
   const xs = oneEach(
-    (await mail.open(t.items)).filter(x => x.id === m.id || keep(x)),
+    (await mail.open(t.items)).filter(x => x.id === m.id || inTalk(x, m)),
     m,
   );
   xs.left = Math.max(0, (t.total || 0) - t.items.length);
@@ -3602,8 +3837,8 @@ async function openMessage(id) {
   const stub = shown ? S.open : stubOf(id),
     row = S.items.find(x => x.id === id);
   const tid = stub?.thread_id,
-    early =
-      S.me.threads && tid && stub.folder !== 'drafts' ? api.thread(tid).catch(() => null) : null;
+    early = S.me.threads && tid && stub.folder !== 'drafts' ? talkOf(tid) : null;
+  let talk = early;
   const reading = mail.read(id, S.me, {
     images: S.me.images !== false,
     from: (stub || row)?.encrypted ? (stub || row).from?.addr : undefined,
@@ -3631,7 +3866,7 @@ async function openMessage(id) {
     if (!fast) {
       renderReader(stub);
       if (stub.unread) {
-        markSeen(id, stub.folder);
+        markSeen(id, stub.folder, talk);
         stub.unread = false;
       }
     }
@@ -3649,6 +3884,7 @@ async function openMessage(id) {
   }
   if (S.sel !== id) return;
   if (m.locked) {
+    if (m.unread || rowAt(id)?.unread) markSeen(id, m.folder, talk);
     bootDone();
     setView('mail', 'pane');
     return olderKeyPane(m);
@@ -3683,18 +3919,17 @@ async function openMessage(id) {
     if (!stub.unread) m.unread = false;
   } else S.thread = null;
   if (S.me.threads && m.thread_id && !['drafts'].includes(m.folder)) {
-    (early && m.thread_id === tid ? early : api.thread(m.thread_id))
+    if (!early || m.thread_id !== tid) talk = talkOf(m.thread_id);
+    talk
       .then(async t => {
+        if (!t) return;
+        const row = rowAt(id)?.group || [id],
+          more = t.items.filter(x => x.unread && inTalk(x, m) && !row.includes(x.id));
+        if (more.length) markRead(more.map(x => ({ id: x.id, folder: x.folder })));
+        t.items.forEach(x => (x.unread = false));
         if (S.sel !== id) return;
         const others = await othersOf(t, m);
         if (S.sel !== id || !others) return;
-        const marked = others
-          .filter(x => x.unread)
-          .map(x => {
-            x.unread = false;
-            return inOrder(x.id, () => api.update(x.id, { unread: false })).catch(() => {});
-          });
-        if (marked.length) Promise.all(marked).then(() => railSoon());
         S.thread = others;
         if (S.open !== m) return;
         if (!S.compose && !$('.replybox, #replyf', pane)) renderReader(m);
@@ -3721,19 +3956,15 @@ async function openMessage(id) {
         m.keyNow.pinned
       );
   }
-  if (row?.group?.length > 1 && row.unread && !m.unread) {
-    row.unread = false;
-    rowRead(id);
-    railSoon();
-  }
+  const fresh = m.unread || stub?.unread || rowAt(id)?.unread;
   const holds = !!m.html && !phone() && !splitPane() && app.dataset.depth !== 'pane';
-  if ((m.unread || stub?.unread) && holds) {
-    (S.seenLater ||= []).push([id, m.folder]);
+  if (fresh && holds) {
+    (S.seenLater ||= []).push([id, m.folder, talk]);
     m.unread = false;
     clearTimeout(S.seenT);
     S.seenT = setTimeout(seenNow, 2500);
-  } else if (m.unread || stub?.unread) {
-    markSeen(id, m.folder);
+  } else if (fresh) {
+    markSeen(id, m.folder, talk);
     m.unread = false;
     if (stub) stub.unread = false;
   }
@@ -3750,7 +3981,7 @@ async function openMessage(id) {
 const bootDone = () => document.documentElement.removeAttribute('data-boot-open');
 function seenNow() {
   clearTimeout(S.seenT);
-  for (const [id, folder] of (S.seenLater || []).splice(0)) markSeen(id, folder);
+  for (const [id, folder, talk] of (S.seenLater || []).splice(0)) markSeen(id, folder, talk);
 }
 addEventListener('hashchange', seenNow);
 function reveal() {
@@ -4132,10 +4363,7 @@ async function openCard(id) {
   if (x0?.unread) {
     x0.unread = false;
     b.classList.remove('new');
-    inOrder(id, () => api.update(id, { unread: false })).then(
-      () => railSoon(),
-      () => {},
-    );
+    markRead([{ id, folder: x0.folder }]);
   }
   if (box.dataset.done) return;
   let r;
@@ -7945,10 +8173,14 @@ async function closeCompose(discard) {
 
 const sending = new Map();
 function inOrder(id, fn) {
-  const p = (sending.get(id) || Promise.resolve()).catch(() => {}).then(fn);
-  sending.set(id, p);
+  return onWay(id, (sending.get(id) || Promise.resolve()).catch(() => {}).then(fn));
+}
+function onWay(key, p) {
+  railGen++;
+  sending.set(key, p);
   p.catch(() => {}).finally(() => {
-    if (sending.get(id) === p) sending.delete(id);
+    if (sending.get(key) === p) sending.delete(key);
+    if (!sending.size) tabs?.postMessage('changed');
   });
   return p;
 }
@@ -7979,13 +8211,10 @@ async function act(kind) {
     return;
   }
   if (kind === 'unread') {
-    const it = S.items[n],
-      mark = on => {
-        m.unread = on;
-        if (it) it.unread = on;
-        refreshRow(m.id);
-        railSoon(m.folder, on ? 1 : -1);
-      };
+    const mark = on => {
+      m.unread = on;
+      showRead([{ id: m.id, folder: m.folder }], !on);
+    };
     mark(true);
     inOrder(m.id, () => api.update(m.id, { unread: true })).catch(x => {
       mark(false);
@@ -8158,6 +8387,7 @@ const folderLabel = id => {
   return f ? (f.role || f.view ? f.name : folderPath(id)) : id;
 };
 function moveMenu(bulkMode, at) {
+  S.movePicked = bulkMode;
   const here = bulkMode ? S.folder : S.open?.folder;
   const rank = f => ({ inbox: 0, archive: 1, junk: 3, trash: 4 })[f.role] ?? 2;
   const targets = S.folders
@@ -8262,13 +8492,13 @@ document.addEventListener(
   },
   true,
 );
-async function moveTo(id) {
+async function moveTo(id, picked) {
   if (S.rowAct) {
     S.picked = new Set([S.rowAct]);
     S.rowAct = null;
     return bulk(`move:${id}`);
   }
-  if (S.picked.size) return bulk(`move:${id}`);
+  if (picked && S.picked.size) return bulk(`move:${id}`);
   const m = S.open;
   if (!m) return;
   const from = m.folder,
@@ -8369,7 +8599,7 @@ async function snoozeRow(id, iso) {
     renderList();
   };
   try {
-    await Promise.all(ids.map(x => api.snooze(x, iso)));
+    await Promise.all(ids.map(x => inOrder(x, () => api.snooze(x, iso))));
   } catch (x) {
     back();
     return toast(x.message);
@@ -8378,7 +8608,7 @@ async function snoozeRow(id, iso) {
     label: 'Undo',
     run: async () => {
       back();
-      await Promise.all(ids.map(x => api.unsnooze(x)));
+      await Promise.all(ids.map(x => inOrder(x, () => api.unsnooze(x))));
       railSoon();
     },
   });
@@ -11821,7 +12051,7 @@ document.addEventListener('click', async e => {
   const snz = e.target.closest('[data-snz]');
   if (snz) return doSnooze(snz.dataset.snz);
   const mv = e.target.closest('[data-moveto]');
-  if (mv) return moveTo(mv.dataset.moveto);
+  if (mv) return moveTo(mv.dataset.moveto, S.movePicked);
   const sl = e.target.closest('[data-later]');
   if (sl) return sendLater(sl.dataset.later);
   const tm = e.target.closest('[data-tm]');
@@ -12443,7 +12673,9 @@ document.addEventListener('click', async e => {
     let r, got;
     try {
       r = await api.messages(
-        S.q ? { q: S.q, cursor: S.next } : { folder: S.folder, cursor: S.next },
+        S.q
+          ? { q: S.q, cursor: S.next }
+          : { folder: S.folder, cursor: S.next, unread: S.unreadOnly },
       );
       got = await mail.open(r.items);
     } catch (x) {
@@ -12451,7 +12683,9 @@ document.addEventListener('click', async e => {
     }
     if (S.q) S.items.push(...got);
     else {
-      S.raw = [...(S.raw || S.items), ...got];
+      if (S.folder === 'inbox') sawAll(got);
+      const have = new Set((S.raw || S.items).map(x => x.id));
+      S.raw = [...(S.raw || S.items), ...got.filter(x => !have.has(x.id))];
       S.items = groupThreads(S.raw);
     }
     S.next = r.next;
@@ -12925,6 +13159,7 @@ const onCursor = kind => {
     return true;
   }
   if (kind === 'pick') {
+    if (S.folder === 'screener') return false;
     if (S.picked.has(id)) S.picked.delete(id);
     else S.picked.add(id);
     S.lastPick = id;
@@ -12960,6 +13195,7 @@ const KEYS = [
   ['j k', 'Next, previous'],
   ['Enter', 'Open'],
   ['x', 'Select'],
+  [MAC ? '⌘ a' : 'Ctrl a', 'Select all'],
   ['z', 'Undo'],
   ['c', 'Write'],
   ['r', 'Reply'],
@@ -13014,11 +13250,28 @@ let g = 0;
 document.addEventListener('keydown', e => {
   if (!S.me || document.querySelector('dialog[open]')) return;
   if ($('#keys') && !$('#keys').hidden && e.key !== 'Escape' && e.key !== 'Tab') {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === '?') keysHelp(false);
     e.preventDefault();
     return;
   }
   const typing = e.target.closest('input, textarea, select, [contenteditable]');
+  if (
+    (MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) &&
+    !e.shiftKey &&
+    !e.altKey &&
+    (/^a$/i.test(e.key) || (e.code === 'KeyA' && !/^[a-z]$/i.test(e.key))) &&
+    !typing &&
+    listInFront() &&
+    S.folder !== 'screener' &&
+    !pane.contains(document.activeElement) &&
+    (!$('#cform') || list.contains(document.activeElement)) &&
+    !$('.snz.floating, #acsheet')
+  ) {
+    e.preventDefault();
+    if (!e.repeat) pickAll();
+    return;
+  }
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && $('#cform')) {
     e.preventDefault();
     send();
@@ -13047,7 +13300,7 @@ document.addEventListener('keydown', e => {
       }
       return;
     }
-    if (S.picked.size && !typing) {
+    if (picking() && !typing) {
       e.preventDefault();
       const at = document.activeElement?.closest?.('.row')?.dataset.id || S.cursor;
       S.picked.clear();
@@ -13188,7 +13441,7 @@ document.addEventListener('keydown', e => {
       }
       break;
     case 'e':
-      if (inMail && S.picked.size) {
+      if (inMail && picking()) {
         e.preventDefault();
         if (S.folders.some(f => f.role === 'archive')) bulk('archive');
       } else if (inMail && S.sel) {
@@ -13209,7 +13462,7 @@ document.addEventListener('keydown', e => {
       break;
     }
     case 'v':
-      if (inMail && S.picked.size) {
+      if (inMail && picking()) {
         e.preventDefault();
         moveMenu(true);
       } else if (inMail && S.sel && $('[data-act="move"]', pane)) {
@@ -13237,7 +13490,7 @@ document.addEventListener('keydown', e => {
       break;
     case '#':
     case 'Delete':
-      if (inMail && S.picked.size) {
+      if (inMail && picking()) {
         e.preventDefault();
         bulk(S.folder === 'trash' ? 'delete' : 'trash');
       } else if (inMail && S.sel && !cursorRow()) {
@@ -13246,13 +13499,16 @@ document.addEventListener('keydown', e => {
       } else if (inMail && onCursor(S.folder === 'trash' ? 'delete' : 'trash')) e.preventDefault();
       break;
     case 's':
-      if (inMail && S.sel) {
+      if (inMail && picking()) {
+        e.preventDefault();
+        bulk(S.items.every(x => !S.picked.has(x.id) || x.flagged) ? 'unstar' : 'star');
+      } else if (inMail && S.sel) {
         e.preventDefault();
         act('flag');
       } else if (inMail && onCursor('star')) e.preventDefault();
       break;
     case 'u':
-      if (inMail && S.picked.size) {
+      if (inMail && picking()) {
         e.preventDefault();
         bulk('unread');
       } else if (inMail && S.sel) {
