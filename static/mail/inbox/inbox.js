@@ -2788,10 +2788,13 @@ async function bulk(kind) {
   );
   if (gone && S.sel && all.has(S.sel)) location.hash = S.back;
   try {
-    await Promise.all(
-      ids.map(id =>
-        inOrder(id, () => (kind === 'delete' ? api.remove(id) : api.update(id, patch))),
+    saidStopped(
+      await Promise.all(
+        ids.map(id =>
+          inOrder(id, () => (kind === 'delete' ? api.remove(id) : api.update(id, patch))),
+        ),
       ),
+      undo,
     );
     railSoon();
     if (gone) repage();
@@ -4091,6 +4094,7 @@ async function unschedule() {
     const r = await api.cancelScheduled(row.scheduled_id);
     toast('Not sent. It is in Drafts.');
     S.key = '';
+    S.open = null;
     await railQuiet();
     location.hash = `#/f/drafts/${r.id}`;
   } catch (x) {
@@ -7509,13 +7513,13 @@ async function sendOnce(c) {
   b.setAttribute('aria-busy', 'true');
   b.textContent = 'Sending…';
   try {
-    await sendNow(c);
+    const went = await sendNow(c);
     c.sent = true;
     clearTimeout(c.t);
     S.compose = null;
     S.key = '';
     S.focusList = true;
-    toast('Sent');
+    toast(went?.held || 'Sent');
     await railQuiet();
     location.hash = /^#\/f\/drafts\/./.test(S.back) ? '#/f/drafts' : S.back;
   } catch (x) {
@@ -7584,7 +7588,7 @@ async function deliver(c) {
   if (c.delivering) return;
   c.delivering = true;
   try {
-    await sendNow(c);
+    const went = await sendNow(c);
     if (c.keptId) {
       c.gone = true;
       await pgp.keptDrop(S.me.address, c.keptId).catch(() => {});
@@ -7592,7 +7596,7 @@ async function deliver(c) {
       if (S.keptIds) S.keptIds.delete(c.keptId);
     }
     S.outbox = null;
-    toast('Sent');
+    toast(went?.held || 'Sent');
     S.key = '';
     await railQuiet();
     if (/^#\/(f|s)\//.test(location.hash) || !location.hash) {
@@ -8005,11 +8009,7 @@ async function act(kind) {
         inOrder(id, () => (gone ? api.remove(id) : api.update(id, { folder: 'trash' }))),
       ),
     );
-  leave(
-    m,
-    n,
-    nextId,
-    kind === 'archive' ? 'Archived' : from === 'trash' ? 'Deleted for good' : 'Moved to Trash',
+  const undo =
     from === 'trash'
       ? null
       : async () => {
@@ -8017,9 +8017,21 @@ async function act(kind) {
           await Promise.all(
             ids.map((id, i) => api.update(id, { folder: was[i]?.stopped ? 'drafts' : from })),
           );
-        },
+        };
+  leave(
+    m,
+    n,
+    nextId,
+    kind === 'archive' ? 'Archived' : from === 'trash' ? 'Deleted for good' : 'Moved to Trash',
+    undo,
     op,
   );
+  op?.then(rs => saidStopped(rs, undo)).catch(() => {});
+}
+const STOPPED = 'This message had not left yet. It will not be sent.';
+function saidStopped(rs, undo) {
+  if ((rs || []).some(r => r?.stopped))
+    toast(STOPPED, undo ? { label: 'Undo', run: undo } : undefined);
 }
 async function leave(m, n, nextId, said, undo, op = Promise.resolve()) {
   const from = (S.back = (S.back || '#/f/inbox').replace(/^(#\/[fs]\/[^/]*).*$/, '$1'));

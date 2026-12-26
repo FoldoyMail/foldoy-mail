@@ -1173,7 +1173,8 @@ export const mail = {
       cc: lower(c.cc).filter(f),
       bcc: lower(c.bcc).filter(f),
     });
-    let id;
+    let id,
+      held = null;
     if (k.e2e.length) {
       const e = env(isE);
       const armored = await pgp.encryptMail(
@@ -1182,18 +1183,18 @@ export const mail = {
         c.from,
         { hide: e.bcc.length > 0 },
       );
-      id = (
-        await api.send({
-          from: c.from,
-          ...named(e, c.names),
-          raw: pgp.rawMessage({ from: c.from, to: e.to, cc: e.cc, armored, names: c.names }),
-          draft_id: c.draft_id,
-          in_reply_to: c.in_reply_to,
-          locked: c.locked,
-          send_at: c.send_at,
-          ...(c.send_key ? { send_key: `${c.send_key}-e` } : {}),
-        })
-      ).id;
+      const r = await api.send({
+        from: c.from,
+        ...named(e, c.names),
+        raw: pgp.rawMessage({ from: c.from, to: e.to, cc: e.cc, armored, names: c.names }),
+        draft_id: c.draft_id,
+        in_reply_to: c.in_reply_to,
+        locked: c.locked,
+        send_at: c.send_at,
+        ...(c.send_key ? { send_key: `${c.send_key}-e` } : {}),
+      });
+      id = r.id;
+      if (r.held) held = r.note;
       for (const x of k.e2e) await remember(x.addr, x.fingerprint);
     }
     if (k.plain.length) {
@@ -1238,8 +1239,9 @@ export const mail = {
         ...(c.send_key ? { send_key: `${c.send_key}-p` } : {}),
       });
       id = r.id || id;
+      if (r.held) held = r.note;
     }
-    return { id };
+    return { id, ...(held ? { held } : {}) };
   },
   async saveDraft(id, c) {
     const files = (c.files || [])
