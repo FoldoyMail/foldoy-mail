@@ -1305,7 +1305,8 @@ textarea::placeholder {
   height: 32px;
   color: var(--ink);
 }
-.lbar.on .iconbtn:hover {
+.lbar.on .iconbtn:hover,
+.lbar.on .iconbtn[aria-expanded='true'] {
   background: var(--sel);
 }
 .lbar.on [data-act='unpick'] {
@@ -1971,8 +1972,11 @@ textarea::placeholder {
 .app[data-view='mail'][data-depth='list'] ~ .pgpop {
   display: block;
 }
-body:has(.dock, .compose, .list.sopen, .lh.lbar.on) .app[data-view][data-depth] ~ .pgpop {
+body:has(.dock, .compose, .list.sopen) .app[data-view][data-depth] ~ .pgpop {
   display: none;
+}
+body:has(.lh.lbar.on) .pgpop {
+  visibility: hidden;
 }
 @media (max-height: 520px) {
   .app[data-view][data-depth] ~ .pgpop.pgpop {
@@ -9580,8 +9584,9 @@ svg.i :is(path, circle, rect, line, polyline, polygon) {
     background: color-mix(in srgb, var(--ink) 11%, var(--bg));
   }
 }
-@media (max-width: 420px) and (hover: none) {
+@media (max-width: 480px) and (hover: none) {
   .lh.lbar.on [data-bulk='star'],
+  .lh.lbar.on [data-bulk='unstar'],
   .lh.lbar.on [data-bulk='junk'] {
     display: none;
   }
@@ -9600,6 +9605,7 @@ svg.i :is(path, circle, rect, line, polyline, polygon) {
 }
 @media (max-width: 1023px) and (hover: none) {
   #laterbox .snz,
+  .list .movemenu,
   #actnote .snz {
     position: fixed;
     z-index: 60;
@@ -9620,6 +9626,7 @@ svg.i :is(path, circle, rect, line, polyline, polygon) {
       var(--shadow-pop);
   }
   :root[data-theme='light'] #laterbox .snz,
+  :root[data-theme='light'] .list .movemenu,
   :root[data-theme='light'] #actnote .snz {
     box-shadow:
       0 0 0 100vmax rgba(0, 0, 0, 0.25),
@@ -9627,6 +9634,8 @@ svg.i :is(path, circle, rect, line, polyline, polygon) {
   }
   #laterbox .snz > button,
   #actnote .snz > button,
+  .list .movemenu > button,
+  .list .movemenu > a,
   #laterbox .snz > a,
   #actnote .snz > a {
     min-height: 52px;
@@ -9635,8 +9644,14 @@ svg.i :is(path, circle, rect, line, polyline, polygon) {
     border-radius: 14px;
     font-size: 15px;
   }
+  .list .movemenu > .mm-new,
+  #actnote .movemenu > .mm-new {
+    display: flex;
+    border-radius: 0;
+  }
   @media (prefers-reduced-motion: no-preference) {
     #laterbox .snz,
+    .list .movemenu,
     #actnote .snz {
       animation: sheet-up 0.26s var(--ease) both;
     }
@@ -10116,7 +10131,7 @@ svg.i :is(path, circle, rect, line, polyline, polygon) {
     opacity: 0;
     pointer-events: none;
   }
-  .app:has(#actnote .snz, #laterbox .snz, .reader .tmore[open]) ~ .toast {
+  .app:has(#actnote .snz, #laterbox .snz, .list .movemenu, .reader .tmore[open]) ~ .toast {
     opacity: 0;
     pointer-events: none;
   }
@@ -12109,4 +12124,27 @@ html:root :is(.me-b, .ac-id, .acct .me-a) .av {
   object-fit: cover;
   object-position: top;
   overflow: clip;
+}
+@media (max-width: 760px) and (hover: none) {
+  .lh.lbar.on {
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 70px;
+    padding: 0 4px 0 calc(var(--gut) + 8px);
+    border-radius: 0;
+    background: var(--bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: inset 0 -1px 0 var(--hair);
+  }
+}
+@media (max-width: 760px) and (hover: none) {
+  .lh.lbar.on .lcount {
+    height: 22px;
+    line-height: 22px;
+  }
+  .lh.lbar.on .lsel {
+    white-space: normal;
+  }
 }

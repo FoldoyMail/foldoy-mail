@@ -2392,6 +2392,7 @@ function renderList() {
     S.picked.forEach(id => here.has(id) || S.picked.delete(id));
   }
   if (!S.picked.size) S.lastPick = null;
+  if (picking()) unlight();
   const old = list.querySelector('.rows[data-k]'),
     top = old?.dataset.k === S.key ? old.scrollTop : 0,
     on =
@@ -2502,12 +2503,14 @@ function renderList() {
   watchFab();
   pullToRefresh();
   markCurrent(S.sel);
-  if (S.picked.size !== said)
-    sayPicked(S.picked.size ? `${S.picked.size} selected` : 'Nothing is selected');
-  said = S.picked.size;
+  if (pickedText() !== said) sayPicked(pickedText() || 'Nothing is selected');
+  said = pickedText();
   if (S.behind && !said) setTimeout(checkNew);
 }
-let said = 0;
+const pickedFirst = () => S.picked.size === S.items.length && !!S.next;
+const pickedText = () =>
+  S.picked.size ? `${pickedFirst() ? 'First ' : ''}${S.picked.size} selected` : '';
+let said = '';
 const sayer = document.createElement('p');
 sayer.className = 'sr';
 sayer.setAttribute('role', 'status');
@@ -2740,9 +2743,9 @@ function listBar() {
   if (n) {
     const inTrash = S.folder === 'trash',
       inJunk = S.folder === 'junk';
-    return `<div class="lh lbar on" role="toolbar" aria-label="${n} selected">
-      <button class="pickall" type="button" data-act="pickall" aria-pressed="${all ? 'true' : 'mixed'}" title="${all ? 'Select none' : 'Select all'}" aria-label="${all ? 'Select none' : 'Select all'}">${icon('squarecheck')}</button>
-      <span class="lcount">${n}<span class="lsel"> selected</span></span><span class="sp"></span>
+    return `<div class="lh lbar on" role="toolbar" aria-label="${pickedText()}">
+      <button class="pickall" type="button" data-act="pickall" aria-pressed="${all ? 'true' : 'mixed'}" title="${all ? 'Select none' : 'Select all'}" aria-label="Select all">${icon('squarecheck')}</button>
+      <span class="lcount">${pickedFirst() ? '<span class="lfirst">First </span>' : ''}${n}<span class="lsel"> selected</span></span><span class="sp"></span>
       ${S.folder !== 'archive' && S.folders.some(f => f.role === 'archive') ? `<button class="iconbtn" type="button" data-bulk="archive" title="Archive" aria-label="Archive">${icon('archive')}</button>` : ''}
       ${
         S.items.some(x => S.picked.has(x.id) && x.unread)
@@ -2752,10 +2755,10 @@ function listBar() {
       ${
         S.items.some(x => S.picked.has(x.id)) &&
         S.items.every(x => !S.picked.has(x.id) || x.flagged)
-          ? `<button class="iconbtn" type="button" data-bulk="unstar" title="Remove star" aria-label="Remove star" aria-pressed="true">${icon('star')}</button>`
+          ? `<button class="iconbtn" type="button" data-bulk="unstar" title="Remove star" aria-label="Star" aria-pressed="true">${icon('star')}</button>`
           : `<button class="iconbtn" type="button" data-bulk="star" title="Star" aria-label="Star">${icon('star')}</button>`
       }
-      <button class="iconbtn" type="button" data-bulk="move" title="Move to" aria-label="Move to" aria-haspopup="menu">${icon('folder')}</button>
+      <button class="iconbtn" type="button" data-bulk="move" title="Move to" aria-label="Move to" aria-haspopup="menu" aria-expanded="false">${icon('folder')}</button>
       ${inJunk ? '' : `<button class="iconbtn" type="button" data-bulk="junk" title="Move to junk" aria-label="Move to junk">${icon('junk')}</button>`}
       <button class="iconbtn" type="button" data-bulk="${inTrash ? 'delete' : 'trash'}" title="${inTrash ? 'Delete for good' : 'Delete'}" aria-label="${inTrash ? 'Delete for good' : 'Delete'}">${icon('trash')}</button>
       <button class="iconbtn" type="button" data-act="unpick" title="Clear selection" aria-label="Clear selection">${icon('close')}</button>
@@ -2898,8 +2901,18 @@ async function bulk(kind) {
       );
     }
   }
+  const at = document.activeElement?.closest?.('#list .row[data-id]')?.dataset.id || rows[0].id,
+    i = beforeItems.findIndex(x => x.id === at),
+    stays = x => !picked.has(x.id),
+    next = gone && (beforeItems.slice(i).find(stays) || beforeItems.slice(0, i).findLast(stays));
   S.picked.clear();
   renderList();
+  if (next) {
+    S.cursor = S.unseen = next.id;
+    if (!phone() && listInFront() && document.activeElement === document.body)
+      list.querySelector(`.row[data-id="${CSS.escape(next.id)}"]`)?.focus({ preventScroll: true });
+    if (list.querySelector('.row:focus-visible')) S.unseen = null;
+  }
   toast(
     (to
       ? `Moved to ${folderLabel(to)}`
@@ -2974,7 +2987,7 @@ function rowHtml(m, base) {
     const pv = m.locked ? 'Encrypted. Load your key to read it.' : m.preview;
     const on = S.picked.has(m.id);
     return `<a class="row ${m.unread ? 'unread' : ''} ${on ? 'picked' : ''}" role="listitem" href="${esc(base)}/${esc(m.id)}" data-id="${esc(m.id)}">
-      <span class="pick" data-pick="${m.id}" role="checkbox" aria-checked="${on}" aria-label="Select" title="Select">${avatar(out ? m.to[0] || m.from : m.from)}<span class="box">${icon('squarecheck')}</span></span>
+      <span class="pick" data-pick="${m.id}" role="checkbox" aria-checked="${on}" aria-label="${on ? 'Selected' : 'Select'}" title="Select">${avatar(out ? m.to[0] || m.from : m.from)}<span class="box">${icon('squarecheck')}</span></span>
       <span class="r1"><span class="from">${hl(who)}</span>${n > 1 ? `<span class="tc">${n}</span>` : ''}${m.snoozed_until ? `<time class="snzt" datetime="${m.snoozed_until}">${icon('clock')}${snzWhen(m.snoozed_until)}</time>` : m.send_at ? `<time class="snzt" datetime="${m.send_at}">${icon('sent')}${snzWhen(m.send_at)}</time>` : `<time datetime="${m.date}">${when(m.date)}</time>`}</span>
       <span class="r2">${m.encrypted ? `<span class="rlock" data-tip="${rowLock(m)}" aria-label="${rowLock(m)}" role="img">${icon('lock')}</span>` : ''}${wait ? `<span class="subj"><i class="skb" style="width:${skw(m.id, 42, 78)}%"></i></span><span class="pv"><i class="skb" style="width:${skw(m.id + 'p', 62, 94)}%"></i></span>` : `<span class="subj">${m.locked ? 'Encrypted message' : m.subject ? hl(m.subject) : '(no subject)'}</span>`}${wait ? '' : pv ? `<span class="pv">${m.via_alias ? `<span class="via">${esc(m.via_alias.split('@')[0])}</span>` : ''}${hl(pv)}</span>` : `<span class="pv">${m.via_alias && !m.encrypted ? `<span class="via">${esc(m.via_alias.split('@')[0])}</span>` : '&nbsp;'}</span>`}<span class="marks">${m.attachments ? `<span class="ac" title="${m.attachments} attachments">${icon('clip')}</span>` : ''}<span class="star${m.flagged ? ' fl' : ''}" data-star="${m.id}" role="button" aria-pressed="${!!m.flagged}" aria-label="${m.flagged ? 'Starred' : 'Star'}" title="${m.flagged ? 'Starred' : 'Star'}">${icon('star')}</span></span></span>${rowActs(m)}
     </a>`;
@@ -3254,6 +3267,7 @@ function markCurrent(id) {
     true,
   );
 }
+let sheetTap = 0;
 {
   let held = null,
     swallow = false;
@@ -3272,6 +3286,7 @@ function markCurrent(id) {
       if (
         !r ||
         !phone() ||
+        sheetTap ||
         e.touches.length !== 1 ||
         e.target.closest('[data-pick],[data-star],button')
       )
@@ -3374,9 +3389,7 @@ list.addEventListener(
       return renderList();
     }
     if (t.dataset.act === 'pickall') {
-      if (S.picked.size !== S.items.length) return pickAll();
-      S.picked.clear();
-      return renderList();
+      return allOrNone();
     }
     S.unreadOnly = !S.unreadOnly;
     S.picked.clear();
@@ -3393,11 +3406,23 @@ function pickAll() {
   S.lastPick = null;
   renderList();
 }
+function allOrNone() {
+  if (!S.items.length || S.picked.size !== S.items.length) return pickAll();
+  S.picked.clear();
+  renderList();
+}
 const listInFront = () =>
   app.dataset.view === 'mail' &&
   !!list.querySelector('.rows') &&
   (splitPane() || app.dataset.depth !== 'pane');
 const picking = () => S.picked.size > 0 && listInFront();
+list.addEventListener('pointerdown', () => (S.unseen = null), true);
+const pageLit = () => {
+  const g = getSelection();
+  return !!g?.rangeCount && !g.isCollapsed && g.containsNode(list);
+};
+const unlight = () => pageLit() && getSelection().removeAllRanges();
+addEventListener('hashchange', unlight);
 list.addEventListener(
   'click',
   async e => {
@@ -8409,13 +8434,11 @@ function moveMenu(bulkMode, at) {
     return;
   }
   if (bulkMode) {
-    const old = list.querySelector('.movemenu');
-    if (old) {
-      old.remove();
-      return;
-    }
+    if (list.querySelector('.movemenu')) return closeFloat();
+    const btn = list.querySelector('.lbar [data-bulk="move"]');
     list.querySelector('.lbar')?.insertAdjacentHTML('afterend', html);
-    floatMenu(list.querySelector('.movemenu'), list.querySelector('.lbar [data-bulk="move"]'));
+    floatMenu(list.querySelector('.movemenu'), btn);
+    btn?.setAttribute('aria-expanded', 'true');
     list.querySelector('[data-moveto]')?.focus({ preventScroll: true });
     return;
   }
@@ -8468,6 +8491,7 @@ function closeFloat() {
   if (lb && lb.innerHTML) lb.innerHTML = '';
   const mm = list.querySelector('.movemenu');
   if (mm) mm.parentNode.removeChild(mm);
+  list.querySelector('.lbar [data-bulk="move"]')?.setAttribute('aria-expanded', 'false');
   list.querySelectorAll('.row.ctx').forEach(x => x.classList.remove('ctx'));
   list.querySelectorAll('.ctxsnz').forEach(x => x.parentNode.removeChild(x));
   S.rowAct = null;
@@ -12662,10 +12686,13 @@ document.addEventListener('click', async e => {
     return renderList();
   }
   if (a === 'more' && S.q && S.next?.at != null) {
-    const r = await idx.query(S.q, S.next.at);
+    const from = S.next.at,
+      r = await idx.query(S.q, from);
     if (!r) return;
-    S.items.push(...r.rows);
-    S.next = r.found > S.items.length ? { at: S.items.length, total: r.found } : null;
+    const at = from + r.rows.length,
+      have = new Set(S.items.map(x => x.id));
+    S.items.push(...r.rows.filter(x => !have.has(x.id)));
+    S.next = r.rows.length && r.found > at ? { at, total: r.found } : null;
     return renderList();
   }
   if (a === 'more' && S.q && !S.next) return;
@@ -12952,27 +12979,28 @@ document.addEventListener(
 );
 
 {
-  let eat = 0;
   document.addEventListener(
     'pointerdown',
     e => {
+      sheetTap = 0;
       if (!phone()) return;
-      const sheet = $('#laterbox .snz, #actnote .snz');
+      const sheet = $('#laterbox .snz, #actnote .snz, .list .movemenu');
       if (!sheet || sheet.contains(e.target)) return;
       e.preventDefault();
-      eat = Date.now();
+      sheetTap = Date.now();
       closeFloat();
     },
     true,
   );
+  document.addEventListener('pointerup', () => sheetTap && (sheetTap = Date.now()), true);
   document.addEventListener(
     'click',
     e => {
-      if (eat && Date.now() - eat < 500) {
+      if (sheetTap && Date.now() - sheetTap < 500) {
         e.preventDefault();
         e.stopPropagation();
       }
-      eat = 0;
+      sheetTap = 0;
     },
     true,
   );
@@ -12985,15 +13013,15 @@ document.addEventListener(
   const layerOpen = () =>
     phone() &&
     !!(
-      $('#laterbox .snz, #actnote .snz') ||
+      $('#laterbox .snz, #actnote .snz, .list .movemenu') ||
       $('details.tmore[open]') ||
       $('#acsheet') ||
       app.classList.contains('rail-open') ||
-      S.picked.size ||
+      picking() ||
       document.activeElement === q()
     );
   const closeTop = () => {
-    if ($('#laterbox .snz, #actnote .snz')) return closeFloat();
+    if ($('#laterbox .snz, #actnote .snz, .list .movemenu')) return closeFloat();
     const d = $('details.tmore[open]');
     if (d) {
       d.open = false;
@@ -13001,7 +13029,7 @@ document.addEventListener(
     }
     if ($('#acsheet')) return acctSheet(false);
     if (app.classList.contains('rail-open')) return closeRail();
-    if (S.picked.size) {
+    if (picking()) {
       S.picked.clear();
       return renderList();
     }
@@ -13039,6 +13067,7 @@ document.addEventListener(
     if (guarded && layerOpen()) {
       guarded = false;
       closeTop();
+      check();
       return;
     }
     guarded = false;
@@ -13141,7 +13170,9 @@ function step(d, open) {
     rows.findIndex(r => r === document.activeElement) >= 0
       ? rows.findIndex(r => r === document.activeElement)
       : rows.findIndex(r => r.dataset.id === (S.sel || S.cursor));
-  const n = Math.max(0, Math.min(rows.length - 1, cur < 0 ? 0 : cur + d));
+  const late = d > 0 && !S.sel && S.unseen && rows[cur]?.dataset.id === S.unseen;
+  S.unseen = null;
+  const n = Math.max(0, Math.min(rows.length - 1, cur < 0 ? 0 : late ? cur : cur + d));
   rows[n].focus({ preventScroll: false });
   rows[n].scrollIntoView({ block: 'nearest' });
   S.cursor = rows[n].dataset.id;
@@ -13206,7 +13237,7 @@ const KEYS = [
   ['b', 'Snooze'],
   ['#', 'Delete'],
   ['s', 'Star'],
-  ['u', 'Mark unread'],
+  ['u', 'Mark read or unread'],
   ['/', 'Search'],
   ['g i', 'Inbox'],
   ['g a', 'Aliases'],
@@ -13256,12 +13287,14 @@ document.addEventListener('keydown', e => {
     return;
   }
   const typing = e.target.closest('input, textarea, select, [contenteditable]');
-  if (
+  const ctrlA =
     (MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) &&
     !e.shiftKey &&
     !e.altKey &&
     (/^a$/i.test(e.key) || (e.code === 'KeyA' && !/^[a-z]$/i.test(e.key))) &&
-    !typing &&
+    !typing;
+  if (
+    ctrlA &&
     listInFront() &&
     S.folder !== 'screener' &&
     !pane.contains(document.activeElement) &&
@@ -13269,7 +13302,12 @@ document.addEventListener('keydown', e => {
     !$('.snz.floating, #acsheet')
   ) {
     e.preventDefault();
-    if (!e.repeat) pickAll();
+    if (!e.repeat) allOrNone();
+    return;
+  }
+  if (ctrlA && pageLit()) {
+    e.preventDefault();
+    if (!e.repeat) unlight();
     return;
   }
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && $('#cform')) {
@@ -13278,6 +13316,7 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (e.key === 'Escape') {
+    if (!typing) unlight();
     setTimeout(() => {
       if (document.activeElement === document.body && app.dataset.view === 'mail')
         list
@@ -13510,7 +13549,7 @@ document.addEventListener('keydown', e => {
     case 'u':
       if (inMail && picking()) {
         e.preventDefault();
-        bulk('unread');
+        bulk(S.items.some(x => S.picked.has(x.id) && x.unread) ? 'read' : 'unread');
       } else if (inMail && S.sel) {
         e.preventDefault();
         act('unread');

@@ -2966,7 +2966,8 @@ body.dock-drag {
     display: none;
   }
   :root[data-look='b'] .list .lbar .lcount {
-    margin-right: 10px;
+    min-width: 90px;
+    margin: 0 10px 0 0;
   }
 }
 
@@ -3098,24 +3099,47 @@ body.dock-drag {
 }
 
 @media (min-width: 1024px), (hover: hover) {
-  :root[data-look='b'][data-pane='right'] .list .lbar {
-    gap: 0;
+  :root[data-look='b'][data-pane='right'] .app[data-view='mail'] .list > .lh {
+    padding-left: 14px;
+  }
+  :root[data-look='b'][data-pane='right'] .app[data-view='mail'] .list > .lh .pickall {
+    margin-right: 1px;
+  }
+  :root[data-look='b'][data-pane='right'] .app[data-view='mail'] .list > .lbar.on {
+    container-type: inline-size;
+    gap: 2px;
+    padding-right: 8px;
+  }
+  :root[data-look='b'][data-pane='right'] .app[data-view='mail'] .list > .lbar.on .pickall {
+    margin-right: 5px;
   }
   :root[data-look='b'][data-pane='right'] .list .lbar .iconbtn {
     width: 30px;
     height: 30px;
   }
-  :root[data-look='b'][data-pane='right'] .list .lbar [aria-label='Clear selection'] {
-    display: none;
-  }
   :root[data-look='b'][data-pane='right'] .list .lbar .lcount {
-    margin: 0 6px 0 2px;
-    white-space: nowrap;
+    margin-right: 4px;
   }
-}
-@media (min-width: 1024px), (hover: hover) {
-  :root[data-look='b'][data-pane='right'] .list .lbar .lsel {
-    display: none;
+  @container (max-width: 397px) {
+    :root[data-look='b'][data-pane='right'] .list .lbar .lcount:has(.lfirst) .lsel {
+      display: none;
+    }
+  }
+  @container (max-width: 363px) {
+    :root[data-look='b'][data-pane='right'] .list .lbar .lsel {
+      display: none;
+    }
+    :root[data-look='b'][data-pane='right'] .list .lbar .lcount {
+      min-width: 28px;
+    }
+  }
+  @container (max-width: 329px) {
+    :root[data-look='b'][data-pane='right']
+      .list
+      .lbar
+      :is([data-bulk='star'], [data-bulk='unstar'], [data-bulk='junk']) {
+      display: none;
+    }
   }
 }
 
@@ -7576,4 +7600,63 @@ body.locked .lockst .way .acts {
 }
 .reader .tm[aria-expanded='true'] .tm-a {
   display: block;
+}
+
+@media (min-width: 1024px), (hover: hover) {
+  :root:root[data-look='b'] .rows[data-k]:not(.scrl) .row.picked.picked.picked {
+    background: color-mix(in srgb, var(--ink) 14%, var(--k-panel));
+  }
+  :root[data-look='b'] .app[data-view='mail'] .list > .rows {
+    border-radius: 0 0 16px 16px;
+  }
+  :root[data-look='b'][data-pane='right']
+    .rows[data-picking]:not(.scrl)
+    .row.row[aria-current='true']:not(.picked) {
+    background: transparent;
+  }
+  :root[data-look='b'][data-theme='light'][data-pane='right']
+    .rows[data-picking]:not(.scrl)
+    .row.row[aria-current='true']:not(.picked) {
+    background: #f2f2f3;
+  }
+  :root[data-look='b'][data-pane='right']
+    .rows[data-picking]:not(.scrl)
+    .row.row.unread[aria-current='true']:not(.picked) {
+    background: var(--k-unread);
+  }
+  :root[data-look='b'][data-pane='right']:not([data-kbd])
+    .rows[data-picking]:not(.scrl)
+    .row.row[aria-current='true']:not(.picked):hover {
+    background: color-mix(in srgb, var(--ink) 6%, var(--k-panel));
+  }
+  :root[data-look='b'][data-theme='light'][data-pane='right']:not([data-kbd])
+    .rows[data-picking]:not(.scrl)
+    .row.row[aria-current='true']:not(.picked):hover {
+    background: #ebebeb;
+  }
+  :root[data-look='b'][data-pane='right']:not([data-kbd])
+    .rows[data-picking]:not(.scrl)
+    .row.row.row.unread[aria-current='true']:not(.picked):hover {
+    background: var(--k-cur);
+  }
+}
+@media (forced-colors: active) {
+  .rows .row:focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: -2px;
+  }
+  .pickall .i,
+  .pick .box .i {
+    forced-color-adjust: none;
+    outline: 1.5px solid CanvasText;
+    outline-offset: -1.5px;
+  }
+  .pickall[aria-pressed='true'] .i,
+  .row.picked .pick .box .i {
+    background: Highlight;
+    color: HighlightText;
+  }
+  .pickall[aria-pressed='mixed'] .i path {
+    stroke: CanvasText;
+  }
 }
