@@ -347,7 +347,45 @@ const tone = p => {
 const MARK =
   '<svg class="mk" viewBox="0 0 100 100" aria-hidden="true"><path d="M14 47.75H76A31 31 0 0 0 14 47.75Z"/><path d="M24 52.25H86A31 31 0 0 1 24 52.25Z"/></svg>';
 const avatar = (p, cls = '') =>
-  `<span class="av ${tone(p)}${cls}" aria-hidden="true">${tone(p) === 'house' ? MARK : esc(initials(p))}${p?.brand && S.me?.images !== false && tone(p) !== 'house' ? `<img class="logo" src="/mail/api/logo?d=${encodeURIComponent(p.brand)}&amp;s=${encodeURIComponent(p.brand_sig || '')}" alt="" loading="lazy" decoding="async">` : ''}</span>`;
+  `<span class="av ${tone(p)}${cls}" aria-hidden="true">${tone(p) === 'house' ? MARK : esc(initials(p))}${p?.brand && tone(p) !== 'house' ? `<img class="logo" src="/mail/api/logo?d=${encodeURIComponent(p.brand)}&amp;s=${encodeURIComponent(p.brand_sig || '')}" alt="" loading="lazy" decoding="async">` : ''}</span>`;
+const logoFits = new Map();
+function logoFit(img) {
+  if (logoFits.has(img.src)) return logoFits.get(img.src);
+  let fit = {};
+  try {
+    const n = 16,
+      c = Object.assign(document.createElement('canvas'), { width: n, height: n }),
+      x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(img, 0, 0, n, n);
+    const d = x.getImageData(0, 0, n, n).data,
+      at = (i, j) => [...d.slice((j * n + i) * 4, (j * n + i) * 4 + 4)],
+      all = Array.from({ length: n * n }, (_, k) => ({
+        p: at(k % n, k >> 4),
+        r: Math.hypot((k % n) - 7.5, (k >> 4) - 7.5),
+      }));
+    if (
+      [at(0, 0), at(n - 1, 0), at(0, n - 1), at(n - 1, n - 1)].filter(p => p[3] < 128).length > 1
+    ) {
+      const rim = [at(1, 7), at(n - 2, 7), at(7, 1), at(7, n - 2)],
+        near = [0, 1, 2].every(
+          k => Math.max(...rim.map(p => p[k])) - Math.min(...rim.map(p => p[k])) < 48,
+        );
+      if (near && all.every(q => q.r > 6.6 || q.p[3] > 230))
+        fit = {
+          bg: `rgb(${[0, 1, 2].map(k => Math.round(rim.reduce((s, p) => s + p[k], 0) / 4)).join(', ')})`,
+        };
+      else {
+        const seen = all.filter(q => q.p[3] > 60);
+        fit = {
+          cut: true,
+          dk: seen.filter(q => Math.min(...q.p.slice(0, 3)) > 225).length > seen.length * 0.9,
+        };
+      }
+    }
+  } catch (_) {}
+  logoFits.set(img.src, fit);
+  return fit;
+}
 document.addEventListener(
   'error',
   e => {
@@ -358,8 +396,14 @@ document.addEventListener(
 document.addEventListener(
   'load',
   e => {
-    if (e.target?.classList?.contains('logo') && e.target.naturalWidth > 1)
+    if (e.target?.classList?.contains('logo') && e.target.naturalWidth > 1) {
+      const fit = logoFit(e.target);
+      e.target.classList.toggle('cut', !!fit.cut);
+      e.target.classList.toggle('dk', !!fit.dk);
+      if (fit.bg) e.target.style.backgroundColor = fit.bg;
       e.target.classList.add('ok');
+      e.target.parentElement.style.background = 'none';
+    }
   },
   true,
 );

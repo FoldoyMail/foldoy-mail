@@ -1591,6 +1591,12 @@ textarea::placeholder {
   background: #ffffff;
   border-radius: 50%;
 }
+.av .logo.cut {
+  padding: 11%;
+}
+.av .logo.dk {
+  background: #1c1c1e;
+}
 .pick {
   position: relative;
   display: grid;

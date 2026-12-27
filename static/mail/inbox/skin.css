@@ -483,8 +483,9 @@
     color: #c3c3ca;
   }
 
-  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row .pick > .av {
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row.row .pick > .av {
     display: grid;
+    visibility: visible;
     border-radius: 7px;
     font-size: 12px;
   }
@@ -498,39 +499,24 @@
   :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row > .pick {
     border-radius: 8px;
   }
-  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row .pick > .box {
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row.row .pick > .box {
     display: none;
   }
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row.row.picked .pick > .av,
   :root:root:root[data-skin][data-look='b']
-    .rows[data-k]:not(.scrl)
-    .row:is(:hover, .picked, :focus-visible)
-    .pick
-    > .av,
-  :root:root:root[data-skin][data-look='b'] .rows[data-picking]:not(.scrl) .row .pick > .av {
-    display: none;
-  }
-  :root:root:root[data-skin][data-look='b']
-    .rows[data-k]:not(.scrl)
-    .row:is(:hover, .picked, :focus-visible)
-    .pick
-    > .box,
-  :root:root:root[data-skin][data-look='b'] .rows[data-picking]:not(.scrl) .row .pick > .box {
-    display: grid;
-  }
-  :root:root:root[data-skin][data-look='b'][data-kbd]
-    .rows[data-k]:not(.scrl):not([data-picking])
-    .row:hover:not(.picked):not(:focus-visible)
+    .rows[data-k][data-picking]:not(.scrl)
+    .row.row
     .pick
     > .av {
-    display: grid;
-    visibility: visible;
+    display: none;
   }
-  :root:root:root[data-skin][data-look='b'][data-kbd]
-    .rows[data-k]:not(.scrl):not([data-picking])
-    .row:hover:not(.picked):not(:focus-visible)
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row.row.picked .pick > .box,
+  :root:root:root[data-skin][data-look='b']
+    .rows[data-k][data-picking]:not(.scrl)
+    .row.row
     .pick
     > .box {
-    display: none;
+    display: grid;
   }
   :root:root:root[data-skin][data-look='b'][data-kbd]
     .rows[data-k]:not(.scrl)
