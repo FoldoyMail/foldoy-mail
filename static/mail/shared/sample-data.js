@@ -1,442 +1,898 @@
-export const ME = { name: 'Mira Solberg', addr: 'mira@veil.no' };
-
-const H = 60,
-  D = 24 * 60;
+export const ME = { name: 'Alice Morgan', addr: 'alice@foldoy.com' };
 
 export const ALIASES = [
   {
     id: 'a1',
     address: 'bikes.k2f@veil.no',
-    note: 'Brekkevik Sykkel',
+    note: 'Corner Cycles',
     active: true,
-    created_ago: 41 * D,
+    created_ago: 59040,
     received: 6,
     blocked: 0,
   },
   {
     id: 'a2',
     address: 'news.p9t@veil.no',
-    note: 'Fjellstua newsletter',
+    note: 'Newsletters',
     active: true,
-    created_ago: 88 * D,
+    created_ago: 126720,
     received: 14,
     blocked: 0,
   },
   {
     id: 'a3',
     address: 'parcels.m4q@veil.no',
-    note: 'Kvikk Levering',
+    note: 'Oakfield Parcels',
     active: true,
-    created_ago: 20 * D,
+    created_ago: 28800,
     received: 3,
     blocked: 0,
   },
   {
     id: 'a4',
     address: 'deals.x7r@veil.no',
-    note: 'Cruise contest',
+    note: 'Contest',
     active: false,
-    created_ago: 130 * D,
+    created_ago: 187200,
     received: 41,
     blocked: 128,
   },
 ];
 
-const POWER = { name: 'Nordvik Energi', addr: 'kundeservice@nordvik-energi.no' };
-const DENTIST = { name: 'Fjordtann Tannklinikk', addr: 'timebok@fjordtann.no' };
-const JONAS = { name: 'Jonas Aalberg', addr: 'jonas@dm.fo' };
-const SELMA = { name: 'Selma Okafor', addr: 'selma.okafor@foldoy.com' };
-const HALLVARD = { name: 'Hallvard Lien', addr: 'hallvard@veil.no' };
-const ANA = { name: 'Ana Ruiz', addr: 'ana.ruiz@foldoy.com' };
-
-const billHtml = `
-<h1>Your electricity bill for October</h1>
-<p>Hello Mira,</p>
-<p>Your bill for October is ready. It is paid by direct debit on 28 November.</p>
-<table role="presentation">
-  <tr><td>Used</td><td>412 kWh</td></tr>
-  <tr><td>Power</td><td>NOK 389.20</td></tr>
-  <tr><td>Grid rent</td><td>NOK 214.00</td></tr>
-  <tr><td>To pay</td><td><b>NOK 603.20</b></td></tr>
-</table>
-<p>October was 9% lower than last October.</p>
-<p>Nordvik Energi</p>`;
-
-const billText = `Hello Mira,
-
-Your bill for October is ready. It is paid by direct debit on 28 November.
-
-Used: 412 kWh
-Power: NOK 389.20
-Grid rent: NOK 214.00
-To pay: NOK 603.20
-
-October was 9% lower than last October.
-
-Nordvik Energi`;
-
-const dentistText = `Hello Mira,
-
-This is a reminder of your check-up on Tuesday 24 November at 08:30 with Dr. Hauge.
-
-If you can't come, cancel or move it by Monday at 12:00 by answering this email or calling 71 22 40 10.
-
-Fjordtann Tannklinikk
-Strandgata 4`;
-
 export const MESSAGES = [
   {
-    id: 'm1',
-    thread_id: 't1',
+    id: 'n1',
+    thread_id: 'lease',
     folder: 'inbox',
-    from: POWER,
-    to: [ME],
-    subject: 'Your electricity bill for October',
-    ago: 14,
-    unread: true,
-    flagged: false,
-    via_alias: null,
-    text: billText,
-    html: billHtml,
-  },
-  {
-    id: 'm2',
-    thread_id: 't2',
-    folder: 'inbox',
-    from: JONAS,
-    to: [ME, SELMA],
-    subject: 'Cabin weekend, the plan',
-    ago: 52,
-    unread: true,
-    flagged: true,
-    via_alias: null,
-    text: `Hi both,
-
-Here is where we landed. We take the 16:40 ferry on Friday and Hallvard picks us up at the quay. I'll bring food for Friday night, Selma has Saturday, Mira, can you do Sunday breakfast?
-
-The cabin has no signal past the second bend, so if you need to reach anyone, do it before we leave the road.
-
-Firewood is stacked behind the shed. Bring wool socks. Last time the floor was freezing until noon.
-
-Jonas`,
-  },
-  {
-    id: 'm3',
-    thread_id: 't3',
-    folder: 'inbox',
-    from: { name: 'Brekkevik Sykkel', addr: 'ordre@brekkevik-sykkel.no' },
-    to: [{ name: '', addr: 'bikes.k2f@veil.no' }],
-    subject: 'Order 20417 has shipped',
-    ago: 3 * H + 10,
-    unread: false,
-    flagged: false,
-    via_alias: 'bikes.k2f@veil.no',
-    text: `Thanks for your order.
-
-Order 20417 left our workshop this morning.
-
-Winter tyre, 29 x 2.25, studded: NOK 649
-Tyre lever set: NOK 89
-Shipping: free
-
-Your parcel goes with Kvikk Levering. You'll get a message from them when it reaches your locker.
-
-Brekkevik Sykkel`,
-  },
-  {
-    id: 'm4',
-    thread_id: 't4',
-    folder: 'inbox',
-    from: SELMA,
-    to: [ME],
-    subject: 'Photos from Saturday',
-    ago: 22 * H,
-    unread: false,
-    flagged: false,
-    via_alias: null,
-    attachments: [
+    from: {
+      name: 'Daniel Brooks',
+      addr: 'daniel.brooks@brookslettings.example',
+    },
+    to: [
       {
-        id: 'f1',
-        name: 'pier.jpg',
-        size: 2480000,
-        type: 'image/jpeg',
-        b64: '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAGrAoADASIAAhEBAxEB/8QAGQABAQEBAQEAAAAAAAAAAAAAAAECBAcF/8QAIRABAQABAAsAAAAAAAAAAAAAABEDAQQGFRZSVZGj0dL/xAAZAQEBAQEBAQAAAAAAAAAAAAAAAgEEBQP/xAAZEQEBAAMBAAAAAAAAAAAAAAAAEQECFFH/2gAMAwEAAhEDEQA/APujUI7a5IyNQhSMjUIUjI1CFIyNQhSMjUIUjI1CFIyNQhSMjUIUjI1CFIyNQhSMjUIUjI1CFIyNQhSMjUIUjI1CFIyNQhSMjUIUjI1CFIyNQhSMjUIUjI1CFIyNQhSMjUIUjI1CFIyNQhSMjUIUjI1CFIyNQhSMjUIUjI1CFIyNQhSMjUIUjI1CFIyNQhSMjUIUjI1CFIyNQhSMjUIUjI1CFICwiFRBYQIgsIEQWECILCBEFhAiCwgRBYQIgsIEQWECILCBEFhAiCwgRBYQIgsIEQWECILCBEFhAiCwgRBYQIgsIEQWECILCBEFhAiCwgRBYQIgsIEQWECILCBEFhAiCwgRBYQIgsIEQWECILCBEFhAiCwgRBYQIgsIEQWECNCiapBQogoUQUKIKFEFCiChRBQogoUQUKIKFEFCiChRBQogoUQUKIKFEFCiChRBQogoUQUKIKFEFCiChRBQogoUQUKIKFEFCiChRBQogoUQUKIKFEFCiChRBQogoUQUKKKJrYgoUiChSIKFIgoUiChSIKFIgoUiChSIKFIgoUiChSIKFIgoUiChSIKFIgoUiChSIKFIgoUiChSIKFIgoUiChSIKFIgoUiChSIKFIgoUiChSIKFIgoUiChSIKFIgoUiChSIKFIgoUiChSIKFIoolUQUCIKBEFAiCgRBQIgoEQUCIKBEFAiCgRBQIgoEQUCIKBEFAiCgRBQIgoEQUCIKBEFAiCgRBQIgoEQUCIKBEFAiCgRBQIgoEQUCIKBEFAiCgRBQIgoEQUCIKBEFAiiiapBQogoUQUKIKFEFCiChRBQogoUQUKIKFEFCiChRBQogoUQUKIKFEFCiChRBQogoUQUKIKFEFCiChRBQogoUQUKIKFEFCiChRBQogoUQUKIKFEFCiChRBQogoUQUKKKJVEFAiCgRBQIgoEQUCIKBEFAiCgRBQIgoEQUCIKBEFAiCgRBQIgoEQUCIKBEFAiCgRBQIgoEQUCIKBEFAiCgRBQIgoEQUCIKBEFAiCgRBQIgoEQUCIKBEFAiCgRBQIoohSCgIKAgoCCgIKAgoCCgIKAgoCCgIKAgoCCgIKAgoCCgIKAgoCCgIKAgoCCgIKAgoCCgIKAgoCCgIKAgoCCgIKAgoCCgIKAgoCCgIKAgoCjQmqZGgoyNBRkaCjI0FGRoKMjQUZGgoyNBRkaCjI0FGRoKMjQUZGgoyNBRkaCjI0FGRoKMjQUZGgoyNBRkaCjI0FGRoKMjQUZGgoyNBRkaCjI0FGRoKMjQUZGgoyNBRkaCjI0FGRoKMjQUZGgoyNBRkaChCNCVRmEaAjMI0BGYRoCMwjQEZhGgIzCNARmEaAjMI0BGYRoCMwjQEZhGgIzCNARmEaAjMI0BGYRoCMwjQEZhGgIzCNARmEaAjMI0BGYRoCMwjQEZhGgIzCNARmEaAjMI0BGYRoCMwjQEZhGgIzCNARmEaAjMI0BGYRoCMwjQEZhGgIzCNARmEaAjMI0BGYRoCLCKJqkhFCiQihRIRQokIoUSEUKJCKFEhFCiQihRIRQokIoUSEUKJCKFEhFCiQihRIRQokIoUSEUKJCKFEhFCiQihRIRQokIoUSEUKJCKFEhFCiQihRIRQokIoUSEUKJCKFEhFCiQihRIRQokIoUSEUKJCKFEhFCiQihRIRQosIomqiQihSJCKFIkIoUiQihSJCKFIkIoUiQihSJCKFIkIoUiQihSJCKFIkIoUiQihSJCKFIkIoUiQihSJCKFIkIoUiQihSJCKFIkIoUiQihSJCKFIkIoUiQihSJCKFIkIoUiQihSJCKFIkIoUiQihSJCKFIkIoUiQihSJCKFIkIoUiQihSJCKFIkIoUiwiwia2JCLCFIkIsIUiQiwhSJCLCFIkIsIUiQiwhSJCLCFIkIsIUiQiwhSJCLCFIkIsIUiQiwhSJCLCFIkIsIUiQiwhSJCLCFIkIsIUiQiwhSJCLCFIkIsIUiQiwhSJCLCFIkIsIUiQiwhSJCLCFIkIsIUiQiwhSJCLCFIkIsIUiQiwhSJCLCFIkIsIUiQiwhSJCLCFIkIsIUiQiwhSJCLCFIkIsIUiQiwhSKLCJqkFhCiCwhRBYQogsIUQWEKILCFEFhCiCwhRBYQogsIUQWEKILCFEFhCiCwhRBYQogsIUQWEKILCFEFhCiCwhRBYQogsIUQWEKILCFEFhCiCwhRBYQogsIUQWEKILCFEFhCiCwhRBYQogsIUQWEKILCFEFhCiCwhRBYQooolUQUCIKBEFAiCgRBQIgoEQUCIKBEFAiCgRBQIgoEQUCIKBEFAiCgRBQIgoEQUCIKBEFAiCgRBQIgoEQUCIKBEFAiCgRBQIgoEQUCIKBEFAiCgRBQIgoEQUCIKBEFAiiiaqIKFIgoUiChSIKFIgoUiChSIKFIgoUiChSIKFIgoUiChSIKFIgoUiChSIKFIgoUiChSIKFIgoUiChSIKFIgoUiChSIKFIgoUiChSIKFIgoUiChSIKFIgoUiChSIKFIgoUiChSIKFIgoUiChSNQjyPjjaPqPhx/JxxtH1Hw4/l0cu/uHw6dPMvXIR5HxxtH1Hw4/k442j6j4cfycu/uDp08y9chHkfHG0fUfDj+TjjaPqPhx/Jy7+4OnTzL1yEeR8cbR9R8OP5OONo+o+HH8nLv7g6dPMvXIR5HxxtH1Hw4/k442j6j4cfycu/uDp08y9chHkfHG0fUfDj+TjjaPqPhx/Jy7+4OnTzL1yEeR8cbR9R8OP5OONo+o+HH8nLv7g6dPMvXIR5HxxtH1Hw4/k442j6j4cfycu/uDp08y9chHkfHG0fUfDj+TjjaPqPhx/Jy7+4OnTzL1yEeR8cbR9R8OP5OONo+o+HH8nLv7g6dPMvXIR5HxxtH1Hw4/k442j6j4cfycu/uDp08y9chHkfHG0fUfDj+TjjaPqPhx/Jy7+4OnTzL1yEeR8cbR9R8OP5OONo+o+HH8nLv7g6dPMvXIR5HxxtH1Hw4/k442j6j4cfycu/uDp08y9chHkfHG0fUfDj+TjjaPqPhx/Jy7+4OnTzL1yEeR8cbR9R8OP5OONo+o+HH8nLv7g6dPMvXIR5HxxtH1Hw4/k442j6j4cfycu/uDp08y9chHkfHG0fUfDj+TjjaPqPhx/Jy7+4OnTzL1yEeR8cbR9R8OP5OONo+o+HH8nLv7g6dPMvXIR5HxxtH1Hw4/k442j6j4cfycu/uDp08y9chHkfHG0fUfDj+TjjaPqPhx/Jy7+4OnTzL1yEeR8cbR9R8OP5OONo+o+HH8nLv7g6dPMvXIR5HxxtH1Hw4/k442j6j4cfycu/uDp08y9chHkfHG0fUfDj+TjjaPqPhx/Jy7+4OnTzL1yEeR8cbR9R8OP5OONo+o+HH8nLv7g6dPMvXIR5HxxtH1Hw4/k442j6j4cfycu/uDp08y9chHkfHG0fUfDj+TjjaPqPhx/Jy7+4OnTzL1yEeR8cbR9R8OP5OONo+o+HH8nLv7g6dPMvXIR5HxxtH1Hw4/k442j6j4cfycu/uDp08y9chHkfHG0fUfDj+TjjaPqPhx/Jy7+4OnTzL1yEeR8cbR9R8OP5OONo+o+HH8nLv7g6dPMvXIR5HxxtH1Hw4/k442j6j4cfycu/uDp08y9chHkfHG0fUfDj+TjjaPqPhx/Jy7+4OnTzL1yEeR8cbR9R8OP5OONo+o+HH8nLv7g6dPMvXIR5HxxtH1Hw4/k442j6j4cfycu/uDp08y9chHkfHG0fUfDj+TjjaPqPhx/Jy7+4OnTzL1yEeR8cbR9R8OP5OONo+o+HH8nLv7g6dPMvXIR5HxxtH1Hw4/k442j6j4cfycu/uDp08y9chHkfHG0fUfDj+TjjaPqPhx/Jy7+4OnTzL1yEeR8cbR9R8OP5OONo+o+HH8nLv7g6dPMubdWr8+Tvo9G6tX58nfR6ddK9SYebXJurV+fJ30ejdWr8+Tvo9OulJgrk3Vq/Pk76PRurV+fJ30enXSkwVybq1fnyd9Ho3Vq/Pk76PTrpSYK5N1avz5O+j0bq1fnyd9Hp10pMFcm6tX58nfR6N1avz5O+j066UmCuTdWr8+Tvo9G6tX58nfR6ddKTBXJurV+fJ30ejdWr8+Tvo9OulJgrk3Vq/Pk76PRurV+fJ30enXSkwVybq1fnyd9Ho3Vq/Pk76PTrpSYK5N1avz5O+j0bq1fnyd9Hp10pMFcm6tX58nfR6N1avz5O+j066UmCuTdWr8+Tvo9G6tX58nfR6ddKTBXJurV+fJ30ejdWr8+Tvo9OulJgrk3Vq/Pk76PRurV+fJ30enXSkwVybq1fnyd9Ho3Vq/Pk76PTrpSYK5N1avz5O+j0bq1fnyd9Hp10pMFcm6tX58nfR6N1avz5O+j066UmCuTdWr8+Tvo9G6tX58nfR6ddKTBXJurV+fJ30ejdWr8+Tvo9OulJgrk3Vq/Pk76PRurV+fJ30enXSkwVybq1fnyd9Ho3Vq/Pk76PTrpSYK5N1avz5O+j0bq1fnyd9Hp10pMFcm6tX58nfR6N1avz5O+j066UmCuTdWr8+Tvo9G6tX58nfR6ddKTBXJurV+fJ30ejdWr8+Tvo9OulJgrk3Vq/Pk76PRurV+fJ30enXSkwVybq1fnyd9Ho3Vq/Pk76PTrpSYK5N1avz5O+j0bq1fnyd9Hp10pMFcm6tX58nfR6N1avz5O+j066UmCuTdWr8+Tvo9G6tX58nfR6ddKTBXJurV+fJ30ejdWr8+Tvo9OulJgrk3Vq/Pk76PRurV+fJ30enXSkwVybq1fnyd9Ho3Vq/Pk76PTrpSYK5N1avz5O+j0bq1fnyd9Hp10pMFcm6tX58nfR6N1avz5O+j066UmCuTdWr8+Tvo9G6tX58nfR6ddKTBXJurV+fJ30ejdWr8+Tvo9OulJgrk3Vq/Pk76PRurV+fJ30enXSkwVybq1fnyd9Ho3Vq/Pk76PTrpSYKzSs0oxqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBmlZpRrVKzSg1Ss0oNUrNKDVKzSg1Ss0oNUrNKDVKzSg1Ss0oNUrNKDVKzSg1Ss0oNUrNKDVKzSg1Ss0oNUrNKDVKzSg1Ss0oNUrNKDVKzSg1Ss0oNUrNKDVKzSg1Ss0oNUrNKDVKzSg1Ss0oNUrNKDVKzSg1Ss0oNUrNKDVKzSg1Ss0oNUrNKDVKzSg1Ss0oNUrNKDVKzSg1Ss0oNUrNKDNKzSsGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGKVmlGtUrNKDVKzSg1Ss0oNUrNKDVKzSg1Ss0oNUrNKDVKzSg1Ss0oNUrNKDVKzSg1Ss0oNUrNKDVKzSg1Ss0oNUrNKDVKzSg1Ss0oNUrNKDVKzSg1Ss0oNUrNKDVKzSg1Ss0oNUrNKDVKzSg1Ss0oNUrNKDVKzSg1Ss0oNUrNKDVKzSg1Ss0oNUrNKDVKzSg1Ss0oNUrNKDVKzSg1Ss0oM0rNKwapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQYpWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGaVmlY1qlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBilZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQapWaUGqVmlBqlZpQSlZAapWQGqVkBqlZAapWQGqVkBqlZAapWQGqVkBqlZAapWQGqVkBqlZAapWQGqVkBqlZAapWQGqVkBqlZAapWQGqVkBqlZAapWQGqVkBqlZAapWQGqVkBqlZAapWQGqVkBqlZAapWQGqVkBqlZAapWQGqVkBqlZAapWQGqVkBqlZAf/2Q==',
-      },
-      {
-        id: 'f2',
-        name: 'bonfire.jpg',
-        size: 3120000,
-        type: 'image/jpeg',
-        b64: '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAGrAoADASIAAhEBAxEB/8QAGQABAQEBAQEAAAAAAAAAAAAAAQACAwQH/8QAGhABAQEBAQEBAAAAAAAAAAAAAAECERJBMf/EABYBAQEBAAAAAAAAAAAAAAAAAAEAAv/EABYRAQEBAAAAAAAAAAAAAAAAAAABEf/aAAwDAQACEQMRAD8A+bpFNpJJJJJJJJJEJIgopJBJJJJJJJIpApJApIpJJJJJJFcSCKSCKSCKCBSSSSSBSSBSSCKSCKKCSSSS4kkkkCkkEUgEkkkkkkkkEUUEQgkkkkkkgUkEQkkkkkkgUkikkkkkkkikkkCkkkkkkkUkkkikkkkUkCkEkkkkkikkkkUkEUkCkkkkkEUkgUkEUkEUkEUkEUkEkkkkgEQUkkkkkkEUgEQkkkkgUUEQkkkgkkkkkkEQkkkkUkkkkkikikkEkkkkUkkkikkkiEkikEkkikUkCkkkikEiiEUECkkkkkkkkkkkkkkCuJJApIIpIIpAJIpApIIpIJJAIooJJJJJIIpAJJJJJIIgpIhBJJJJJIIhIpJJFIFJJJJJJIpFJJJIpIFIJJFEIpJJJJIoEFJJIpIIpIFFEJFIIpIIoIIpII8RQRSQRSQSSARSQRSTKKSCKKAKQQKSCSSCKICSSSSSCIQSSSSSKCSQSSSQKSKSBSSSSRSBSRSSSRSSSSBSKSSSSRSRSRCCKSSRRCKCBRSCKSBS4ikUkEUkEVxIIpIIpIBocSCKSCIQQKSCIKQKQCSSCKKCSQCISQKQCIKSSSCIQSSSQKKCIQSSSKSBSKSSSRSSSRSSSRBBSSSRRSSCRSSSKBSRSBSSSKRBRCCK4kCiiEUkOLh4uJDiK4EEeLhQXDxJDiK4kyiuJANBAIooA8SQRCARRQBSARCQRBCBSQRCQRBCSSSBCSSSCBRQSSBSQKKSKSKQKQSSKKSSSKQKSKSSKKSIQPEkkigUikUuFJDh4VwIcRKIR4uJDiJ4Ezwni4kOIriQ4ONcXEmeJriSZXCuJMppcKZRSDPEeLhTKKSAaCA4GgUA0EAjQUEQggUUAUgEkkEUgEkUEQgkkkkkkUkikkkikEkiikkkikCikkkiikUEkUikUCuIoJLhKQR4eIhcJ4EEeHiLJPFwIcXGuLiTPDw8XERxcK4kzxNcXEhwca4uIM8XGuDiTPE1xcSYXGuIpkNcHEBwNLhTIaCADQKAPEgAUQyiEkCiACkgCiAiEAikgkigiEEkkikkUUgkkUUkkkUgUUkkikUQQUUQgUUVIkQkigUUeIgni4EuI8PERxcPDwahxcPDxameHh4eDSzxca4uLUzxca4uLUzxca4uLUzxca4uJMjjXFxJng41xcOhngb4OJM8HGuLhTCaHCGbA1xIMhocKZDXEgyiKQA0CgCkACiACkgkiAkkAiCkCkgkkCQUUkgUUkkUkUkQkQQUUkkUQUkUVIUQRCeLgSK4QVxExEcPDw8CHFw8PARw8Mh4NTPDxri4tLPDxri4NTPFxvi4tTPBxvi4tTPBxvi4tTHFxvg4tTFi43wcOrGOKxvg4tTHFxri4dDHBxvg4tTHE1wcIZHG7GeEM8DQKZRRDIaCDKIIFDQKAKQAIIQISQKIANSASRSBCBKQKIKKSKSSIKSSJSISKIIMRRRUIKKIQa4jwFcMihgI4eHh4CDw8MgI4ZDwyDUOHhkMi0jh4eHg1M8XG+Lg1M8XG+Li0s8XGuHi1McHHTi4tTnxcb4uLU58XG+Li0OfBx04OHU58XG+Dh1McFbsFh0McFjfGeEMjjXBwpngrQpDIaosQZDQpDIaBDIaBADQKZRBARCASRCBCSBCCSRRSQJSSSKQKKSRSIKSKKKIKMSgJMRgSKMBUKhgKhkUa4CpDxSNSAjhkPDICOGRrh4NQkPDxqQaWZDxqQ8Gpni43xcGlni43w8Wpji43xcGpjg46eV5Wpz4uOnBw6nPg468HFqcuDjrxnh0McZ46WDh1OfBY6WM2HQxYzx04zYdDFg43YzYUxRxuikMCtWAhkNcDQZsBsBA4y0kGQ0CGVSCAiCgCkAkiAkkAkiikQUkkSQQkQQUUkikQUUQUUQVDFDASVDICpGpBI1ICpGpBGpGSpDIZDICpGpFI1INIkakMhkGoSNSGRqRnSzwyNca4NLEyeNyHyNTHD5bmT5Wpz4uOnleVqc/K46+R5Gly4vLr5FydDlYOOvBw6nKwWOlgsWpysHHSwWNaHKwWOljNh0OdjNjpYzYUxYzXSxmxoMWM2N2Ahis1uwUhiwVqghihqitBmhoUhmhqghlEEAFIMoggIggIhIIhAlJFEEFFJIpIEkFFGIgoowEwggmHihjJMhkUMBMMUakBUjUgkakZKkakUjUgKkakUjcjOkSNSGRqQahI1IZG5GdLMjUy1MtTI0sTJ8tzLUyNTEyvLpMnyNTn5Xl1mT5Glx8ry6+V5Wpx8jy7eR5OhxuRcu1yzcnU43IsdrGbk6nGxmx1sZsOhysZsdbGbGtDlYzY6WM2HU52M2OljFjUoYsZrdjNjUDFFbsZsIYrNbFaZY4K1RSGWa1QQzQ0CGQ1QQAQQEkUAaEECCECkCkkUUgSkUUQQikQUUYCSIYCYQ1AVGhGoCYYoYyTGpBI1A0ZGpBGpGSZGpFI1IzSZGpFI3IzaVI1IZG5GdQkakazGpkaRMtTLUy3Ms6WJlqZbmWpkanOZamXSZa8jU5eV5dvK8rU4+V5dvK8rU4eRcu/lm5WpwuWbl6Llm5Op57lm5d7li5OpwsZsd7GLGtDhYzY7WOdhlDlYxY7WMWNSpysZsdLGLGoHOxmuljNjUZc6zY3Wa1AxYK1Wa1AzWa3WaYGRWqy0Ay0KQyCqQyK0CACCAiEACiAkkCkkSQQUQUUUgTDAYESGoGlDA1ASYI1ASYI1GSY1BI1GSY1BGoC1I1IJG5GaTI1IJHSRmkyNyCRuRm0nMbkUjeYxaVI3Icx0kZ0jOW5k5y6TItTEy3MtzLcyzpc5lqZdJlqZGpy8ny6+T5Wpx8i4ejyPK1PPci5ei4ZuVqea5ZuXpuWLk6nmuWLl6LljWWtDz3LFy73LGsmVPPcsWO+sueo1KHCxmx1sYsalDjYxY62MWNwOdjFdKzY1A51iuljFjQYrNbrNagYorVZrTLNZbrNIZFarNIFBBAoNDQAIQVBFICpFICSSKRSRBBRBiJIIKIaBTUBBJgMZLRghgLUMDUBajUZjUZLUbjMajNaajcZjcZpakbzBlvMYpazHSRnMdMxmlrMdMxnMdcxmk5jpmDMdcxi1LOXTOVmOucjSzMuky1nLcyymZlqZdJlqZCcpg+XaZPlJw8Ly7+RcpPPcM3L03LFyk81yxcvTcsaydTzay53L03LnrJ1PNrLnrL0ajlqNSp59Rz1HfUc9RqBw1HPUd9Ry1G4HGxjUddRixqByrFdKxW4HOsV0rFagYrNbrFajLNZrVZrUDNZrdZagZoNFLIrLTJABBADQIAIICIICSSJBRRBCUIIJIhRMMEMBJEMBMajMajJMajMagLUajMajJajUZjUFabjUZjcYpajcjMbjNLcdMxjLplmlvMdMxjMdcxilrMdsxjMdcxilrMdcxnMdsxmlrMdM5GY65jKOcumcrOXXOQhMtTLUy3MgMTJ8uky15ScfK8u3kXKThcsXL0XLFyk8+suesvTrLnckvNrLlrL06jlqFPNqOWo9Go5ajUTz6jjqPRqOWo1A4ajlqO+o5ajcTjXOu2nLUajLlWK6VitwOdYrdZrcDnWa3WK1GWazWqzWoGazWqzSAzWma0yKDRSGaCCECCACCECCECEiQYiiCEiCCSCiTAYCTBCCY1GY1GSY1GY1AWo1GY1GS1G4xG4zWmo3GI3GaW46ZYjcZrTpHTMc8umWKXXLpmOeXXLFLrmOuY55dcsVOmY7ZjnmO2YzS6ZjrmMYdsxlN5jpmM5jrmAGR0kWY3IkJk+WpGuIOflWOnBYk5WMWO1jGoi4ajlqPRqOWok8+o5aj0acdwl59Rx1Ho1HHUaiefblqO+3HbUDhpy07actNxOOnPTrpz03A5ac66VjTcZc6xW6xWoGKxW6xW4GazWqzWoyzWa1WaYBWWqzWmQDRSGUazSECCACCFQQQEkkUkkSCCiCiTAgWjGSC0WY1ATGozDAWo1GY1GS1GozDGaW43GI1Ga03G4xG4zS3HTLnHTLNLpl1y5ZdMsVp1y7ZccuuWKXbLtlxy7ZYpdsu2XDLvhmp2w7Zccu2WU7ZdcuWXXIDpl0jnl0iTUaZjUQXBSKEzWNN1jRTnpy066ctIuOnHTttx3SXHbjt2246MThtx07bcdtxOWnHTtpx03A5ac9OmnLTcDnpit6c63GWKxW6xWoGKxW6xW4GazWqzWoyzWa1WaQGa1Wa0yKDRSGQaCAkiACCEEiEEkikkiQgSQUSgQSYCCTAYC1DBCCY1GWoyWo1GY1BS1G4xGozWnSNZYjcZpdI3lzjeWKXXLrlxy65rFadcu2XDLrmsUu+XbNefNds1mp6Mu2XnzXbNYpejNds15812zWU75rrmuGa65oDvmtyuMrpKk6ytSuUp6g6dFrPRakbWLVaxqos6rlqt6rlqpMarjqumq47pLnuuOq6brjutROW3LbpuuOq1E56rlqt6rlqtwMactN6c9NwMac9N6c63GWKxWqxW4GazWqxWoyKxWqzWoBWaazWoBQayWUyaCACCBQQQgkQEkQEkkiCkiCiUCESIQSQgWiy0CY1GSC1GoxGoGmo1GYYyW43HONxmluVuOcrcrNadI3HOVuVml1zXTNcc10zWKXbNdc1wzXXNYpd812zXnzXXNZpejNds15s6dc6YperNdc15s6dc6ZT05rrnTy50650E9M03NPPNNzQD0TR9OE0fSTt6F05el6SdLpi6YumLpJrWnLWlrTlrRS1py3TrTjrRhGq47rWq5arUTGq5arWq5arUDGq5areq5arcDGq56req56rcDNc7WrWK3AzWKazWoyzWaazW4GazWqzSBWaazWmRRSK0AFQQhTQQAkQAQgkkQEggSEiSEkSCCSyQSQUSYCCY0yQWoYzDGS3GoxGoC1G45xuMluVqMStRmtOkblc5WpWaXaVvNcZXSVmtO2a6ZrhmumaxYXozXTOnnldc1iwvRnTrnTzZ06Z0zYnqzp1zp5c6dM6ZsL1Z06TTyzTpNs4nqmmpp5s7amwnpmmvbzTZ9pPR7F24Xau1idbtm6crtm7SdLpz1pi7Y1o4jrTnrTOtOetNYlrTnqrWnLWmpAtVy1TquWq1IhqueqdVz1W5ANVz1Taxa1IGdVi02sWtxkWs2m1i1qAWs2ms2tRkVmms1qAUU1mtBVmmgsigikAEEBIEIEJIEEIEEFJBFAolAgkhIkghGEEEwgglqMwwFqNSsRqBpuGMRqVktxuVzlalZpdJW5XKVqVkusrcrlK3KzY07StyuMrcrNhd5XSV55XTOmbC9GdOmdPNnTpNMWF6M6dJp5ppuaZxPVnTc08s03NDC9U21NvNNtexiembXt55s+xiej2Pbh7HtYne7Zu3G7Zuzidbti6c7ti6OJ0unLWmbpjWjIGtac9aZumNaakS1WNUXTGq3IFqueqrWLWpArXO02sWtSAWs2q1mtxkWs2m1i1qBWs01mkCsmhpkUVUEAEVoAEUhVkhBBUEJJEBJJBJEIgpIhAkhIkghFAgmFlpEnrJBaMZILcMrDQLUrUrEajJbjUc5WpQW5WpWJWpWS6StSuUrcrNhdZW5XGVuVmxp2mm5XCVuVmwu003NOE03NM2J3mnSaeaabmhheiabmnmmmppnC9M2Zt55o+hiej2fbz+z7WJ39r24e17WJ29s3blds+lidbpm6c7pm6OJu6YumLpm6OBq6Yumbpm1qRG6YuhdMWtSA2sWi1m1qQK1m1Ws2tSMi1m1Ws2tQKs2q0WtAWi1VmtBUVCkCilksqhVEAGggJApAghAhBAhBJIpEJIpIFEFIxAglQFEkIJpAgtIFEtRkgtGVmFktymMStSgtytSucrUoLcrUrnK1KyXSVqVzlalGHXWVqVxlblZwus01NOMrUrOF3mmppwmmpoYXeaM04TTXoYneaM04ej6GF39L04+l6GJ29L24+l6WJ19D05eh6OJ1umbpzumbo4HS6ZumPTN0cTd0zdMXTNpwNXTNrNrNrUgNrNqtZtakGq1m1Ws2nArRaLRa0FazarRaQLRVQ0FQgQqFQQqECECEEEiAkiAkkAkikEkCgUUQUkkgSkvqRSQJLJRaQIRPQgWj1mGAtHrJBahlZhBa61KwYC3K11iEFuVqViEFuVqVzjUZwukplcyMLrNGVzn6Z+jE6+j6cjBhdfR9OaGJ09L05pYnX0PTCWJv0PTFCxN+h6ZFOI+hazRfw4DaLWaDiNrNqrNOA2s2qs1oK0dVFIFotVBC6zah9aCFVH0hAskIEUgJUIJBEIJEIJJIEUhIfCgEkk/9k=',
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
       },
     ],
-    text: `Two from the pier. The bonfire one is a bit blurry but I like it anyway.
-
-Selma`,
-  },
-  {
-    id: 'm5',
-    thread_id: 't5',
-    folder: 'inbox',
-    from: HALLVARD,
-    to: [ME],
-    subject: 'Re: the boat engine',
-    ago: D + 5 * H,
-    unread: false,
+    subject: 'Re: Lease renewal, unit 4B',
+    ago: 12,
+    unread: true,
     flagged: false,
     via_alias: null,
-    text: `It was the fuel filter, like you said. Replaced it and she started on the second pull.
-
-I'll leave the boat at the usual spot. Key under the blue bucket.
-
-Hallvard
-
-> Did you check the fuel filter? It clogged last autumn too.`,
+    text: 'Hi Alice,\n\nYes, the parking space is still included. It was left out of the first draft by mistake, so I added it back in section 6.\n\nI also changed the start date to February 1, since the current lease runs through the end of January. Rent stays the same for the first twelve months.\n\nIf it all looks right, sign the last page and send it back whenever you have a minute. Any time before the 15th is fine.\n\nDaniel',
+    attachments: [
+      {
+        id: 'f10',
+        name: 'Lease 4B rev 2.pdf',
+        size: 214000,
+        type: 'application/pdf',
+        b64: 'JVBERi0xLjQKMSAwIG9iajw8L1R5cGUvQ2F0YWxvZy9QYWdlcyAyIDAgUj4+ZW5kb2JqCjIgMCBvYmo8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PmVuZG9iagozIDAgb2JqPDwvVHlwZS9QYWdlL1BhcmVudCAyIDAgUi9NZWRpYUJveFswIDAgNjEyIDc5Ml0+PmVuZG9iagp0cmFpbGVyPDwvUm9vdCAxIDAgUj4+CiUlRU9G',
+      },
+    ],
   },
   {
-    id: 'm6',
-    thread_id: 't6',
+    id: 'n2',
+    thread_id: 'lease',
     folder: 'inbox',
-    from: { name: 'Lillevik bibliotek', addr: 'utlan@lillevik-bibliotek.no' },
-    to: [ME],
-    subject: 'Your loan is due on Friday',
-    ago: 2 * D + 3 * H,
-    unread: false,
-    flagged: false,
-    via_alias: null,
-    text: `Hello,
-
-One loan is due this Friday:
-
-The Long Winter Coast, by A. Haraldsen
-
-You can renew it twice online, or return it to any branch.
-
-Lillevik bibliotek`,
-  },
-  {
-    id: 'm7',
-    thread_id: 't7',
-    folder: 'inbox',
-    from: { name: 'Fjellstua', addr: 'post@fjellstua-kafe.no' },
-    to: [{ name: '', addr: 'news.p9t@veil.no' }],
-    unsubscribe: {
-      one_click: true,
-      url: 'https://fjellstua-kafe.no/news/leave?u=p9t',
-      mailto: null,
+    from: {
+      name: 'Daniel Brooks',
+      addr: 'daniel.brooks@brookslettings.example',
     },
-    subject: 'Winter menu and new opening hours',
-    ago: 3 * D + 2 * H,
-    unread: false,
-    flagged: false,
-    via_alias: 'news.p9t@veil.no',
-    text: `From 1 December we open at 10 on weekdays and 9 on weekends.
-
-New this winter: fish soup on Fridays, cardamom buns every day, and hot cider by the fire.
-
-See you on the mountain,
-Fjellstua`,
-  },
-  {
-    id: 'm8',
-    thread_id: 't8',
-    folder: 'inbox',
-    from: DENTIST,
-    to: [ME],
-    subject: 'Reminder: check-up on Tuesday at 08:30',
-    ago: 4 * D + 6 * H,
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
+    subject: 'Lease renewal, unit 4B',
+    ago: 7200,
     unread: false,
     flagged: false,
     via_alias: null,
-    text: dentistText,
+    text: 'Hi Alice,\n\nThe renewal for 4B is attached. Same terms as last year, but have a look at section 3, the wording on repairs is new.\n\nDaniel',
+    attachments: [
+      {
+        id: 'f20',
+        name: 'Lease 4B.pdf',
+        size: 209000,
+        type: 'application/pdf',
+        b64: 'JVBERi0xLjQKMSAwIG9iajw8L1R5cGUvQ2F0YWxvZy9QYWdlcyAyIDAgUj4+ZW5kb2JqCjIgMCBvYmo8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PmVuZG9iagozIDAgb2JqPDwvVHlwZS9QYWdlL1BhcmVudCAyIDAgUi9NZWRpYUJveFswIDAgNjEyIDc5Ml0+PmVuZG9iagp0cmFpbGVyPDwvUm9vdCAxIDAgUj4+CiUlRU9G',
+      },
+    ],
   },
   {
-    id: 'm9',
-    thread_id: 't9',
-    folder: 'inbox',
-    from: ANA,
-    to: [ME],
-    subject: 'Spanish lesson moves to Thursday',
-    ago: 5 * D + 1 * H,
+    id: 'n3',
+    thread_id: 'lease',
+    folder: 'sent',
+    from: {
+      name: 'Alice Morgan',
+      addr: 'alice@foldoy.com',
+    },
+    to: [
+      {
+        name: 'Daniel Brooks',
+        addr: 'daniel.brooks@brookslettings.example',
+      },
+    ],
+    subject: 'Re: Lease renewal, unit 4B',
+    ago: 5760,
     unread: false,
     flagged: false,
     via_alias: null,
-    text: `Hola Mira,
-
-Can we move Wednesday's lesson to Thursday at 18:00? Same place. Bring the short story we started, we'll finish it.
-
-Ana`,
+    text: "Got it, thanks. I'll read it tonight.\n\nIs the parking space still included? I can't find it.\n\nAlice",
   },
   {
-    id: 'm10',
-    thread_id: 't10',
+    id: 'n4',
+    thread_id: 'nt4',
     folder: 'inbox',
-    from: { name: 'Kvikk Levering', addr: 'varsel@kvikklevering.no' },
-    to: [{ name: '', addr: 'parcels.m4q@veil.no' }],
-    subject: 'Your parcel is in locker 14',
-    ago: 6 * D + 4 * H,
+    from: {
+      name: 'Northside Power',
+      addr: 'billing@northsidepower.example',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
+    subject: 'Your bill is ready to view',
+    ago: 41,
+    unread: true,
+    flagged: false,
+    via_alias: null,
+    text: 'Account ending 4471\n\nYour December bill is ready. Amount due is $84.20, by January 15.\n\nElectricity used: 412 kWh\nEnergy charge: $51.90\nDelivery: $26.10\nTaxes and fees: $6.20\n\nYou are enrolled in autopay. We will charge the card ending 0932 on January 12.\n\nNorthside Power',
+  },
+  {
+    id: 'n5',
+    thread_id: 'nt5',
+    folder: 'inbox',
+    from: {
+      name: 'Rachel Kim',
+      addr: 'rachel.kim@foldoy.com',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
+    subject: 'friday?',
+    ago: 126,
+    unread: true,
+    flagged: false,
+    via_alias: null,
+    text: 'are we still on for friday or did you move it to next week\n\neither works, just need to tell my sister',
+  },
+  {
+    id: 'n6',
+    thread_id: 'nt6',
+    folder: 'inbox',
+    from: {
+      name: 'Harbor Credit Union',
+      addr: 'alerts@harborcu.example',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
+    subject: 'New sign-in to your account',
+    ago: 180,
+    unread: false,
+    flagged: false,
+    via_alias: null,
+    text: "We noticed a new sign-in to your account from Chrome on Windows.\n\nIf this was you, there is nothing you need to do. If it wasn't, call the number on the back of your card.\n\nHarbor Credit Union",
+  },
+  {
+    id: 'n7',
+    thread_id: 'nt7',
+    folder: 'inbox',
+    from: {
+      name: 'Mark Sullivan',
+      addr: 'mark@sullivanroofing.example',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
+    subject: 'Re: Re: quote for the roof',
+    ago: 300,
+    unread: false,
+    flagged: true,
+    via_alias: null,
+    text: "I can come by Tuesday morning and take a proper look, weather depending. Say 9?\n\nIf it's only the flashing around the chimney it won't be as bad as the first number I gave you.\n\nMark\n555 0142",
+  },
+  {
+    id: 'n8',
+    thread_id: 'nt8',
+    folder: 'inbox',
+    from: {
+      name: 'Corner Cycles',
+      addr: 'orders@cornercycles.example',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
+    subject: 'Order #20417 confirmation',
+    ago: 480,
+    unread: false,
+    flagged: false,
+    via_alias: null,
+    text: "Thanks for your order, Alice. We'll email you again when it ships.\n\nRear light, USB  $24.00\nInner tube, 28 in, 2 pcs  $13.80\nShipping  $4.50\nTotal  $42.30",
+    html: '<table width="100%" bgcolor="#F4F4F4" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:28px 12px">\n<table width="560" bgcolor="#FFFFFF" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%"><tr><td style="padding:32px 36px;font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#222222">\n<p style="margin:0 0 20px;font-size:20px;font-weight:bold">Corner Cycles</p>\n<p style="margin:0 0 20px">Thanks for your order, Alice. We\'ll email you again when it ships.</p>\n<table width="100%" cellpadding="0" cellspacing="0" style="font-size:14px">\n<tr><td style="padding:10px 0;border-bottom:1px solid #E5E5E5">Rear light, USB</td><td align="right" style="padding:10px 0;border-bottom:1px solid #E5E5E5">$24.00</td></tr>\n<tr><td style="padding:10px 0;border-bottom:1px solid #E5E5E5">Inner tube, 28 in, 2 pcs</td><td align="right" style="padding:10px 0;border-bottom:1px solid #E5E5E5">$13.80</td></tr>\n<tr><td style="padding:10px 0;border-bottom:1px solid #E5E5E5">Shipping</td><td align="right" style="padding:10px 0;border-bottom:1px solid #E5E5E5">$4.50</td></tr>\n<tr><td style="padding:10px 0"><b>Total</b></td><td align="right" style="padding:10px 0"><b>$42.30</b></td></tr></table>\n<p style="margin:24px 0 0;font-size:13px;color:#777777">Order 20417. Paid with card ending 0932. Questions? Just reply to this email.</p>\n</td></tr></table></td></tr></table>',
+  },
+  {
+    id: 'n9',
+    thread_id: 'nt9',
+    folder: 'inbox',
+    from: {
+      name: 'Emma Wilson',
+      addr: 'emma.wilson@foldoy.com',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
+    subject: 'Fwd: insurance forms',
+    ago: 1560,
+    unread: false,
+    flagged: false,
+    via_alias: null,
+    text: 'see below, they need these back before the 8th\n\nI filled in my half already. yours is page 2 and the signature\n\nE',
+    attachments: [
+      {
+        id: 'f90',
+        name: 'Claim form.pdf',
+        size: 388000,
+        type: 'application/pdf',
+        b64: 'JVBERi0xLjQKMSAwIG9iajw8L1R5cGUvQ2F0YWxvZy9QYWdlcyAyIDAgUj4+ZW5kb2JqCjIgMCBvYmo8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PmVuZG9iagozIDAgb2JqPDwvVHlwZS9QYWdlL1BhcmVudCAyIDAgUi9NZWRpYUJveFswIDAgNjEyIDc5Ml0+PmVuZG9iagp0cmFpbGVyPDwvUm9vdCAxIDAgUj4+CiUlRU9G',
+      },
+      {
+        id: 'f91',
+        name: 'Page 2.pdf',
+        size: 96000,
+        type: 'application/pdf',
+        b64: 'JVBERi0xLjQKMSAwIG9iajw8L1R5cGUvQ2F0YWxvZy9QYWdlcyAyIDAgUj4+ZW5kb2JqCjIgMCBvYmo8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PmVuZG9iagozIDAgb2JqPDwvVHlwZS9QYWdlL1BhcmVudCAyIDAgUi9NZWRpYUJveFswIDAgNjEyIDc5Ml0+PmVuZG9iagp0cmFpbGVyPDwvUm9vdCAxIDAgUj4+CiUlRU9G',
+      },
+    ],
+  },
+  {
+    id: 'n10',
+    thread_id: 'nt10',
+    folder: 'inbox',
+    from: {
+      name: 'City Library',
+      addr: 'notices@citylibrary.example',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
+    subject: 'Item due soon',
+    ago: 1680,
+    unread: false,
+    flagged: false,
+    via_alias: null,
+    text: '1 item is due on Friday, January 1.\n\nThe Long Winter Coast\n\nYou can renew it online, by phone, or at any branch. It has been renewed 0 times.\n\nCity Library',
+  },
+  {
+    id: 'n11',
+    thread_id: 'mon',
+    folder: 'inbox',
+    from: {
+      name: 'Priya Shah',
+      addr: 'priya.shah@halden.example',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+      {
+        name: 'Tom Reed',
+        addr: 'tom.reed@foldoy.com',
+      },
+    ],
+    subject: 'Notes from Monday',
+    ago: 1860,
+    unread: false,
+    flagged: false,
+    via_alias: null,
+    text: "Hi both,\n\nShort version: the budget is approved but we need to push the start date to the 18th.\n\n- Tom has the vendor list, he'll send it round\n- Alice, can you check the numbers on page 4 before Thursday\n- We skipped the hiring question, so that is first next time\n\nPriya",
+  },
+  {
+    id: 'n12',
+    thread_id: 'mon',
+    folder: 'inbox',
+    from: {
+      name: 'Tom Reed',
+      addr: 'tom.reed@foldoy.com',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+      {
+        name: 'Priya Shah',
+        addr: 'priya.shah@halden.example',
+      },
+    ],
+    subject: 'Re: Notes from Monday',
+    ago: 1740,
+    unread: false,
+    flagged: false,
+    via_alias: null,
+    text: 'Vendor list is in the shared folder now. Two of them never answered so I left them off.\n\nTom',
+  },
+  {
+    id: 'n13',
+    thread_id: 'nt13',
+    folder: 'inbox',
+    from: {
+      name: 'Fernhill Dental',
+      addr: 'reception@fernhilldental.example',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
+    subject: 'Appointment reminder',
+    ago: 3060,
+    unread: false,
+    flagged: true,
+    via_alias: null,
+    text: 'This is a reminder of your appointment on Tuesday, January 5 at 8:30 AM with Dr. Hughes.\n\nPlease arrive ten minutes early. To change the time, call us at least a day ahead.\n\nFernhill Dental',
+  },
+  {
+    id: 'n14',
+    plain: true,
+    thread_id: 'nt14',
+    folder: 'inbox',
+    from: {
+      name: 'Oakfield Parcels',
+      addr: 'updates@oakfieldparcels.example',
+    },
+    to: [
+      {
+        name: '',
+        addr: 'parcels.m4q@veil.no',
+      },
+    ],
+    subject: 'Delivery update',
+    ago: 4320,
     unread: false,
     flagged: false,
     via_alias: 'parcels.m4q@veil.no',
-    text: `Your parcel from Brekkevik Sykkel is ready.
-
-Locker 14, Strandgata 3
-Code: 5521
-
-Pick it up within 3 days.`,
-    html: `<table width="100%" bgcolor="#F2F2F2" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding: 32px 12px">
-<table width="560" bgcolor="#FFFFFF" cellpadding="0" cellspacing="0" style="max-width: 560px; width: 100%"><tr><td style="padding: 36px 40px; font-family: Helvetica, Arial, sans-serif; font-size: 15px; line-height: 1.6">
-<p style="margin: 0 0 24px; font-size: 20px; font-weight: bold">Kvikk Levering</p>
-<p>Your parcel from Brekkevik Sykkel is ready.</p>
-<p><b>Locker 14</b>, Strandgata 3<br>Code: <b>5521</b></p>
-<p><a href="https://example.org/track" style="display: inline-block; padding: 10px 18px; background-color: #E8542F; color: #FFFFFF; text-decoration: none; border-radius: 4px">Track parcel</a></p>
-<p style="color: #888888; font-size: 13px">Pick it up within 3 days, or it goes back to the sender.</p>
-</td></tr></table></td></tr></table>`,
+    text: 'Your parcel has been delivered to the front desk.\n\nTracking number OP 4419 0327',
   },
   {
-    id: 'm14',
-    thread_id: 't14',
+    id: 'n15',
+    thread_id: 'nt15',
     folder: 'inbox',
-    from: { name: 'Fjellnytt', addr: 'brev@fjellnytt.example' },
-    to: [ME],
-    subject: 'This week: three huts reopen for winter',
-    ago: 3 * D + 2 * H,
-    unread: true,
-    flagged: false,
-    via_alias: null,
-    unsubscribe: { one_click: true, url: 'https://fjellnytt.example/u', mailto: null },
-    text: `Three huts reopen for winter\n\nSkarvheimen, Finsehytta and Krækkja open on 1 December.`,
-    html: `<html><head><style>
-  body { margin: 0; }
-  .wrap { max-width: 600px; margin: 0 auto; font-family: Georgia, serif; color: #222222; }
-  .kicker { font-family: Helvetica, Arial, sans-serif; font-size: 13px; color: #5F7A3A; }
-  h1 { font-size: 28px; line-height: 1.2; margin: 6px 0 16px; color: #111111; }
-  p { font-size: 16px; line-height: 1.65; }
-  a { color: #3E6B1F; }
-  .card { border-top: 1px solid #DDDDDD; padding: 18px 0; }
-  .foot { font-family: Helvetica, Arial, sans-serif; font-size: 12px; color: #888888; border-top: 1px solid #DDDDDD; padding-top: 16px; }
-  @media (prefers-color-scheme: dark) { .wrap { color: #EEEEEE; } }
-  @media (max-width: 480px) { h1 { font-size: 23px; } }
-  .bg { background: url(https://fjellnytt.example/bg.png); }
-</style></head><body><div class="wrap">
-<p class="kicker">Fjellnytt, week 46</p>
-<h1>Three huts reopen for winter</h1>
-<p>Skarvheimen, Finsehytta and Krækkja open on 1 December. Booking opens on Monday, and the first two weekends usually go within a day.</p>
-<div class="card"><p><b>Ski tracks in Hemsedal</b><br>The first 40 km are prepared. <a href="https://fjellnytt.example/hemsedal?utm_source=brev">Track map</a></p></div>
-<div class="card"><p><b>Avalanche course</b><br>Two seats left for the course in Sogndal on 6 December.</p></div>
-<p class="foot">You get Fjellnytt because you signed up at fjellnytt.example.</p>
-</div></body></html>`,
-  },
-  {
-    id: 'm11',
-    thread_id: 't11',
-    folder: 'inbox',
-    from: JONAS,
-    to: [ME],
-    subject: 'Ferry times',
-    ago: 8 * D,
+    from: {
+      name: 'James Carter',
+      addr: 'jcarter@post.example',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
+    subject: 'Re: truck',
+    ago: 4440,
     unread: false,
     flagged: false,
     via_alias: null,
-    text: `Winter timetable starts on the 17th. Friday departures are 14:10, 16:40 and 19:05.`,
+    text: 'yeah go ahead, keys are in the usual place\n\nleft blinker is out so careful\n\n> Can I borrow the truck on Saturday? Only for an hour or two.',
   },
   {
-    id: 'm13',
-    thread_id: 't2',
+    id: 'n16',
+    thread_id: 'nt16',
     folder: 'inbox',
-    from: SELMA,
-    to: [ME, JONAS],
-    subject: 'Re: Cabin weekend, the plan',
-    ago: 38,
-    unread: true,
-    flagged: false,
-    via_alias: null,
-    text: `Saturday dinner is on me. I'm thinking reindeer stew and the apple cake from last time.
-
-Mira, I can bring the board games if you take the cards.
-
-Selma
-
-> I'll bring food for Friday night, Selma has Saturday, Mira, can you do Sunday breakfast?`,
-  },
-  {
-    id: 'm12',
-    thread_id: 't12',
-    folder: 'inbox',
-    from: SELMA,
-    to: [ME],
-    subject: 'That book I mentioned',
-    ago: 10 * D,
+    from: {
+      name: 'Weekend Walks',
+      addr: 'hello@weekendwalks.example',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
+    subject: 'Three trails reopen this week',
+    ago: 4620,
     unread: false,
     flagged: false,
     via_alias: null,
-    text: `It's called The Lighthouse Year. Slow start, then you can't put it down.`,
+    text: 'The bridge at Heron Lake is fixed, the ridge is open again, and the mill path has finally dried out.',
+    html: '<html><head><style>body{margin:0}.w{max-width:600px;margin:0 auto;font-family:Georgia,serif;color:#222}h1{font-size:27px;line-height:1.25;margin:4px 0 14px;color:#111}p{font-size:16px;line-height:1.6}a{color:#2f6b45}.c{border-top:1px solid #ddd;padding:6px 0}.k,.f{font-family:Helvetica,Arial,sans-serif;font-size:13px;color:#777}</style></head><body><div class="w">\n<p class="k">Weekend Walks</p><h1>Three trails reopen this week</h1>\n<p>The bridge at Heron Lake is fixed, the ridge is open again, and the mill path has finally dried out.</p>\n<div class="c"><p><b>Heron Lake loop</b><br>5 miles, mostly flat. Park at the north lot, the south one is still closed.</p></div>\n<div class="c"><p><b>Ridge trail</b><br>8 miles. Icy in the mornings. <a href="https://weekendwalks.example/ridge">See the map</a></p></div>\n<div class="c"><p><b>Mill path</b><br>2 miles. Good with a stroller.</p></div>\n<p class="f">You get this email because you signed up at weekendwalks.example.</p></div></body></html>',
+    unsubscribe: {
+      one_click: true,
+      url: 'https://weekendwalks.example/leave',
+      mailto: null,
+    },
   },
-
   {
-    id: 'm20',
-    thread_id: 't5',
+    id: 'n17',
+    thread_id: 'nt17',
+    folder: 'inbox',
+    from: {
+      name: 'Larkfield Savings',
+      addr: 'no-reply@larkfield.example',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
+    subject: 'Your December statement is available',
+    ago: 5760,
+    unread: false,
+    flagged: false,
+    via_alias: null,
+    text: 'Your statement for the account ending 7750 is available online.\n\nSign in to view it. Please do not reply to this email.\n\nLarkfield Savings',
+  },
+  {
+    id: 'n18',
+    thread_id: 'nt18',
+    folder: 'inbox',
+    from: {
+      name: 'Maple Court HOA',
+      addr: 'board@maplecourt.example',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
+    subject: 'Water shutoff Wednesday 9 to 12',
+    ago: 7200,
+    unread: false,
+    flagged: false,
+    via_alias: null,
+    text: 'Residents,\n\nBuildings A and B will be without water on Wednesday from 9 AM to 12 PM while the main valve is replaced. You may want to fill a jug the night before.\n\nMaple Court HOA',
+  },
+  {
+    id: 'n19',
+    thread_id: 'nt19',
+    folder: 'inbox',
+    from: {
+      name: 'Olivia Clark',
+      addr: 'olivia.clark@halden.example',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
+    subject: 'updated spreadsheet',
+    ago: 7380,
+    unread: false,
+    flagged: false,
+    via_alias: null,
+    text: 'fixed the totals in column F, ignore the old one',
+    attachments: [
+      {
+        id: 'f190',
+        name: 'Accounts 2026.pdf',
+        size: 142000,
+        type: 'application/pdf',
+        b64: 'JVBERi0xLjQKMSAwIG9iajw8L1R5cGUvQ2F0YWxvZy9QYWdlcyAyIDAgUj4+ZW5kb2JqCjIgMCBvYmo8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PmVuZG9iagozIDAgb2JqPDwvVHlwZS9QYWdlL1BhcmVudCAyIDAgUi9NZWRpYUJveFswIDAgNjEyIDc5Ml0+PmVuZG9iagp0cmFpbGVyPDwvUm9vdCAxIDAgUj4+CiUlRU9G',
+      },
+    ],
+  },
+  {
+    id: 'n20',
+    thread_id: 'nt20',
+    folder: 'inbox',
+    from: {
+      name: 'Northside Power',
+      addr: 'billing@northsidepower.example',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
+    subject: 'Planned maintenance in your area',
+    ago: 8640,
+    unread: false,
+    flagged: false,
+    via_alias: null,
+    text: 'Work is scheduled overnight on January 3, between 1 AM and 4 AM. You may notice a short outage.\n\nNorthside Power',
+  },
+  {
+    id: 'n21',
+    thread_id: 'nt21',
+    folder: 'inbox',
+    from: {
+      name: 'Tom Reed',
+      addr: 'tom.reed@foldoy.com',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
+    subject: 'Re: Saturday',
+    ago: 10080,
+    unread: false,
+    flagged: false,
+    via_alias: null,
+    text: 'works for me',
+  },
+  {
+    id: 'n22',
+    thread_id: 'nt22',
+    folder: 'inbox',
+    from: {
+      name: 'Bayside Hotel',
+      addr: 'stay@baysidehotel.example',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
+    subject: 'Your reservation, February 12 to 14',
+    ago: 11520,
+    unread: false,
+    flagged: false,
+    via_alias: null,
+    text: 'Thank you for booking with us.\n\nConfirmation number: 8841207\nRoom: Queen, garden side\nCheck-in from 3 PM, check-out by 11 AM\n\nYou can cancel for free until February 10.\n\nBayside Hotel',
+  },
+  {
+    id: 'n23',
+    thread_id: 'nt23',
+    folder: 'inbox',
+    from: {
+      name: 'Emma Wilson',
+      addr: 'emma.wilson@foldoy.com',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
+    subject: 'that book',
+    ago: 12960,
+    unread: false,
+    flagged: false,
+    via_alias: null,
+    text: "found it, it's called The Lighthouse Year\n\nslow start but keep going",
+  },
+  {
+    id: 'n24',
+    thread_id: 'nt24',
+    folder: 'inbox',
+    from: {
+      name: 'Town of Westbrook',
+      addr: 'permits@westbrook.example',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
+    subject: 'Parking permit approved',
+    ago: 14400,
+    unread: false,
+    flagged: false,
+    via_alias: null,
+    text: "Your application for a residential parking permit has been approved. It is valid from January 1 to December 31.\n\nPlace the permit on the driver's side of the dashboard.\n\nTown of Westbrook",
+    attachments: [
+      {
+        id: 'f240',
+        name: 'Permit.pdf',
+        size: 61000,
+        type: 'application/pdf',
+        b64: 'JVBERi0xLjQKMSAwIG9iajw8L1R5cGUvQ2F0YWxvZy9QYWdlcyAyIDAgUj4+ZW5kb2JqCjIgMCBvYmo8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PmVuZG9iagozIDAgb2JqPDwvVHlwZS9QYWdlL1BhcmVudCAyIDAgUi9NZWRpYUJveFswIDAgNjEyIDc5Ml0+PmVuZG9iagp0cmFpbGVyPDwvUm9vdCAxIDAgUj4+CiUlRU9G',
+      },
+    ],
+  },
+  {
+    id: 'n25',
+    thread_id: 'nt25',
+    folder: 'inbox',
+    from: {
+      name: 'Rachel Kim',
+      addr: 'rachel.kim@foldoy.com',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
+    subject: 'Re: dinner',
+    ago: 15840,
+    unread: false,
+    flagged: false,
+    via_alias: null,
+    text: 'sounds good, 7 works',
+  },
+  {
+    id: 'n26',
+    thread_id: 'nt26',
+    folder: 'inbox',
+    from: {
+      name: 'Harbor Credit Union',
+      addr: 'alerts@harborcu.example',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
+    subject: 'Your card ending 0932 was used',
+    ago: 17280,
+    unread: false,
+    flagged: false,
+    via_alias: null,
+    text: "$42.30 at CORNER CYCLES on December 15.\n\nIf you don't recognize this, call the number on the back of your card.",
+  },
+  {
+    id: 'n27',
+    thread_id: 'nt27',
+    folder: 'inbox',
+    from: {
+      name: 'Mark Sullivan',
+      addr: 'mark@sullivanroofing.example',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
+    subject: 'photos of the gutter',
+    ago: 18720,
+    unread: false,
+    flagged: false,
+    via_alias: null,
+    text: 'see attached, the left side is worse than I thought',
+    attachments: [
+      {
+        id: 'f270',
+        name: 'Gutter.pdf',
+        size: 2100000,
+        type: 'application/pdf',
+        b64: 'JVBERi0xLjQKMSAwIG9iajw8L1R5cGUvQ2F0YWxvZy9QYWdlcyAyIDAgUj4+ZW5kb2JqCjIgMCBvYmo8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PmVuZG9iagozIDAgb2JqPDwvVHlwZS9QYWdlL1BhcmVudCAyIDAgUi9NZWRpYUJveFswIDAgNjEyIDc5Ml0+PmVuZG9iagp0cmFpbGVyPDwvUm9vdCAxIDAgUj4+CiUlRU9G',
+      },
+    ],
+  },
+  {
+    id: 'n28',
+    thread_id: 'nt28',
+    folder: 'inbox',
+    from: {
+      name: 'City Library',
+      addr: 'notices@citylibrary.example',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
+    subject: 'Your hold is ready for pickup',
+    ago: 20160,
+    unread: false,
+    flagged: false,
+    via_alias: null,
+    text: 'The Lighthouse Year is ready for you. We will keep it at the front desk for 7 days.\n\nCity Library',
+  },
+  {
+    id: 'n29',
+    thread_id: 'nt29',
+    folder: 'inbox',
+    from: {
+      name: 'Priya Shah',
+      addr: 'priya.shah@halden.example',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
+    subject: 'Agenda for tomorrow',
+    ago: 21600,
+    unread: false,
+    flagged: false,
+    via_alias: null,
+    text: 'Three things, should take 20 minutes.\n\n1. Budget\n2. Start date\n3. Hiring',
+  },
+  {
+    id: 'n30',
+    thread_id: 'nt30',
+    folder: 'inbox',
+    from: {
+      name: 'Eastgate Pool',
+      addr: 'members@eastgatepool.example',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
+    subject: 'Holiday hours',
+    ago: 23040,
+    unread: false,
+    flagged: false,
+    via_alias: null,
+    text: 'We close at 2 PM on December 24 and stay closed on the 25th. Regular hours from the 26th.\n\nEastgate Pool',
+  },
+  {
+    id: 'n31',
+    thread_id: 'nt31',
+    folder: 'inbox',
+    from: {
+      name: 'James Carter',
+      addr: 'jcarter@post.example',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
+    subject: 'ladder',
+    ago: 25920,
+    unread: false,
+    flagged: false,
+    via_alias: null,
+    text: 'do you still have my ladder',
+  },
+  {
+    id: 'n32',
+    thread_id: 'nt32',
+    folder: 'inbox',
+    from: {
+      name: 'Bayside Hotel',
+      addr: 'stay@baysidehotel.example',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
+    subject: 'How was your stay?',
+    ago: 30240,
+    unread: false,
+    flagged: false,
+    via_alias: null,
+    text: 'Tell us about your visit. It takes about two minutes.\n\nBayside Hotel',
+  },
+  {
+    id: 'n33',
+    thread_id: 'nt33',
     folder: 'sent',
-    from: ME,
-    to: [HALLVARD],
-    subject: 'the boat engine',
-    ago: 2 * D,
+    from: {
+      name: 'Alice Morgan',
+      addr: 'alice@foldoy.com',
+    },
+    to: [
+      {
+        name: 'James Carter',
+        addr: 'jcarter@post.example',
+      },
+    ],
+    subject: 'Re: ladder',
+    ago: 25830,
     unread: false,
     flagged: false,
     via_alias: null,
-    text: `Did you check the fuel filter? It clogged last autumn too.`,
+    text: 'Yes, in the garage. Come by any time.',
   },
   {
-    id: 'm21',
-    thread_id: 't9',
+    id: 'n34',
+    thread_id: 'nt34',
     folder: 'sent',
-    from: ME,
-    to: [ANA],
-    subject: 'Re: Spanish lesson moves to Thursday',
-    ago: 5 * D,
+    from: {
+      name: 'Alice Morgan',
+      addr: 'alice@foldoy.com',
+    },
+    to: [
+      {
+        name: 'Rachel Kim',
+        addr: 'rachel.kim@foldoy.com',
+      },
+    ],
+    subject: 'Re: dinner',
+    ago: 15810,
     unread: false,
     flagged: false,
     via_alias: null,
-    text: `Thursday works. See you at 18.`,
+    text: 'See you then!',
   },
   {
-    id: 'm30',
-    thread_id: 't30',
+    id: 'n35',
+    thread_id: 'nt35',
     folder: 'drafts',
-    from: ME,
-    to: [JONAS],
-    subject: 'Sunday breakfast',
-    ago: 30,
+    from: {
+      name: 'Alice Morgan',
+      addr: 'alice@foldoy.com',
+    },
+    to: [
+      {
+        name: 'Priya Shah',
+        addr: 'priya.shah@halden.example',
+      },
+    ],
+    subject: 'Re: Notes from Monday',
+    ago: 50,
     unread: false,
     flagged: false,
     via_alias: null,
-    text: `I'll bring eggs, bread and the good coffee. Anyone allergic to anything?`,
+    text: "Page 4 looks right to me except the March figure, I'll",
   },
   {
-    id: 'm40',
-    thread_id: 't40',
+    id: 'n36',
+    thread_id: 'nt36',
     folder: 'junk',
-    from: { name: 'Prize Desk', addr: 'win@cruise-prize-desk.biz' },
-    to: [{ name: '', addr: 'deals.x7r@veil.no' }],
+    from: {
+      name: 'Prize Desk',
+      addr: 'win@cruise-prize-desk.biz',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
     subject: 'Final notice: your cruise is waiting',
-    ago: 2 * D,
+    ago: 2880,
     unread: true,
     flagged: false,
-    via_alias: 'deals.x7r@veil.no',
-    text: `Claim your cruise now before it expires.`,
+    via_alias: null,
+    text: 'Claim your cruise now before it expires.',
   },
   {
-    id: 'm50',
-    thread_id: 't50',
+    id: 'n37',
+    thread_id: 'nt37',
     folder: 'archive',
-    from: { name: 'Lillevik svømmehall', addr: 'post@lillevik-svommehall.no' },
-    to: [ME],
-    subject: 'Your swimming card is renewed',
-    ago: 60 * D,
+    from: {
+      name: 'Eastgate Pool',
+      addr: 'members@eastgatepool.example',
+    },
+    to: [
+      {
+        name: 'Alice Morgan',
+        addr: 'alice@foldoy.com',
+      },
+    ],
+    subject: 'Your membership is renewed',
+    ago: 86400,
     unread: false,
     flagged: false,
     via_alias: null,
-    text: `Hello Mira,\n\nYour card is renewed until 31 January. Lane swimming is 06:30 to 08:30 on weekdays.\n\nLillevik svømmehall`,
+    text: 'Your membership is renewed until March 31.\n\nEastgate Pool',
   },
 ];
 

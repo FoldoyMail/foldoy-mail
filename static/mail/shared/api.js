@@ -17,8 +17,12 @@ export const DEMO =
         return false;
       }
     })());
-if (DEMO)
+if (DEMO) {
   document.cookie = `foldoy_demo=1; path=/; samesite=lax${location.protocol === 'https:' ? '; secure' : ''}`;
+  try {
+    sessionStorage.setItem('foldoy-rc-later', 'alice@foldoy.com');
+  } catch {}
+}
 if (DEMO && typeof document !== 'undefined')
   addEventListener('DOMContentLoaded', () => {
     const b = document.createElement('div');
@@ -1471,7 +1475,7 @@ export const mail = {
   acceptHere: (addr, fp) => remember(addr, fp, true),
 };
 
-const KEY = 'foldoy-proto-v4';
+const KEY = 'foldoy-proto-v5';
 export const DEMO_PASSWORD = 'fjord-morning-12';
 export const DEMO_CODE = '246810';
 export const DEMO_TOTP = '135790';
@@ -1551,7 +1555,7 @@ async function scenario(name, extra) {
       {
         id: 's1',
         device: 'Firefox on Linux',
-        country: 'Norway',
+        country: 'United States',
         since: iso(9 * 1440),
         seen: iso(0),
         current: true,
@@ -1559,7 +1563,7 @@ async function scenario(name, extra) {
       {
         id: 's2',
         device: 'Safari on iPhone',
-        country: 'Norway',
+        country: 'United States',
         since: iso(30 * 1440),
         seen: iso(5 * 60),
         current: false,
@@ -1567,7 +1571,7 @@ async function scenario(name, extra) {
       {
         id: 's3',
         device: 'Chrome on Windows',
-        country: 'Sweden',
+        country: 'United States',
         since: iso(61 * 1440),
         seen: iso(12 * 1440),
         current: false,
@@ -1610,11 +1614,13 @@ async function scenario(name, extra) {
     mailbox: 'active',
     balance_usd: name === 'free' ? 0 : 14.2,
     used: name === 'polar' ? 3.4e9 : 2.3e9,
-    recovery_email: { address: 'mira.s@posteo.example', confirmed: true },
+    recovery_email: { address: 'alice.m@post.example', confirmed: true },
     kdf: M.kdf,
     auth: M.auth,
     keys: clone(M.keys).filter(k => !k.extra || name === 'polar'),
     seen: X.seen,
+    book: { armored: X.book, rev: 1 },
+    custom: ['House', 'Receipts', 'Travel', 'Work'].map((name, i) => ({ id: `c${i + 1}`, name })),
     privacy_plus: { enabled: name === 'pplus', applied: true },
     aliases: ALIASES.map(a => ({ ...a, created: iso(a.created_ago) })),
     messages: MESSAGES.map(m => {
@@ -1624,7 +1630,7 @@ async function scenario(name, extra) {
         attachments: m.attachments || [],
         cc: [],
         bcc: [],
-        arrival: 'plain',
+        arrival: m.plain ? 'plain' : 'sealed',
       };
       if (X.e2e[x.id])
         Object.assign(x, {
@@ -1668,17 +1674,17 @@ async function scenario(name, extra) {
     s.domains = [
       {
         id: 'd1',
-        domain: 'solberg.family',
+        domain: 'morgan.family',
         status: 'active',
         created: iso(40 * 1440),
-        records: dnsRecords('solberg.family', true),
+        records: dnsRecords('morgan.family', true),
       },
       {
         id: 'd2',
-        domain: 'mira-draws.no',
+        domain: 'alicedraws.example',
         status: 'unverified',
         created: iso(60),
-        records: dnsRecords('mira-draws.no'),
+        records: dnsRecords('alicedraws.example'),
       },
     ];
   }
@@ -1768,7 +1774,8 @@ const pub = m => ({
   unread: m.unread,
   flagged: m.flagged,
   attachments: (m.attachments || []).length,
-  encrypted: !!m.armored,
+  encrypted: !!m.armored || m.arrival === 'sealed',
+  opened: !m.armored && m.arrival === 'sealed' ? true : undefined,
   arrival: m.arrival || 'plain',
   via_alias: m.via_alias || null,
   folder: m.folder,
@@ -3208,8 +3215,8 @@ function demoMoving() {
     row('mv1', 'Havbanken', 'havbanken.example', 14, 2, null, 'old'),
     row('mv2', 'Strømly', 'stromly.example', 23, 1, null, 'old'),
     row('mv3', 'Lillevik skole', 'lillevik-skole.example', 8, 5, null, 'old'),
-    row('mv4', 'Brekkevik Sykkel', 'brekkevik-sykkel.example', 6, 9, null, 'old'),
-    row('mv5', 'Nordvik Energi', 'nordvik-energi.example', 11, 40, 3, 'moved'),
+    row('mv4', 'Corner Cycles', 'cornercycles.example', 6, 9, null, 'old'),
+    row('mv5', 'Northside Power', 'northsidepower.example', 11, 40, 3, 'moved'),
     row('mv6', 'Apotek Nord', 'apoteknord.example', 4, 20, null, 'moved', true),
     row('mv7', 'Kvikk Levering', 'kvikk.example', 31, 6, null, 'ignored'),
   ];
@@ -3305,9 +3312,9 @@ function demoSenders(s, r, method, parts, q, body) {
           attachments: [],
         });
       arrive(
-        { name: 'Riverside Tannlege', addr: 'booking@riverside-tannlege.example' },
+        { name: 'Riverside Dental', addr: 'booking@riversidedental.example' },
         'Your appointment on Thursday at 10:30',
-        'Hello Mira,\n\nThis confirms your check-up on Thursday at 10:30.\n\nRiverside Tannlege',
+        'Hello Alice,\n\nThis confirms your check-up on Thursday at 10:30.\n\nRiverside Dental',
         4,
       );
       arrive(

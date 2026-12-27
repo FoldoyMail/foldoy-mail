@@ -1,0 +1,464 @@
+.ct-tabs {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: -4px 20px 10px;
+  border-bottom: 1px solid var(--hair);
+  font-size: 13px;
+}
+.ct-tabs a {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 8px 0 9px;
+  margin-bottom: -1px;
+  color: var(--ink-2);
+  border-bottom: 1.5px solid transparent;
+  transition: color var(--t, 0.15s);
+}
+.ct-tabs a:hover {
+  color: var(--ink);
+}
+.ct-tabs a[aria-current='page'] {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+.ct-tabs .n {
+  font-size: 12px;
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+.ct-tabs .sp {
+  flex: 1;
+}
+.ct-tabs .linkbtn {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.ct-tabs .linkbtn:hover:not(:disabled) {
+  color: var(--ink);
+}
+.ct-tabs .linkbtn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.ct-tabs .linkbtn + .linkbtn {
+  margin-left: -6px;
+}
+
+.ct-q {
+  flex: none;
+  height: 40px;
+  margin: 0 16px 8px;
+  border-radius: 8px;
+}
+.ct-q > .i {
+  flex: none;
+  margin-left: 12px;
+  color: var(--mute);
+}
+.ct-q > input {
+  padding: 0 12px 0 10px;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.row.ctrow {
+  align-items: center;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+.row.ctrow > .av {
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+.ctrow .r1,
+.ctrow .r2 {
+  display: flex;
+  min-width: 0;
+}
+.ctrow .addr {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ctrow .note2 {
+  flex: 1;
+  min-width: 0;
+  margin-top: 1px;
+  font-size: 13px;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ctrow .more {
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+.av.ctg {
+  display: inline-grid;
+  place-items: center;
+  background: var(--plate-3, #1c1f27);
+  background-image: none;
+  color: var(--ink-2);
+  font-weight: 500;
+}
+.av.ctg .i {
+  width: 18px;
+  height: 18px;
+}
+
+.ctdet {
+  max-width: 640px;
+}
+.ct-id {
+  margin-top: 40px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.ct-id .ct-av {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  font-size: 20px;
+}
+.ct-id .ct-av.ctg .i {
+  width: 24px;
+  height: 24px;
+}
+.ct-who {
+  flex: 1;
+  min-width: 0;
+}
+.ct-who h2,
+.ct-h {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.ct-h {
+  margin-top: 40px;
+}
+.ct-who p {
+  margin-top: 3px;
+  font-size: 13px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.ct-who h2:focus,
+.ct-h:focus {
+  outline: none;
+}
+.ct-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+.ct-acts .pill .i {
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+}
+.ctdet .h3 {
+  margin-top: 32px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.ct-mails {
+  margin-top: 8px;
+}
+.ct-mails li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  border-bottom: 1px solid var(--hair);
+}
+.ct-mails li:last-child {
+  border-bottom: 0;
+}
+.ct-a {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.ct-mails .iconbtn {
+  flex: none;
+  color: var(--ink-2);
+}
+.ct-gl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.ct-gl a {
+  padding: 4px 10px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--hair);
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.ct-gl a:hover {
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+.ct-note {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+
+.ctedit .field {
+  height: 44px;
+  border-radius: 8px;
+}
+.ctedit .field > input {
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 400;
+}
+.ctedit .a-note {
+  margin-top: 18px;
+}
+.ctedit .label {
+  display: block;
+  margin-bottom: 6px;
+}
+.ctedit .label span {
+  margin-left: 4px;
+  font-weight: 400;
+  color: var(--mute);
+}
+.ct-ems {
+  display: grid;
+  gap: 8px;
+}
+.ct-em .end.iconbtn {
+  width: 32px;
+  height: 32px;
+  margin-right: 6px;
+  color: var(--mute);
+}
+.ct-em .end.iconbtn:hover {
+  color: var(--ink);
+}
+.ct-more {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.ct-more:hover {
+  color: var(--ink);
+}
+.ctedit textarea.sigta {
+  border-radius: 8px;
+  min-height: 84px;
+}
+.ct-gs {
+  margin: 18px 0 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ct-gs legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+}
+.ct-g {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 10px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--hair);
+  font-size: 13px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.ct-g:has(input:checked) {
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+.ct-g input {
+  margin: 0;
+  accent-color: var(--ink);
+}
+.ct-say {
+  min-height: 20px;
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--warn);
+}
+.ct-say:empty {
+  min-height: 0;
+  margin-top: 0;
+}
+.ctedit .a-acts {
+  margin-top: 20px;
+}
+
+.ct-addm {
+  position: relative;
+  margin-top: 10px;
+}
+.ct-addf {
+  height: 40px;
+  border-radius: 8px;
+}
+.ct-addf > input {
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 400;
+}
+.ct-sug.sug {
+  left: 0;
+  right: 0;
+}
+.ct-members {
+  margin-top: 8px;
+}
+.ct-members li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--hair);
+}
+.ct-members li:last-child {
+  border-bottom: 0;
+}
+.ct-members .av {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  font-size: 13px;
+}
+.ct-mt {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ct-mt b {
+  font-size: 14px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ct-mt span {
+  font-size: 13px;
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ct-mt:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ct-members .iconbtn {
+  flex: none;
+  color: var(--mute);
+}
+.ct-members .iconbtn:hover {
+  color: var(--ink);
+}
+
+.ct-blank h2 {
+  font-size: 20px;
+}
+.ct-blank .acts,
+.ctdet ~ .acts,
+.blank .state .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.so.sog span {
+  font-size: 13px;
+}
+.who-det .wd-add {
+  margin-left: 8px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.who-det .wd-add:hover {
+  color: var(--ink);
+}
+
+@media (min-width: 1024px), (hover: hover) {
+  :root[data-look='b'] .app[data-view='contacts'] {
+    --list: calc(clamp(360px, 32vw, 460px) - 6px);
+  }
+  :root[data-look='b'] .app[data-view='contacts'] .pane .pill {
+    height: 32px;
+    min-height: 32px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+}
+:root[data-look='b'] .app[data-view='contacts'] .pane .tools {
+  background: transparent;
+}
+@media (max-width: 760px) and (hover: none) {
+  .app[data-view='contacts'] ~ .fab {
+    display: none;
+  }
+}
+@media (max-width: 1023px) and (hover: none) {
+  .app[data-view='contacts'] .pane > .in {
+    animation: none;
+  }
+  .ct-tabs {
+    font-size: 15px;
+  }
+  .ct-tabs .linkbtn {
+    font-size: 15px;
+  }
+  .ct-q {
+    height: 44px;
+  }
+  .ct-q > input,
+  .ctedit .field > input,
+  .ct-addf > input,
+  .ctedit textarea.sigta {
+    font-size: 16px;
+  }
+  .ctedit .field,
+  .ct-addf {
+    height: 48px;
+  }
+  .ct-id {
+    margin-top: 16px;
+  }
+  .ct-h {
+    margin-top: 16px;
+  }
+  .ct-acts .pill {
+    height: 40px;
+  }
+}

@@ -174,6 +174,7 @@ const shown = c => c.name || c.emails[0] || '';
 const words = c => fold(`${c.name} ${c.emails.join(' ')} ${c.note}`);
 const people = n => `${n} ${n === 1 ? 'person' : 'people'}`;
 const av = (c, cls = '') => {
+  if (wide()) return X.avatar({ name: c.name, addr: c.emails[0] || c.name || '?' }, cls);
   const w = (c.name || '').trim().split(/\s+/).filter(Boolean);
   const t = (
     w.length > 1 ? w[0][0] + w[w.length - 1][0] : (w[0] || c.emails[0] || '?')[0]
@@ -186,6 +187,11 @@ export function initContacts(x) {
   X.list.addEventListener('input', e => {
     if (e.target.id !== 'ctq') return;
     P.q = e.target.value;
+    if (wide() && X.app.dataset.depth === 'pane') {
+      history.replaceState(null, '', part()[0] === 'g' ? '#/contacts/g' : '#/contacts');
+      X.setView('contacts', 'list');
+      X.pane.innerHTML = '';
+    }
     const rows = $('#ctrows');
     if (rows) {
       rows.innerHTML = rowsHtml(part()[0] === 'g');
@@ -193,7 +199,9 @@ export function initContacts(x) {
     }
   });
   X.list.addEventListener('submit', e => {
-    if (e.target.classList.contains('ct-q')) e.preventDefault();
+    if (!e.target.classList.contains('ct-q')) return;
+    e.preventDefault();
+    if (wide() && P.q.trim()) $('#ctrows .ctrow')?.click();
   });
   X.list.addEventListener('change', e => {
     if (e.target.id === 'ctfile') importFile(e.target);
@@ -224,6 +232,7 @@ export function initContacts(x) {
     { passive: true },
   );
 }
+const wide = () => document.documentElement.hasAttribute('data-skin') && !X.phone();
 const part = () =>
   location.hash
     .replace(/^#\/?contacts\/?/, '')
@@ -268,10 +277,20 @@ function draw(h) {
   const groups = h[0] === 'g',
     id = groups ? h[1] : h[0],
     sub = groups ? h[2] : h[1];
+  const w = wide(),
+    from =
+      w && X.app.dataset.view === 'contacts' && X.app.dataset.depth === 'pane' && !id ? P.last : '',
+    top = $('#ctrows')?.scrollTop || 0;
   X.setView('contacts', id ? 'pane' : 'list');
   const ready = B.st === 'ready',
     d = B.data;
-  X.list.innerHTML = `
+  if (w && ready) {
+    X.list.innerHTML = wideList(groups);
+    if (P.g === groups) $('#ctrows').scrollTop = top;
+    P.g = groups;
+    if (id && id !== 'new') P.last = id;
+  } else
+    X.list.innerHTML = `
     <div class="lh">
       <button class="menu-btn" type="button" data-act="rail" aria-label="Folders and settings">${icon('menu')}</button>
       <h1>Contacts</h1><span class="sp"></span>
@@ -292,13 +311,14 @@ function draw(h) {
         : ''
     }`;
   if (!ready) {
-    if (X.phone())
-      X.list.insertAdjacentHTML('beforeend', `<div class="ct-lstate">${stateHtml()}</div>`);
-    X.pane.innerHTML = X.phone() ? '' : stateHtml();
+    const one = X.phone() || w;
+    if (one) X.list.insertAdjacentHTML('beforeend', `<div class="ct-lstate">${stateHtml()}</div>`);
+    if (w) X.setView('contacts', 'list');
+    X.pane.innerHTML = one ? '' : stateHtml();
     return;
   }
   const l = groups ? sortedGroups() : sorted(d.contacts);
-  if (!id && !X.phone() && l[0] && !P.q) {
+  if (!id && !X.phone() && !w && l[0] && !P.q) {
     history.replaceState(null, '', groups ? `#/contacts/g/${l[0].id}` : `#/contacts/${l[0].id}`);
     return draw(groups ? ['g', l[0].id] : [l[0].id]);
   }
@@ -307,7 +327,29 @@ function draw(h) {
   const it = (groups ? d.groups : d.contacts).find(x => x.id === id);
   if (it && sub === 'edit') return groups ? groupForm(it) : contactForm(it);
   if (it) return groups ? groupView(it) : contactView(it);
-  X.pane.innerHTML = X.phone() ? '' : blankHtml(groups);
+  if (w && id) return void (location.hash = groups ? '#/contacts/g' : '#/contacts');
+  X.pane.innerHTML = X.phone() || w ? '' : blankHtml(groups);
+  if (from) $(`#ctrows .row[data-id="${CSS.escape(from)}"]`)?.focus({ preventScroll: true });
+}
+function wideList(groups) {
+  const d = B.data,
+    n = (groups ? d.groups : d.contacts).length,
+    what = groups ? 'groups' : 'contacts';
+  return `
+    <form class="field search ct-q" role="search">${icon('search')}<input type="search" id="ctq" placeholder="Search ${what}" aria-label="Search ${what}" autocomplete="off" value="${esc(P.q)}"></form>
+    <div class="lh">
+      <h1 class="vh">${groups ? 'Groups' : 'Contacts'}</h1>
+      <nav class="ct-tabs" aria-label="Contacts and groups">
+        <a href="#/contacts"${groups ? '' : ' aria-current="page"'}>Contacts <span class="n">${d.contacts.length}</span></a>
+        <a href="#/contacts/g"${groups ? ' aria-current="page"' : ''}>Groups <span class="n">${d.groups.length}</span></a>
+      </nav>
+      <span class="sp"></span>
+      <button class="linkbtn" type="button" data-ct="import">Import</button>
+      <button class="linkbtn" type="button" data-ct="export" ${d.contacts.length ? '' : 'disabled'}>Export</button>
+      <input type="file" id="ctfile" accept=".vcf,text/vcard,text/x-vcard" hidden>
+      <a class="pill line sm" href="${groups ? '#/contacts/g/new' : '#/contacts/new'}">${icon('plus')}${groups ? 'New group' : 'New contact'}</a>
+    </div>
+    <div class="rows" role="list" id="ctrows">${n || P.q ? rowsHtml(groups) : blankHtml(groups)}</div>`;
 }
 const sortedGroups = () =>
   [...B.data.groups].sort((a, b) =>
@@ -323,7 +365,7 @@ function rowsHtml(groups) {
           g => `<a class="row ctrow" role="listitem" href="#/contacts/g/${esc(g.id)}" data-id="${esc(g.id)}">
         <span class="av ctg" aria-hidden="true">${icon('contacts')}</span>
         <span class="r1"><span class="addr">${esc(g.name)}</span></span>
-        <span class="r2"><span class="note2">${people(g.members.length)}</span></span></a>`,
+        <span class="r2"><span class="note2">${people(g.members.length)}</span></span>${wide() ? `<span class="r3">${esc(membersOf(g).map(shown).join(', '))}</span>` : ''}</a>`,
         )
         .join('') ||
       (w
@@ -340,7 +382,7 @@ function rowsHtml(groups) {
         c => `<a class="row ctrow" role="listitem" href="#/contacts/${esc(c.id)}" data-id="${esc(c.id)}">
         ${av(c)}
         <span class="r1"><span class="addr">${esc(shown(c))}</span></span>
-        <span class="r2"><span class="note2">${esc(c.name ? c.emails[0] || '' : c.emails.slice(1).join(', '))}${c.name && c.emails.length > 1 ? ` <span class="more">+${c.emails.length - 1}</span>` : ''}</span></span></a>`,
+        <span class="r2"><span class="note2">${esc(c.name ? c.emails[0] || '' : c.emails.slice(1).join(', '))}${c.name && c.emails.length > 1 ? ` <span class="more">+${c.emails.length - 1}</span>` : ''}</span></span>${wide() ? `<span class="r3">${esc(c.note.replace(/\s+/g, ' '))}</span>` : ''}</a>`,
       )
       .join('') ||
     (w
@@ -373,15 +415,21 @@ function blankHtml(groups) {
     }</div></div></div>`;
 }
 const back = groups =>
-  `<div class="tools ph"><button class="iconbtn back" type="button" data-ct="back" aria-label="Back to ${groups ? 'groups' : 'contacts'}">${icon('back')}</button></div>`;
+  wide()
+    ? ''
+    : `<div class="tools ph"><button class="iconbtn back" type="button" data-ct="back" aria-label="Back to ${groups ? 'groups' : 'contacts'}">${icon('back')}</button></div>`;
+const bar = groups =>
+  wide()
+    ? `<div class="ct-bar"><button class="ct-back" type="button" data-ct="back">${icon('back')}${groups ? 'Groups' : 'Contacts'}</button></div>`
+    : '';
 const focusHead = () => {
-  if (X.phone()) $('#cth', X.pane)?.focus({ preventScroll: true });
+  if (X.phone() || wide()) $('#cth', X.pane)?.focus({ preventScroll: true });
 };
 
 function contactView(c) {
   P.sure = null;
   const gs = sortedGroups().filter(g => g.members.includes(c.id));
-  X.pane.innerHTML = `
+  X.pane.innerHTML = `${bar(false)}
     <div class="in ctdet">
       ${back(false)}
       <div class="ct-id">${av(c, ' ct-av')}
@@ -391,16 +439,18 @@ function contactView(c) {
         <a class="pill line md" href="#/contacts/${esc(c.id)}/edit">Edit</a>
         <button class="pill ghost md" type="button" data-ct="del">Delete</button>
       </div>
-      <h3 class="h3">Email</h3>
+      <div class="ct-box">
+      <section><h3 class="h3">Email</h3>
       <ul class="ct-mails">${c.emails
         .map(
           a => `<li><span class="ct-a">${esc(a)}</span>
           <a class="iconbtn" href="#/s/${encodeURIComponent(`from:${a}`)}" title="Mail from ${esc(a)}" aria-label="Mail from ${esc(a)}">${icon('search')}</a>
           <button class="iconbtn" type="button" data-copy="${esc(a)}" title="Copy address" aria-label="Copy ${esc(a)}">${icon('copy')}</button></li>`,
         )
-        .join('')}</ul>
-      ${gs.length ? `<h3 class="h3">Groups</h3><p class="ct-gl">${gs.map(g => `<a href="#/contacts/g/${esc(g.id)}">${esc(g.name)}</a>`).join('')}</p>` : ''}
-      ${c.note ? `<h3 class="h3">Note</h3><p class="ct-note">${esc(c.note)}</p>` : ''}
+        .join('')}</ul></section>
+      ${gs.length ? `<section><h3 class="h3">Groups</h3><p class="ct-gl">${gs.map(g => `<a href="#/contacts/g/${esc(g.id)}">${esc(g.name)}</a>`).join('')}</p></section>` : ''}
+      ${c.note ? `<section><h3 class="h3">Note</h3><p class="ct-note">${esc(c.note)}</p></section>` : ''}
+      </div>
     </div>`;
   focusHead();
 }
@@ -411,7 +461,7 @@ function contactForm(c) {
   P.sure = null;
   const gs = sortedGroups();
   const mine = new Set(c ? gs.filter(g => g.members.includes(c.id)).map(g => g.id) : []);
-  X.pane.innerHTML = `
+  X.pane.innerHTML = `${bar(false)}
     <form class="in ctdet ctedit" id="ctf" data-id="${esc(c?.id || '')}" novalidate>
       ${back(false)}
       <h2 class="ct-h" id="cth" tabindex="-1">${c ? 'Edit contact' : 'New contact'}</h2>
@@ -486,7 +536,7 @@ async function saveContact(f) {
 function groupView(g) {
   P.sure = null;
   const ms = sorted(membersOf(g));
-  X.pane.innerHTML = `
+  X.pane.innerHTML = `${bar(true)}
     <div class="in ctdet">
       ${back(true)}
       <div class="ct-id"><span class="av ctg ct-av" aria-hidden="true">${icon('contacts')}</span>
@@ -594,7 +644,7 @@ function memberPicker(g) {
 }
 function groupForm(g) {
   P.sure = null;
-  X.pane.innerHTML = `
+  X.pane.innerHTML = `${bar(true)}
     <form class="in ctdet ctedit" id="ctgf" data-id="${esc(g?.id || '')}" novalidate>
       ${back(true)}
       <h2 class="ct-h" id="cth" tabindex="-1">${g ? 'Rename group' : 'New group'}</h2>

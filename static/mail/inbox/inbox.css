@@ -4654,7 +4654,7 @@ html[data-theme='light'] .ar-dates input {
     --list: 360px;
   }
 }
-@media (min-width: 761px) and (max-width: 1180px) and (hover: none) {
+@media (min-width: 761px) and (max-width: 1023px) and (hover: none) {
   .app {
     --rail: 64px;
   }

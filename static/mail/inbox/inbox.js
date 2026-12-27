@@ -431,9 +431,10 @@ lightQ.addEventListener('change', () => {
 paintAccent(recall('foldoy-accent'));
 paintTheme(recall('foldoy-theme'));
 document.documentElement.dataset.look = 'b';
-document.documentElement.dataset.pane = recall('foldoy-pane') === 'right' ? 'right' : 'full';
-const splitPane = () => !phone() && document.documentElement.dataset.pane === 'right';
+document.documentElement.dataset.pane = 'full';
+const splitPane = () => false;
 const look = () => document.documentElement.dataset.look || '';
+const SKIN = document.documentElement.hasAttribute('data-skin');
 
 const installed = () =>
   matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -1573,6 +1574,20 @@ async function refreshRail() {
   renderRail();
   idx.folders(S.folders);
 }
+const ownColour = f => {
+  if (f.role || f.view) return '';
+  const ids = S.folders.filter(x => !x.role && !x.view).map(x => String(x.id));
+  ids.sort((a, b) => a.length - b.length || (a < b ? -1 : 1));
+  return ` fc fc${ids.indexOf(String(f.id)) % 8}`;
+};
+const SECTS = 'foldoy-sects',
+  LESS_USED = ['junk', 'trash', 'all'];
+const sectOpen = k => {
+  const v = (recall(SECTS) || '').split(',');
+  return k === 'more' ? v.includes('more') : !v.includes('own');
+};
+const CHEV =
+  '<svg class="i schev" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8l4 4 4-4"/></svg>';
 function renderRail() {
   const h = location.hash,
     pend = S.me.mailbox !== 'active';
@@ -1586,6 +1601,11 @@ function renderRail() {
     fs = folded();
   const setMenu = h.startsWith('#/settings') && !phone(),
     at = setMenu && (setOf(h.split('/')[2]) || 'account');
+  const sects = SKIN && !phone() && !setMenu && !pend,
+    more = !sects || sectOpen('more'),
+    ownOpen = !sects || sectOpen('own'),
+    own1 = rows.find(({ f }) => !f.role && !f.view)?.f,
+    moreRow = `<button class="more" type="button" data-act="sect" data-sect="more" aria-expanded="${more}">${CHEV}<span>${more ? 'Less' : 'More'}</span></button>`;
   const nav = $('#folders'),
     was = nav.dataset.menu,
     lit = setMenu && was === 'settings' && nav.querySelector('.sgrp [aria-current]'),
@@ -1608,6 +1628,7 @@ function renderRail() {
         .join('')}`
     : rows
         .map(({ f, d }) => {
+          const own = ownColour(f);
           const n = COUNTED.includes(f.role)
             ? f.total
             : f.role === 'sent' || f.role === 'all'
@@ -1618,17 +1639,35 @@ function renderRail() {
             (h.startsWith(`#/f/${f.id}`) ||
               (f.id === 'inbox' && (h === '' || h === '#/')) ||
               (h.startsWith('#/compose') && !phone() && f.id === S.folder));
+          const shutBy =
+            !sects || cur
+              ? ''
+              : LESS_USED.includes(f.role)
+                ? more
+                  ? ''
+                  : ' shut'
+                : !f.role && !f.view && !ownOpen
+                  ? ' shut own'
+                  : '';
           const kids = !f.role && parents.has(f.id);
-          const a = `<a href="#/f/${f.id}" title="${esc(f.name)}" class="${pend ? 'off' : ''}${d > 1 ? ' sub' : ''}${kids ? ' kids' : ''}"${d > 1 ? ` style="--d:${d - 1}"` : ''} ${cur ? 'aria-current="page"' : ''}>${icon(FOLDER_ICON[f.role] || 'folder')}<span>${esc(f.name)}</span>${n ? `<span class="n ${!COUNTED.includes(f.role) ? 'unread' : ''}">${n}</span>` : ''}</a>`;
+          const a = `<a href="#/f/${f.id}" title="${esc(f.name)}" class="${pend ? 'off' : ''}${d > 1 ? ' sub' : ''}${kids ? ' kids' : ''}${own}${shutBy}"${d > 1 ? ` style="--d:${d - 1}"` : ''} ${cur ? 'aria-current="page"' : ''}>${icon(FOLDER_ICON[f.role] || 'folder')}<span>${esc(f.name)}</span>${n ? `<span class="n ${!COUNTED.includes(f.role) ? 'unread' : ''}${n > 999 ? ' big' : ''}">${n}</span>` : ''}</a>`;
+          const hidden =
+            own1 && !ownOpen
+              ? S.folders.filter(x => !x.role && !x.view).reduce((t, x) => t + (x.unread || 0), 0)
+              : 0;
+          const before =
+            !sects || f !== own1
+              ? ''
+              : `${moreRow}<div class="sect"><button type="button" data-act="sect" data-sect="own" aria-expanded="${ownOpen}"><span>Folders</span>${CHEV}</button>${hidden ? `<span class="n unread">${hidden}</span>` : ''}<button class="iconbtn sect-new" type="button" data-act="newfolder" title="New folder" aria-label="New folder">${icon('plus')}</button></div>`;
           const row =
             cur && !pend
               ? `<div class="navcur">${a}<button class="iconbtn railrf" type="button" data-act="refresh" title="Check for new mail" aria-label="Check for new mail"${S.refreshing ? ' aria-busy="true"' : ''}>${icon('refresh')}</button></div>`
               : a;
-          if (!kids) return row;
+          if (!kids) return before + row;
           const shut = fs.has(f.id);
-          return `<div class="navp">${row}<button class="fold" type="button" data-act="foldtoggle" data-fid="${esc(f.id)}" aria-expanded="${!shut}" aria-label="${shut ? 'Show' : 'Hide'} the folders in ${esc(f.name)}" title="${shut ? 'Show' : 'Hide'} subfolders"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M5 3.5L8.5 7 5 10.5"/></svg></button></div>`;
+          return `${before}<div class="navp${shutBy}">${row}<button class="fold" type="button" data-act="foldtoggle" data-fid="${esc(f.id)}" aria-expanded="${!shut}" aria-label="${shut ? 'Show' : 'Hide'} the folders in ${esc(f.name)}" title="${shut ? 'Show' : 'Hide'} subfolders"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M5 3.5L8.5 7 5 10.5"/></svg></button></div>`;
         })
-        .join('');
+        .join('') + (sects && !own1 ? moreRow : '');
   const nc = $('#folders .navcur'),
     lab = nc && nc.querySelector('a > span:not(.n)');
   if (lab && lab.offsetWidth)
@@ -1827,6 +1866,7 @@ function setView(view, depth) {
     clearTimeout(backingT);
     backingT = setTimeout(() => app.classList.remove('backing'), 320);
   }
+  if (view !== 'contacts') list.querySelector('.ct-q.search')?.remove();
   app.dataset.view = view;
   app.dataset.depth = depth;
   if (view !== 'mail') document.documentElement.removeAttribute('data-boot-view');
@@ -2420,7 +2460,6 @@ function renderList() {
       ${!S.q ? `<span class="cnt fc">${f && f.unread ? `${f.unread} unread` : ''}</span>` : ''}
       ${S.q ? `<span class="cnt sc${searchBusy() && !S.items.length ? ' busy' : ''}" aria-live="polite">${esc(foundText())}</span>` : ''}
       ${!S.q ? `<button class="iconbtn refresh" type="button" data-act="refresh" title="Check for new mail" aria-label="Check for new mail"${S.refreshing ? ' aria-busy="true"' : ''}>${icon('refresh')}</button>` : ''}
-      ${ctl && !phone() ? `<button class="iconbtn panemode" type="button" data-act="panemode" aria-label="${splitPane() ? 'Open mail over the list' : 'Open mail beside the list'}" aria-pressed="${splitPane()}"><svg class="i" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2" fill="none"/>${splitPane() ? '<path d="M9 4v12"/>' : '<path d="M3 8h14"/>'}</svg></button>` : ''}
       ${ctl && !['drafts', 'sent', 'scheduled'].includes(S.folder) ? `<span class="sp"></span><button class="ufilter" type="button" data-act="unreadonly" aria-pressed="${S.unreadOnly}">Unread${f && f.unread ? `<span class="ub">${f.unread > 99 ? '99+' : f.unread}</span>` : ''}</button>` : ''}
       ${look() && ctl ? `<span class="ltot">${ltotText()}</span>` : ''}
       <button class="iconbtn sbtn" type="button" data-act="opensearch" aria-label="Search mail">${icon('search')}</button>
@@ -2989,7 +3028,7 @@ function rowHtml(m, base) {
     return `<a class="row ${m.unread ? 'unread' : ''} ${on ? 'picked' : ''}" role="listitem" href="${esc(base)}/${esc(m.id)}" data-id="${esc(m.id)}">
       <span class="pick" data-pick="${m.id}" role="checkbox" aria-checked="${on}" aria-label="${on ? 'Selected' : 'Select'}" title="Select">${avatar(out ? m.to[0] || m.from : m.from)}<span class="box">${icon('squarecheck')}</span></span>
       <span class="r1"><span class="from">${hl(who)}</span>${n > 1 ? `<span class="tc">${n}</span>` : ''}${m.snoozed_until ? `<time class="snzt" datetime="${m.snoozed_until}">${icon('clock')}${snzWhen(m.snoozed_until)}</time>` : m.send_at ? `<time class="snzt" datetime="${m.send_at}">${icon('sent')}${snzWhen(m.send_at)}</time>` : `<time datetime="${m.date}">${when(m.date)}</time>`}</span>
-      <span class="r2">${m.encrypted ? `<span class="rlock" data-tip="${rowLock(m)}" aria-label="${rowLock(m)}" role="img">${icon('lock')}</span>` : ''}${wait ? `<span class="subj"><i class="skb" style="width:${skw(m.id, 42, 78)}%"></i></span><span class="pv"><i class="skb" style="width:${skw(m.id + 'p', 62, 94)}%"></i></span>` : `<span class="subj">${m.locked ? 'Encrypted message' : m.subject ? hl(m.subject) : '(no subject)'}</span>`}${wait ? '' : pv ? `<span class="pv">${m.via_alias ? `<span class="via">${esc(m.via_alias.split('@')[0])}</span>` : ''}${hl(pv)}</span>` : `<span class="pv">${m.via_alias && !m.encrypted ? `<span class="via">${esc(m.via_alias.split('@')[0])}</span>` : '&nbsp;'}</span>`}<span class="marks">${m.attachments ? `<span class="ac" title="${m.attachments} attachments">${icon('clip')}</span>` : ''}<span class="star${m.flagged ? ' fl' : ''}" data-star="${m.id}" role="button" aria-pressed="${!!m.flagged}" aria-label="${m.flagged ? 'Starred' : 'Star'}" title="${m.flagged ? 'Starred' : 'Star'}">${icon('star')}</span></span></span>${rowActs(m)}
+      <span class="r2">${m.encrypted ? `<span class="rlock${SKIN && (out || S.me.any_app?.on) ? ' stay' : ''}" data-tip="${rowLock(m)}" aria-label="${rowLock(m)}" role="img">${icon('lock')}</span>` : ''}${wait ? `<span class="subj"><i class="skb" style="width:${skw(m.id, 42, 78)}%"></i></span><span class="pv"><i class="skb" style="width:${skw(m.id + 'p', 62, 94)}%"></i></span>` : `<span class="subj">${m.locked ? 'Encrypted message' : m.subject ? hl(m.subject) : '(no subject)'}</span>`}${wait ? '' : pv ? `<span class="pv">${m.via_alias ? `<span class="via">${esc(m.via_alias.split('@')[0])}</span>` : ''}${hl(pv)}</span>` : `<span class="pv">${m.via_alias && !m.encrypted ? `<span class="via">${esc(m.via_alias.split('@')[0])}</span>` : '&nbsp;'}</span>`}<span class="marks">${SKIN && !m.encrypted && !out && !S.me.any_app?.on ? '<span class="nenc">Not encrypted</span>' : ''}${m.attachments ? `<span class="ac" title="${m.attachments} attachments">${icon('clip')}</span>` : ''}<span class="star${m.flagged ? ' fl' : ''}" data-star="${m.id}" role="button" aria-pressed="${!!m.flagged}" aria-label="${m.flagged ? 'Starred' : 'Star'}" title="${m.flagged ? 'Starred' : 'Star'}">${icon('star')}</span></span></span>${rowActs(m)}
     </a>`;
   }
 }
@@ -7942,6 +7981,9 @@ function whenPick(id, days, def) {
     .join('');
   return `<span class="wp"><select class="wp-day" aria-label="Day">${dayOpts}</select><select class="wp-time" aria-label="Time">${timeOpts}</select><input type="hidden" id="${id}" value="${defDay}T${defTime}"></span>`;
 }
+document.addEventListener('input', e => {
+  if (e.target.type === 'date') e.target.classList.toggle('nodate', !e.target.value);
+});
 document.addEventListener('change', e => {
   const w = e.target.closest?.('.wp');
   if (!w) return;
@@ -7977,6 +8019,11 @@ const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi));
 function dockBox() {
   const W = innerWidth,
     H = innerHeight;
+  if (dockGeo.big && SKIN && !phone()) {
+    const x = Math.round($('.rail')?.getBoundingClientRect().right || 0),
+      w = Math.min(1040, W - x - 32);
+    return { w, h: H - 96, r: Math.round((W - x - w) / 2), b: 24 };
+  }
   if (dockGeo.big) {
     const w = Math.min(1040, W - 96),
       h = H - 96;
@@ -8425,7 +8472,7 @@ function moveMenu(bulkMode, at) {
     .sort((a, b) => rank(a) - rank(b));
   const order = new Map(ownTree().map((x, i) => [x.f.id, i]));
   targets.sort((a, b) => rank(a) - rank(b) || (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
-  const html = `<div class="snz movemenu" role="menu" aria-label="Move to">${targets.map(f => `<button type="button" role="menuitem" data-moveto="${esc(f.id)}"><span>${icon(FOLDER_ICON[f.role] || 'folder')}${esc(folderLabel(f.id))}</span></button>`).join('')}
+  const html = `<div class="snz movemenu" role="menu" aria-label="Move to">${targets.map(f => `<button class="mv${ownColour(f)}" type="button" role="menuitem" data-moveto="${esc(f.id)}"><span>${icon(FOLDER_ICON[f.role] || 'folder')}${esc(folderLabel(f.id))}</span></button>`).join('')}
     <a class="mm-new" href="#/settings/filters" data-act="newfolder">New folder</a></div>`;
   if (bulkMode && at) {
     list.insertAdjacentHTML('beforeend', html);
@@ -8470,7 +8517,8 @@ function floatMenu(menu, btn) {
   requestAnimationFrame(place);
 }
 new MutationObserver(() => {
-  if (phone() || app.dataset.view === 'mail' || list.querySelector('#searchf')) return;
+  if (phone() || app.dataset.view === 'mail' || list.querySelector('#searchf, .ct-q.search'))
+    return;
   list.insertAdjacentHTML(
     'afterbegin',
     `<form class="field search" role="search" id="searchf">${icon('search')}<input type="search" id="q" placeholder="Search mail" aria-label="Search mail" autocomplete="off" enterkeyhint="search"><kbd aria-hidden="true">/</kbd></form>`,
@@ -8950,6 +8998,9 @@ async function showAliases(id) {
   S.aliases = al;
   renderRail();
   if (!/^#\/aliases/.test(location.hash)) return;
+  const at = location.hash.split('/')[2];
+  if (alWide() && at && at !== 'new' && !al.some(x => x.id === at))
+    return location.replace('#/aliases');
   if (!shown || (changed && !pane.contains(document.activeElement)))
     drawAliases(location.hash.split('/')[2] || id);
 }
@@ -9001,11 +9052,49 @@ function aliasSub() {
     });
   return `<b>${used}</b>${unl(lim, 'aliases') ? '' : ` of ${lim}`} on ${planName()}${S.me.aliases_send === false ? `. They receive mail only.${aliasRule() ? ` ${aliasRule()}` : ''}` : ''}${more ? ` <a class="more" href="${PLANS_URL}">See plans</a>` : ''}`;
 }
+const alWide = () => SKIN && !phone();
+const alBar = () =>
+  alWide()
+    ? `<div class="ct-bar"><button class="ct-back" type="button" data-act="aback">${icon('back')}Aliases</button></div>`
+    : '';
 function drawAliases(id) {
+  const wide = alWide(),
+    from =
+      wide && app.dataset.view === 'aliases' && app.dataset.depth === 'pane' && !id ? S.alLast : '',
+    top = (wide && list.querySelector('.rows')?.scrollTop) || 0;
+  if (wide && id && id !== 'new') S.alLast = id;
   setView('aliases', id ? 'pane' : 'list');
   const lim = S.me.alias_limit,
     used = S.aliases.length,
     full = used >= lim;
+  if (wide) {
+    list.innerHTML = `
+    <div class="lh">
+      <h1>Aliases</h1>
+      <p class="lsub" id="alsub">${aliasSub()}</p>
+      ${lim ? `<a class="pill line sm" href="#/aliases/new" ${full ? 'aria-disabled="true"' : ''}>${icon('plus')}New alias</a>` : ''}
+    </div>
+    <div class="rows" role="list">${S.aliases
+      .map(
+        a => `
+      <a class="row alrow ${a.active ? '' : 'dead'}" role="listitem" href="#/aliases/${esc(a.id)}" data-id="${esc(a.id)}">
+        <span class="addr">${esc(a.address)}</span><span class="note2">${esc(a.note || '')}</span>
+        <span class="al-st">${a.held ? 'Paused' : a.active ? '' : 'Killed'}</span><time datetime="${esc(a.created)}">${new Date(a.created).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</time>
+      </a>`,
+      )
+      .join('')}</div>`;
+    list.querySelector('.rows').scrollTop = top;
+    markCurrent(id);
+    if (id === 'new') return newAlias();
+    const a = S.aliases.find(x => x.id === id);
+    if (a) return aliasDetail(a);
+    pane.innerHTML = id ? alBar() : '';
+    if (id) return;
+    if (!used) aliasPitch(list.querySelector('.rows'));
+    if (from)
+      list.querySelector(`.row[data-id="${CSS.escape(from)}"]`)?.focus({ preventScroll: true });
+    return;
+  }
   list.innerHTML = `
     <div class="lh">
       <button class="menu-btn" type="button" data-act="rail" aria-label="Folders and settings">${icon('menu')}</button>
@@ -9017,7 +9106,7 @@ function drawAliases(id) {
       S.aliases
         .map(
           a => `
-      <a class="row arow ${a.active ? '' : 'dead'}" role="listitem" href="#/aliases/${a.id}" data-id="${a.id}">
+      <a class="row arow ${a.active ? '' : 'dead'}" role="listitem" href="#/aliases/${esc(a.id)}" data-id="${esc(a.id)}">
         <span class="r1"><span class="addr">${esc(a.address)}</span>${a.held ? '<span class="tagx">Paused</span>' : a.active ? '' : '<span class="tagx">Killed</span>'}</span>
         <span class="r2"><span class="note2">${esc(a.note || 'No note')}</span></span>
       </a>`,
@@ -9036,8 +9125,8 @@ function drawAliases(id) {
   if (!phone()) aliasPitch();
   else pane.innerHTML = '';
 }
-function aliasPitch() {
-  pane.innerHTML = `<div class="blank"><div class="state">
+function aliasPitch(into = pane) {
+  into.innerHTML = `<div class="blank"><div class="state">
     <img class="art" src="/static/mail/shared/art/aliases.svg" alt="">
     <h2>A new address for every site. <span class="mute">Kill it when it spams you.</span></h2>
     <p class="dim">${planName() || 'Your plan'}: ${unl(S.me.alias_limit, 'aliases') ? 'unlimited aliases' : `${S.me.alias_limit} alias${S.me.alias_limit === 1 ? '' : 'es'}`}.</p>
@@ -9056,7 +9145,7 @@ const keepAlias = row => {
   if (row?.id) S.aliases = (S.aliases || []).map(x => (x.id === row.id ? row : x));
 };
 async function aliasDetail(a) {
-  pane.innerHTML = `
+  pane.innerHTML = `${alBar()}
     <div class="in adet">
       <div class="tools ph"><button class="iconbtn back" type="button" data-act="aback" aria-label="Back to aliases">${icon('back')}</button></div>
       <div class="u-mt32 a-h"><h2 id="ah" tabindex="-1">${esc(a.address)}</h2><button class="iconbtn" type="button" data-copy="${esc(a.address)}" title="Copy address" aria-label="Copy address">${icon('copy')}</button></div>
@@ -9218,7 +9307,7 @@ function newAlias() {
     doms[0].d;
   const hint = d =>
     mine.includes(d) ? 'Any name on your own domain.' : 'Leave it empty for a random name.';
-  pane.innerHTML = `
+  pane.innerHTML = `${alBar()}
     <form class="in newa" id="naf" novalidate>
       <div class="tools"><button class="iconbtn back" type="button" data-act="aback" aria-label="Back to aliases">${icon('back')}</button></div>
       <div class="a-h"><h2 tabindex="-1" id="ah">New alias</h2></div>
@@ -11050,8 +11139,8 @@ function drawSettings(key) {
           <div class="sf">
           <label class="label" for="arsub">Subject</label><div class="field"><input id="arsub" maxlength="200" value="${esc(ar.subject || '')}" placeholder="Away until Monday"></div>
           <label class="label" for="artext">Reply</label><div class="fcol"><textarea class="sigta" id="artext" rows="4" maxlength="4000">${esc(ar.text || '')}</textarea></div>
-          <label class="label" for="arfrom">From <span>optional</span></label><div class="field"><input type="date" id="arfrom" value="${dayVal(ar.from)}"></div>
-          <label class="label" for="arto">Until <span>optional</span></label><div class="field"><input type="date" id="arto" value="${dayVal(ar.to)}"></div>
+          <label class="label" for="arfrom">From <span>optional</span></label><div class="field"><input type="date"${ar.from ? '' : ' class="nodate"'} id="arfrom" value="${dayVal(ar.from)}"></div>
+          <label class="label" for="arto">Until <span>optional</span></label><div class="field"><input type="date"${ar.to ? '' : ' class="nodate"'} id="arto" value="${dayVal(ar.to)}"></div>
           <p class="say bad" id="arsay" aria-live="polite"></p>
           ${acts('Save')}
           </div>
@@ -11103,7 +11192,7 @@ function drawSettings(key) {
             .map(({ f, d }) =>
               setMode === `fren-${f.id}`
                 ? `<li><form class="sf" id="frenf" data-id="${esc(f.id)}" novalidate><label class="label" for="frenin">New name</label><div class="field"><input id="frenin" value="${esc(f.name)}" maxlength="60" autocomplete="off"></div>${acts('Save')}</form></li>`
-                : `<li class="r dv" style="--d:${d - 1}">${icon('folder', 'i fi')}<div class="t"><b>${esc(f.name)}</b>${setMode === `fdel-${f.id}` ? `<p>Its mail moves to Archive.${ruleGoes(f.id)}</p>` : ''}</div><div class="v">${
+                : `<li class="r dv${ownColour(f)}" style="--d:${d - 1}">${icon('folder', 'i fi')}<div class="t"><b>${esc(f.name)}</b>${setMode === `fdel-${f.id}` ? `<p>Its mail moves to Archive.${ruleGoes(f.id)}</p>` : ''}</div><div class="v">${
                     setMode === `fdel-${f.id}`
                       ? `${btn('', 'Cancel', 'ghost')}<button class="pill danger sm" type="button" data-fdelok="${esc(f.id)}">Delete for good</button>`
                       : `<button class="pill ghost sm" type="button" data-set="fdel-${esc(f.id)}" aria-label="Delete ${esc(f.name)}">Delete</button><button class="pill line sm" type="button" data-set="fren-${esc(f.id)}" aria-label="Rename ${esc(f.name)}">Rename</button>`
@@ -12541,6 +12630,15 @@ document.addEventListener('click', async e => {
     S.officialBusy = false;
     return showSettings();
   }
+  if (a === 'sect') {
+    const v = new Set((recall(SECTS) || '').split(',').filter(Boolean)),
+      k = t.dataset.sect;
+    v.has(k) ? v.delete(k) : v.add(k);
+    remember(SECTS, [...v].join(','));
+    renderRail();
+    $(`#folders [data-sect="${k}"]`)?.focus({ preventScroll: true });
+    return;
+  }
   if (a === 'foldtoggle') {
     const fs = folded();
     fs.has(t.dataset.fid) ? fs.delete(t.dataset.fid) : fs.add(t.dataset.fid);
@@ -12561,15 +12659,6 @@ document.addEventListener('click', async e => {
   if (a === 'editdraft') return startCompose('draft', S.open);
   if (a === 'archive' || a === 'trash' || a === 'flag' || a === 'unread') return act(a);
   if (a === 'refresh') return refreshList();
-  if (a === 'panemode') {
-    const right = document.documentElement.dataset.pane !== 'right';
-    document.documentElement.dataset.pane = right ? 'right' : 'full';
-    remember('foldoy-pane', right ? 'right' : 'full');
-    tipOff();
-    renderList();
-    if (!S.sel && app.dataset.view === 'mail') emptyPane();
-    return;
-  }
   if (a === 'rail-fold') {
     if (railQ.matches && !phone()) {
       railOver(!document.documentElement.hasAttribute('data-rail-over'));
@@ -12756,6 +12845,7 @@ document.addEventListener('click', async e => {
   }
   if (a === 'newfolder') {
     openSet('filters', 'nf-new');
+    if (t.tagName === 'BUTTON') location.hash = '#/settings/filters';
     return;
   }
   if (a === 'rcnew') {
@@ -13402,6 +13492,11 @@ document.addEventListener('keydown', e => {
       keysHelp(true);
       break;
     case '/':
+      if ($('.ct-q.search')) {
+        e.preventDefault();
+        $('#ctq').focus();
+        break;
+      }
       if (inMail || app.dataset.view === 'mail') {
         e.preventDefault();
         if (!$('#q')) location.hash = '#/f/inbox';

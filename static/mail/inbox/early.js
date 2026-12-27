@@ -25,11 +25,11 @@
   d.setAttribute('data-theme-pick', t);
   var a = get('foldoy-accent');
   if (a) d.setAttribute('data-accent', a);
-  d.setAttribute('data-pane', get('foldoy-pane') === 'right' ? 'right' : 'full');
+  d.setAttribute('data-pane', 'full');
   var touch = mq('(max-width: 1023px) and (hover: none)'),
     pref = get('foldoy-rail');
   d.classList.add('noanim');
-  if (!touch && get('foldoy-pane') !== 'right' && /^#\/(f|s)\/[^/]+\/[^/]+/.test(location.hash)) {
+  if (!touch && /^#\/(f|s)\/[^/]+\/[^/]+/.test(location.hash)) {
     d.setAttribute('data-boot-open', '');
     setTimeout(function () {
       d.removeAttribute('data-boot-open');

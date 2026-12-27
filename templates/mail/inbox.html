@@ -1,5 +1,5 @@
 {% load static %}<!doctype html>
-<html lang="en" data-look="b">
+<html lang="en" data-look="b"{% if new_look %} data-skin="1"{% endif %}>
 <head>
 <meta charset="utf-8">
 <meta name="foldoy-free-domain" content="{{ free_mail_domain }}">
@@ -22,7 +22,8 @@
 <link rel="stylesheet" href="{% static 'mail/inbox/inbox.css' %}">
 <link rel="stylesheet" href="{% static 'mail/inbox/looks.css' %}">
 <link rel="stylesheet" href="{% static 'mail/inbox/contacts.css' %}">
-<link rel="modulepreload" href="{% static 'mail/inbox/inbox.js' %}">
+{% if new_look %}<link rel="stylesheet" href="{% static 'mail/inbox/skin.css' %}">
+{% endif %}<link rel="modulepreload" href="{% static 'mail/inbox/inbox.js' %}">
 <link rel="modulepreload" href="{% static 'mail/shared/api.js' %}">
 <link rel="modulepreload" href="{% static 'mail/shared/ui.js' %}">
 <link rel="modulepreload" href="{% static 'mail/shared/clean.js' %}">

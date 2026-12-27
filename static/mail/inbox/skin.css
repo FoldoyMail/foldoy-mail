@@ -1,0 +1,1568 @@
+:root[data-skin] .rows .row .nenc {
+  display: none;
+}
+
+@media (min-width: 1024px), (hover: hover) {
+  :root:root:root[data-skin][data-look='b'] {
+    --k-ground: #1c1c1e;
+    --k-panel: #121213;
+    --k-band: #121213;
+    --k-unread: #262629;
+    --k-cur: #2f2f33;
+    --k-line: #242426;
+    --k-field: #2d2d30;
+    --k-field-hi: #36363a;
+    --k-field-press: #3e3e42;
+    --k-frame: transparent;
+    --sk-nav: #d6d6db;
+    --sk-nico: #94949c;
+    --sk-star: #f2b73f;
+    --sk-plain: #f0a48c;
+    --sk-on: #31528c;
+    --sk-on-ink: #ffffff;
+    --sk-pick: #3d3d42;
+    --sk-read: #d0d0d5;
+    --sk-soft: #92929a;
+    --sk-faint: #5c5c64;
+    --sk-rule: rgba(255, 255, 255, 0.075);
+    --sk-sheet-ring: transparent;
+    --sk-raise: #19191b;
+    --sk-hover: rgba(255, 255, 255, 0.055);
+    --sk-pop: #29292b;
+    --sk-box: #1c1c1e;
+    --sk-box-edge: rgba(255, 255, 255, 0.055);
+    --f0: #5fb98a;
+    --f1: #e9a83c;
+    --f2: #4db1c4;
+    --f3: #a98be0;
+    --f4: #e5705c;
+    --f5: #6b9cf0;
+    --f6: #d977b0;
+    --f7: #9aa860;
+  }
+  :root:root:root[data-skin][data-look='b'][data-theme-pick='black'] {
+    --k-ground: #000000;
+    --k-panel: #000000;
+    --k-band: #000000;
+    --k-unread: #19191b;
+    --k-cur: #252528;
+    --k-line: #232325;
+    --k-field: #232325;
+    --k-field-hi: #2e2e31;
+    --k-field-press: #38383b;
+    --sk-raise: #101011;
+    --sk-pick: #3a3a3e;
+    --sk-pop: #1c1c1e;
+    --sk-box: #111112;
+    --sk-box-edge: rgba(255, 255, 255, 0.1);
+  }
+  :root:root:root[data-skin][data-look='b'][data-theme='light'] {
+    --k-ground: #ebebef;
+    --k-panel: #fafafb;
+    --k-band: #ffffff;
+    --k-unread: #ffffff;
+    --k-cur: #eeeef2;
+    --k-line: #e6e6ea;
+    --k-field: #ffffff;
+    --k-field-hi: #f4f4f6;
+    --k-field-press: #ededf0;
+    --sk-nav: #2e2e33;
+    --sk-nico: #63636b;
+    --sk-star: #e39a12;
+    --sk-plain: #a8432a;
+    --sk-on: #d0dffb;
+    --sk-on-ink: #12305f;
+    --sk-pick: #dfdfe4;
+    --sk-read: #33333a;
+    --sk-soft: #6a6a73;
+    --sk-faint: #a4a4ac;
+    --sk-rule: rgba(0, 0, 0, 0.065);
+    --sk-sheet-ring: #e2e2e6;
+    --sk-raise: #ffffff;
+    --sk-hover: rgba(0, 0, 0, 0.05);
+    --sk-pop: #ffffff;
+    --sk-box: #ffffff;
+    --sk-box-edge: #e2e2e6;
+    --f0: #2f9464;
+    --f1: #d98a10;
+    --f2: #1f8fa6;
+    --f3: #7f5cc9;
+    --f4: #d0503a;
+    --f5: #3b72d9;
+    --f6: #b54688;
+    --f7: #6f7d2f;
+  }
+  :root:root:root[data-skin][data-look='b'][data-accent]:not([data-accent='blue']) {
+    --sk-on: #45454a;
+  }
+  :root:root:root[data-skin][data-look='b'][data-theme='light'][data-accent]:not(
+      [data-accent='blue']
+    ) {
+    --sk-on: #d5d5da;
+    --sk-on-ink: #1b1b1e;
+  }
+
+  :root:root:root[data-skin][data-look='b'] .app {
+    --top: 60px;
+  }
+  :root:root:root[data-skin][data-look='b'][data-rail='full'] .app {
+    --rail: 256px;
+  }
+  :root:root:root[data-skin][data-look='b'][data-rail-over] .app {
+    --rail: 64px;
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='mail'] :is(.list, .pane) {
+    margin: 0 16px 0 0;
+    border-radius: 12px 12px 0 0;
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='mail'] .pane {
+    background: var(--k-panel);
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='mail'] .list > .rows {
+    border-radius: 0;
+  }
+  :root:root:root[data-skin][data-look='b'] .list > .search {
+    width: min(720px, calc(100vw - var(--rail) - 340px));
+    height: 40px;
+    top: calc((var(--top) - 40px) / 2 - var(--top));
+    border-radius: 10px;
+    font-size: 14px;
+  }
+  :root:root:root[data-skin][data-look='b'] .list > .search:not(:focus-within) {
+    box-shadow: none;
+  }
+  :root:root:root[data-skin][data-look='b'][data-theme='light'] .list > .search:not(:focus-within) {
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.055);
+  }
+  :root:root:root[data-skin][data-look='b'] .list > .search kbd {
+    display: none;
+  }
+  :root:root:root[data-skin][data-look='b'] .list > .search > .i,
+  :root:root:root[data-skin][data-look='b'] .list > .search input::placeholder {
+    color: var(--sk-soft);
+  }
+  :root:root:root[data-skin][data-look='b'] .list > .search > .clear {
+    margin-right: 12px;
+  }
+  :root:root:root[data-skin][data-look='b'] .list > .search .av {
+    border-radius: 7px;
+  }
+  :root:root:root[data-skin][data-look='b'] :is(.me-b, .ac-id, .acct .me-a) .av {
+    background: var(--k-field);
+  }
+
+  :root:root:root[data-skin][data-look='b'] .rail > .rail-top {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--k-ground);
+  }
+  :root:root:root[data-skin][data-look='b'] .rail > .rail-top::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 100% 0 auto;
+    height: 50px;
+    background: var(--k-ground);
+  }
+  :root:root:root[data-skin][data-look='b'] .rail > .write {
+    position: sticky;
+    top: var(--top);
+    z-index: 4;
+  }
+  :root:root:root[data-skin][data-look='b'][data-rail='full'] .rail .write {
+    height: 40px;
+    margin: 0 0 16px;
+    border-radius: 10px;
+    font-size: 14px;
+  }
+  :root:root:root[data-skin][data-look='b'] .rail .nav a {
+    color: var(--sk-nav);
+  }
+  :root:root:root[data-skin][data-look='b'][data-rail='full'] .rail .nav a {
+    height: 32px;
+    border-radius: 8px;
+  }
+  :root:root:root[data-skin][data-look='b'][data-rail='full'] .rail .nav a.two {
+    height: auto;
+    min-height: 46px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  :root:root:root[data-skin][data-look='b'] .rail .nav a.two small {
+    color: var(--sk-soft);
+  }
+  :root:root:root[data-skin][data-look='b'] .rail .nav a > .i {
+    color: var(--sk-nico);
+  }
+  :root:root:root[data-skin][data-look='b'][data-rail='full'] .rail .nav a .n {
+    font-size: 12px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--sk-soft);
+  }
+  :root:root:root[data-skin][data-look='b'] .rail .nav a:not([aria-current='page']):hover,
+  :root:root:root[data-skin][data-look='b'] #folders .more:hover {
+    background: var(--sk-hover);
+  }
+  :root:root:root[data-skin][data-look='b'] .rail .nav a[aria-current='page'] {
+    background: var(--sk-on);
+    font-weight: 600;
+  }
+  :root:root:root[data-skin][data-look='b'] .rail .nav a[aria-current='page'],
+  :root:root:root[data-skin][data-look='b'] .rail .nav a[aria-current='page'] > .i {
+    color: var(--sk-on-ink);
+  }
+  :root:root:root[data-skin][data-look='b'][data-rail='full'] .rail .nav a[aria-current='page'] .n {
+    color: var(--sk-on-ink);
+    font-weight: 600;
+  }
+  :root:root:root[data-skin][data-look='b'][data-rail='min'] .rail .nav a .n.unread {
+    color: var(--accent-ink);
+  }
+  :root:root:root[data-skin][data-look='b'][data-rail='min'] .rail .navp > .fold {
+    display: none;
+  }
+  :root:root:root[data-skin][data-look='b'][data-rail='min'] .rail .nav a .n.unread {
+    top: 1px;
+    right: -8px;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 3px;
+    font-size: 11px;
+  }
+  :root:root:root[data-skin][data-look='b'][data-rail='min'] .rail .nav a .n.unread.big {
+    top: 4px;
+    right: 2px;
+    min-width: 0;
+    width: 9px;
+    height: 9px;
+    padding: 0;
+    font-size: 0;
+  }
+  :root:root:root[data-skin][data-look='b'] .fc0 {
+    --fc: var(--f0);
+  }
+  :root:root:root[data-skin][data-look='b'] .fc1 {
+    --fc: var(--f1);
+  }
+  :root:root:root[data-skin][data-look='b'] .fc2 {
+    --fc: var(--f2);
+  }
+  :root:root:root[data-skin][data-look='b'] .fc3 {
+    --fc: var(--f3);
+  }
+  :root:root:root[data-skin][data-look='b'] .fc4 {
+    --fc: var(--f4);
+  }
+  :root:root:root[data-skin][data-look='b'] .fc5 {
+    --fc: var(--f5);
+  }
+  :root:root:root[data-skin][data-look='b'] .fc6 {
+    --fc: var(--f6);
+  }
+  :root:root:root[data-skin][data-look='b'] .fc7 {
+    --fc: var(--f7);
+  }
+  :root:root:root[data-skin][data-look='b'] .rail .nav a.fc.fc > .i,
+  :root:root:root[data-skin][data-look='b'] .movemenu [data-moveto].fc .i,
+  :root:root:root[data-skin][data-look='b'] .pane .r.fc > .i {
+    color: var(--fc);
+    fill: currentColor;
+  }
+
+  :root:root:root[data-skin][data-look='b'] #folders .shut:not(.own),
+  :root:root:root[data-skin][data-look='b'][data-rail='full'] #folders .shut {
+    display: none;
+  }
+  :root:root:root[data-skin][data-look='b'] #folders:not([data-menu]) > a:nth-of-type(n + 6) {
+    display: none;
+  }
+  :root:root:root[data-skin][data-look='b'] #folders :is(.more, .sect button) {
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+  }
+  :root:root:root[data-skin][data-look='b'] #folders .more {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 8px;
+    font-size: 14px;
+    text-align: left;
+    color: var(--sk-nav);
+  }
+  :root:root:root[data-skin][data-look='b'] #folders .schev {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    color: var(--sk-nico);
+    transition: transform 0.15s;
+  }
+  :root:root:root[data-skin][data-look='b'] #folders .more[aria-expanded='true'] .schev {
+    transform: rotate(180deg);
+  }
+  :root:root:root[data-skin][data-look='b'] #folders .sect {
+    display: flex;
+    align-items: center;
+    height: 32px;
+    margin-top: 12px;
+    padding-right: 4px;
+  }
+  :root:root:root[data-skin][data-look='b'] #folders .sect > [data-act='sect'] {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--sk-soft);
+  }
+  :root:root:root[data-skin][data-look='b'] #folders .sect > [data-act='sect']:hover {
+    color: var(--ink);
+  }
+  :root:root:root[data-skin][data-look='b'] #folders .sect [aria-expanded='false'] .schev {
+    transform: rotate(-90deg);
+  }
+  :root:root:root[data-skin][data-look='b'] #folders .sect > .n {
+    margin-right: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  :root:root:root[data-skin][data-look='b'] #folders .sect-new {
+    width: 28px;
+    height: 28px;
+    color: var(--sk-nico);
+  }
+  :root:root:root[data-skin][data-look='b'][data-rail='min'] #folders .sect {
+    display: none;
+  }
+  :root:root:root[data-skin][data-look='b'][data-rail='min'] #folders .more {
+    justify-content: center;
+    height: 40px;
+    padding: 0;
+  }
+  :root:root:root[data-skin][data-look='b'][data-rail='min'] #folders .more > span {
+    display: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :root:root:root[data-skin][data-look='b'] #folders .schev {
+      transition: none;
+    }
+  }
+
+  :root:root:root[data-skin][data-look='b'] .app[data-view='mail'] .list > .lh {
+    height: 48px;
+    padding-left: 20px;
+    padding-right: 24px;
+    border-radius: 12px 12px 0 0;
+    box-shadow: inset 0 -1px 0 var(--sk-rule);
+  }
+  :root:root:root[data-skin][data-look='b'] .list > .lh h1 {
+    font-size: 15px;
+    font-weight: 650;
+  }
+  :root:root:root[data-skin][data-look='b'] .list > .lh :is(.cnt, .ltot) {
+    color: var(--sk-soft);
+    font-variant-numeric: tabular-nums;
+  }
+  :root:root:root[data-skin][data-look='b'] .list > .lh .cnt.fc:empty {
+    display: none;
+  }
+  :root:root:root[data-skin][data-look='b'] .list > .lh .iconbtn {
+    color: var(--sk-soft);
+  }
+  :root:root:root[data-skin][data-look='b'] .list > .lh .ltot {
+    margin-left: auto;
+  }
+  :root:root:root[data-skin][data-look='b'] .list > .lh .sp ~ .ltot {
+    margin-left: 14px;
+  }
+
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row {
+    grid-template-columns: 26px 20px 192px minmax(0, 1fr);
+    column-gap: 14px;
+    height: 40px;
+    padding: 0 88px 0 20px;
+    background: var(--k-panel);
+    box-shadow: inset 0 -1px 0 var(--sk-rule);
+  }
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row.unread {
+    background: var(--k-unread);
+    box-shadow: inset 0 -1px 0 var(--sk-rule);
+  }
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row.unread::before {
+    display: none;
+  }
+  :root:root:root[data-skin][data-look='b']:not([data-kbd])
+    .rows[data-k]:not(.scrl)
+    .row:not(.picked):hover {
+    background: var(--k-cur);
+  }
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row.row:focus-visible {
+    background: var(--k-cur);
+    box-shadow:
+      inset 3px 0 0 var(--accent),
+      inset 0 -1px 0 var(--sk-rule);
+  }
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row.picked.picked.picked {
+    background: var(--sk-pick);
+  }
+
+  :root:root:root[data-skin][data-look='b'] .app[data-view='mail'] .list > .rows.sk-rows {
+    margin: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  :root:root:root[data-skin][data-look='b'] .rows.sk-rows .skr {
+    grid-template-columns: 26px 20px 192px minmax(0, 1fr);
+    column-gap: 14px;
+    height: 40px;
+    padding: 0 88px 0 20px;
+  }
+  :root:root:root[data-skin][data-look='b'] .rows:is(.sk-rows, [data-k]):not(.scrl) .skr > .av {
+    width: 26px;
+    height: 26px;
+    margin: 0;
+    border-radius: 7px;
+  }
+  :root:root:root[data-skin][data-look='b'] .rows.sk-rows .skr > .r1 {
+    grid-column: 3;
+  }
+  :root:root:root[data-skin][data-look='b'] .rows.sk-rows .skr > .r2 {
+    grid-column: 4;
+  }
+
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row > .r1 {
+    grid-column: 3;
+  }
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row > .r2 {
+    grid-column: 4;
+    position: static;
+  }
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row:not(.unread) .from {
+    font-weight: 450;
+    color: var(--sk-read);
+  }
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row:not(.unread) .subj {
+    font-weight: 400;
+    color: var(--sk-read);
+  }
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row.unread :is(.from, .subj) {
+    font-weight: 650;
+    color: var(--ink);
+  }
+  :root:root:root[data-skin][data-look='b']
+    .rows[data-k]:not(.scrl)
+    .row
+    :is(.pv, .tc, .via, .marks) {
+    color: var(--sk-soft);
+  }
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row time {
+    right: 24px;
+    font-size: 12px;
+    line-height: 40px;
+    font-variant-numeric: tabular-nums;
+  }
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row:not(.unread) time {
+    font-weight: 400;
+    color: var(--sk-soft);
+  }
+  :root:root:root[data-skin][data-look='b']:not([data-theme='light'])
+    .rows[data-k]:not(.scrl)
+    .row.picked
+    :is(.pv, time, .via, .tc) {
+    color: #c3c3ca;
+  }
+
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row .pick > .av {
+    display: grid;
+    border-radius: 7px;
+    font-size: 12px;
+  }
+  :root:root:root[data-skin][data-look='b']:not([data-theme='light'])
+    .rows[data-k]:not(.scrl)
+    .row
+    .pick
+    > .av:not(:has(.logo)) {
+    filter: saturate(0.94) brightness(0.96);
+  }
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row > .pick {
+    border-radius: 8px;
+  }
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row .pick > .box {
+    display: none;
+  }
+  :root:root:root[data-skin][data-look='b']
+    .rows[data-k]:not(.scrl)
+    .row:is(:hover, .picked, :focus-visible)
+    .pick
+    > .av,
+  :root:root:root[data-skin][data-look='b'] .rows[data-picking]:not(.scrl) .row .pick > .av {
+    display: none;
+  }
+  :root:root:root[data-skin][data-look='b']
+    .rows[data-k]:not(.scrl)
+    .row:is(:hover, .picked, :focus-visible)
+    .pick
+    > .box,
+  :root:root:root[data-skin][data-look='b'] .rows[data-picking]:not(.scrl) .row .pick > .box {
+    display: grid;
+  }
+  :root:root:root[data-skin][data-look='b'][data-kbd]
+    .rows[data-k]:not(.scrl):not([data-picking])
+    .row:hover:not(.picked):not(:focus-visible)
+    .pick
+    > .av {
+    display: grid;
+    visibility: visible;
+  }
+  :root:root:root[data-skin][data-look='b'][data-kbd]
+    .rows[data-k]:not(.scrl):not([data-picking])
+    .row:hover:not(.picked):not(:focus-visible)
+    .pick
+    > .box {
+    display: none;
+  }
+  :root:root:root[data-skin][data-look='b'][data-kbd]
+    .rows[data-k]:not(.scrl)
+    .row.row:hover
+    .star {
+    opacity: 1;
+  }
+  :root:root:root[data-skin][data-look='b'][data-kbd]
+    .rows[data-k]:not(.scrl):not([data-picking])
+    .row.row:hover:not(.picked):not(:focus-visible)
+    .star:not(.fl) {
+    color: var(--sk-faint);
+  }
+  :root:root:root[data-skin][data-look='b']
+    .rows[data-k]:not(.scrl)
+    .row:not(.picked)
+    .pick
+    .box
+    .i,
+  :root:root:root[data-skin][data-look='b']
+    .app[data-view='mail']
+    .list
+    > .lh
+    .pickall:not([aria-pressed='true']):not([aria-pressed='mixed'])
+    .i {
+    box-shadow: inset 0 0 0 1.5px rgba(var(--ink-rgb), 0.46);
+  }
+
+  :root:root:root[data-skin][data-look='b'] .rows[data-k] .row mark {
+    background: rgba(var(--ink-rgb), 0.14);
+  }
+
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row .star {
+    position: absolute;
+    left: 57px;
+    top: 0;
+    width: 26px;
+    height: 40px;
+    margin: 0;
+    display: grid;
+    place-items: center;
+    opacity: 1;
+    visibility: visible;
+  }
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row .star:not(.fl) {
+    color: var(--sk-faint);
+  }
+  :root:root:root[data-skin][data-look='b']
+    .rows[data-k]:not(.scrl)
+    .row:is(:hover, :focus-visible, .picked)
+    .star:not(.fl) {
+    color: var(--sk-soft);
+  }
+  :root:root:root[data-skin][data-look='b'] .rows[data-k] .star.fl,
+  :root:root:root[data-skin][data-look='b']
+    .reader
+    .who-r
+    .iconbtn[data-act='flag'][aria-pressed='true'] {
+    color: var(--sk-star);
+  }
+
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row.row:hover .hacts.hacts {
+    height: 39px;
+    background: var(--k-cur);
+  }
+  :root:root:root[data-skin][data-look='b']
+    .rows[data-k]:not(.scrl)
+    .row.row:hover
+    .hacts.hacts::before {
+    content: '';
+    position: absolute;
+    right: 100%;
+    top: 0;
+    bottom: 0;
+    width: 28px;
+    background: linear-gradient(90deg, transparent, var(--k-cur));
+    pointer-events: none;
+  }
+  :root:root:root[data-skin][data-look='b'] .row .hacts [data-ract='star'],
+  :root:root:root[data-skin][data-look='b'] .row .hacts [data-ract='unstar'] {
+    display: none;
+  }
+
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row .marks .ac {
+    display: inline-grid;
+    place-items: center;
+    height: 21px;
+  }
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row .rlock:not(.stay) {
+    display: none;
+  }
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row .nenc {
+    display: inline;
+    flex: none;
+    margin-left: 10px;
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--sk-plain);
+  }
+
+  :root:root:root[data-skin][data-look='b'] .emptyf .art {
+    display: none;
+  }
+  :root:root:root[data-skin][data-look='b'] .emptyf p {
+    font-size: 15px;
+  }
+
+  :root:root:root[data-skin][data-look='b'] .reader > .tools {
+    height: 48px;
+    border-radius: 12px 12px 0 0;
+    background: var(--k-panel);
+    box-shadow: inset 0 -1px 0 var(--sk-rule);
+  }
+  :root:root:root[data-skin][data-look='b'] .reader > .tools :is(.iconbtn:not(.back), .pos) {
+    color: var(--sk-soft);
+  }
+  :root:root:root[data-skin][data-look='b'] .reader > .tools .iconbtn:not(.back):hover {
+    color: var(--ink);
+  }
+  :root:root:root[data-skin][data-look='b'] .reader .r-subj {
+    margin-top: 28px;
+    font-size: 22px;
+    line-height: 28px;
+    font-weight: 650;
+    letter-spacing: -0.012em;
+  }
+  :root:root:root[data-skin][data-look='b'] .reader :is(.msg > .who, .tm) > .av {
+    border-radius: 10px;
+  }
+  :root:root:root[data-skin][data-look='b'] .av .logo {
+    border-radius: inherit;
+  }
+
+  :root:root:root[data-skin][data-look='b'] .reader .r-subj + .tm-w {
+    margin-top: 14px;
+  }
+  :root:root:root[data-skin][data-look='b'] .reader :is(.tm-w + .tm-w, .tm-w + .msg, .msg + .tm-w) {
+    border-top-color: var(--sk-rule);
+  }
+  :root:root:root[data-skin][data-look='b'] .reader .tm-w,
+  :root:root:root[data-skin][data-look='b'] .reader .tm-w + .tm-w {
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+  :root:root:root[data-skin][data-look='b'] .reader .tm[aria-expanded='false'] {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    column-gap: 16px;
+    padding: 8px 12px;
+  }
+  :root:root:root[data-skin][data-look='b'] .reader .tm[aria-expanded='false'] .av {
+    width: 28px;
+    height: 28px;
+    margin-left: 4px;
+    border-radius: 8px;
+    font-size: 12px;
+  }
+  :root:root:root[data-skin][data-look='b'] .reader .tm[aria-expanded='false'] .tm-n {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--sk-read);
+  }
+  :root:root:root[data-skin][data-look='b'] .reader .tm[aria-expanded='false'] .tm-to {
+    display: none;
+  }
+  :root:root:root[data-skin][data-look='b'] .reader .tm[aria-expanded='true'] {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    column-gap: 16px;
+  }
+  :root:root:root[data-skin][data-look='b'] .reader .tm[aria-expanded='true'] .av {
+    width: 36px;
+    height: 36px;
+    font-size: 14px;
+  }
+  :root:root:root[data-skin][data-look='b'] .reader .tm-clip {
+    display: inline-grid;
+    place-items: center;
+    align-self: center;
+  }
+  :root:root:root[data-skin][data-look='b'] .reader .tm-b {
+    padding-top: 12px;
+  }
+  :root:root:root[data-skin][data-look='b'] .reader :is(.tm, .who-r) time,
+  :root:root:root[data-skin][data-look='b'] .reader :is(.who-a, .who-to, .tm-a),
+  :root:root:root[data-skin][data-look='b'] .reader .who-r .iconbtn:not([aria-pressed='true']) {
+    color: var(--sk-soft);
+  }
+  :root:root:root[data-skin][data-look='b']
+    .reader
+    .who-r
+    .iconbtn:not([aria-pressed='true']):hover {
+    color: var(--ink);
+  }
+
+  :root:root:root[data-skin][data-look='b'] .reader .msg > .who {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    column-gap: 16px;
+    margin-top: 28px;
+  }
+  :root:root:root[data-skin][data-look='b'] .reader .tm-w + .msg > .who {
+    margin-top: 14px;
+  }
+  :root:root:root[data-skin][data-look='b'] .reader .msg > .who > .av {
+    width: 36px;
+    height: 36px;
+    font-size: 14px;
+  }
+  :root:root:root[data-skin][data-look='b'] .reader .who-n {
+    font-size: 15px;
+    font-weight: 650;
+  }
+  :root:root:root[data-skin][data-look='b'] .reader .msg > .r-hr {
+    display: none;
+  }
+  :root:root:root[data-skin][data-look='b'] .reader .msg > .body:not(.skbody),
+  :root:root:root[data-skin][data-look='b'] .reader .tm-b .body {
+    margin-top: 16px;
+    padding: 28px 52px 32px;
+    border-radius: 12px;
+    font-size: 15px;
+    line-height: 25px;
+    color: #1b1b1d;
+    box-shadow: 0 0 0 1px var(--sk-sheet-ring);
+  }
+  :root:root:root[data-skin][data-look='b'] .reader .msg > .htmlwrap,
+  :root:root:root[data-skin][data-look='b'] .reader .tm-b .htmlwrap {
+    margin-top: 16px;
+    border-radius: 12px;
+    box-shadow: 0 0 0 1px var(--sk-sheet-ring);
+    overflow: hidden;
+  }
+
+  :root:root:root[data-skin][data-look='b'] .reader .atts-h {
+    margin-top: 18px;
+    color: var(--sk-soft);
+  }
+  :root:root:root[data-skin][data-look='b'] .reader :is(.msg, .tm-b) > .atts .att {
+    border-radius: 10px;
+    background: var(--sk-raise);
+    box-shadow: inset 0 0 0 1px var(--sk-rule);
+  }
+  :root:root:root[data-skin][data-look='b'] .reader :is(.msg, .tm-b) > .atts .att:hover {
+    background: var(--k-cur);
+  }
+  :root:root:root[data-skin][data-look='b'][data-theme='light'] .reader .atts .att .th:not(.pic) {
+    background: #f1f1f4;
+  }
+
+  :root:root:root[data-skin][data-look='b'] .reader .replybar {
+    margin: 20px 0 48px;
+  }
+  :root:root:root[data-skin][data-look='b'] .reader .replybar .pill {
+    height: 36px;
+    padding: 0 18px;
+    border-radius: 8px;
+    font-weight: 500;
+    background: var(--k-field);
+    color: var(--ink);
+  }
+  :root:root:root[data-skin][data-look='b'] .reader .replybar .pill:hover {
+    background: var(--k-field-hi);
+  }
+  :root:root:root[data-skin][data-look='b'][data-theme='light'] .reader .replybar .pill {
+    box-shadow: inset 0 0 0 1px var(--sk-sheet-ring);
+  }
+  :root:root:root[data-skin][data-look='b']
+    .reader
+    :is(.who-r > button:not(.iconbtn), .who-det .wd-add, .who-gets .linkbtn),
+  :root:root:root[data-skin][data-look='b'] #dock .who-gets .linkbtn {
+    color: var(--ink);
+  }
+
+  :root:root:root[data-skin][data-look='b'] .reader .compose.inline {
+    border-radius: 12px;
+    background: var(--sk-raise);
+    box-shadow: inset 0 0 0 1px var(--sk-rule);
+  }
+  :root:root:root[data-skin][data-look='b'][data-theme='light'] .reader .compose.inline {
+    box-shadow: inset 0 0 0 1px var(--sk-sheet-ring);
+  }
+  :root:root:root[data-skin][data-look='b'][data-theme='light']
+    :is(.reader .compose.inline, .snz, #dock) {
+    --k-field: #ededf0;
+    --k-field-hi: #e4e4e8;
+    --k-field-press: #dadade;
+    --ctl: #ededf0;
+    --ctl-hover: #e4e4e8;
+    --ctl-press: #dadade;
+  }
+  :root:root:root[data-skin][data-look='b'] #dock .compose > .in > .tools {
+    border-radius: 16px 16px 0 0;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.11);
+  }
+  :root:root:root[data-skin][data-look='b'][data-theme='light'] #dock .compose > .in > .tools {
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
+  }
+  :root:root:root[data-skin][data-look='b']
+    .reader
+    .compose.inline
+    .tools
+    .iconbtn[data-act='cclose'] {
+    margin-right: 0;
+  }
+  :root:root:root[data-skin][data-look='b'] :is(.reader .compose.inline, #dock) .who-gets p {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  :root:root:root[data-skin][data-look='b'] :is(.snz, .toast, .memenu, .tmore-m, .keys .k-in) {
+    --pop: var(--sk-pop);
+  }
+  :root:root:root[data-skin][data-look='b']:not([data-theme='light'])
+    :is(.reader > .tools .tmore-m, .snz.floating) {
+    box-shadow:
+      0 8px 24px rgba(0, 0, 0, 0.32),
+      0 0 0 1px rgba(var(--ink-rgb), 0.12);
+  }
+  :root:root:root[data-skin][data-look='b']:not([data-theme='light']) .acard.memenu {
+    background: var(--pop);
+  }
+  :root:root:root[data-skin][data-look='b'][data-theme-pick='black'] :is(.snz, .keys) {
+    --k-field: #333336;
+    --k-field-hi: #3d3d40;
+  }
+  :root:root:root[data-skin][data-look='b'] .reader > .tools .tmore-m {
+    width: max-content;
+    min-width: 230px;
+    max-width: 320px;
+  }
+  :root:root:root[data-skin][data-look='b']
+    .reader
+    > .tools
+    .tmore-m
+    :is(button, [role='menuitem'], [role='menuitem'] > span) {
+    white-space: nowrap;
+  }
+  :root:root:root[data-skin][data-look='b'] .ctxmenu kbd {
+    border: 0;
+    background: none;
+    box-shadow: none;
+    font-family: inherit;
+    font-size: 12px;
+    color: var(--ink-2);
+  }
+  :root:root:root[data-skin][data-look='b'] .acard .meter .bar {
+    background: color-mix(in srgb, var(--ink) 20%, transparent);
+  }
+
+  :root:root:root[data-skin][data-look='b'] .app[data-view='settings'] {
+    --st-box: #1c1c1e;
+    --st-edge: rgba(255, 255, 255, 0.055);
+    --st-rule: rgba(255, 255, 255, 0.065);
+    --st-in: #121213;
+    --ctl: #313135;
+    --ctl-hover: #3b3b40;
+    --ctl-press: #45454a;
+  }
+  :root:root:root[data-skin][data-look='b'][data-theme-pick='black'] .app[data-view='settings'] {
+    --st-box: #111112;
+    --st-edge: rgba(255, 255, 255, 0.1);
+    --st-in: #000000;
+    --ctl: #29292c;
+    --ctl-hover: #333337;
+    --ctl-press: #3d3d41;
+  }
+  :root:root:root[data-skin][data-look='b'][data-theme='light'] .app[data-view='settings'] {
+    --st-box: #ffffff;
+    --st-edge: #e2e2e6;
+    --st-rule: rgba(0, 0, 0, 0.065);
+    --st-in: #ffffff;
+    --ctl: #ededf0;
+    --ctl-hover: #e4e4e8;
+    --ctl-press: #dadade;
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='settings'] .pane {
+    margin: 0 16px 0 0;
+    border-radius: 12px 12px 0 0;
+    background: var(--k-panel);
+    scrollbar-gutter: stable both-edges;
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='settings'] .in.set {
+    width: min(760px, 100%);
+    padding: 28px 0 72px;
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='settings'] .sph h1 {
+    font-size: 22px;
+    line-height: 28px;
+    font-weight: 650;
+    letter-spacing: -0.012em;
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='settings'] .set .sph + section {
+    margin-top: 20px;
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='settings'] .set section {
+    margin-top: 32px;
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='settings'] .bx {
+    border-radius: 12px;
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='settings'] .set .sh {
+    min-height: 32px;
+    margin-bottom: 6px;
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='settings'] form.sf .sel.wide select {
+    background-color: var(--st-in);
+    box-shadow: inset 0 0 0 1px var(--st-in-edge);
+  }
+  :root:root:root[data-skin][data-look='b']
+    .app[data-view='settings']
+    .nodate:not(:focus)::-webkit-datetime-edit {
+    color: var(--sk-soft);
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='settings'] .bx + .bx {
+    margin-top: -1px;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='settings'] .bx:has(+ .bx) {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='settings'] .t > b {
+    font-weight: 500;
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='settings'] .set .pill {
+    border-radius: 8px;
+  }
+  :root:root:root[data-skin][data-look='b'] .rail .meter .bar {
+    background: var(--k-field-hi);
+  }
+  :root:root:root[data-skin][data-look='b'][data-theme='light'] .rail .meter .bar {
+    background: #d2d2d8;
+  }
+
+  :root:root:root[data-skin][data-look='b']
+    .app:is([data-view='contacts'], [data-view='aliases'])
+    :is(.list, .pane) {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    margin: 0 16px 0 0;
+    border-radius: 12px 12px 0 0;
+    background: var(--k-panel);
+    box-shadow: none;
+  }
+  :root:root:root[data-skin][data-look='b']
+    .app:is([data-view='contacts'], [data-view='aliases'])
+    .pane {
+    z-index: 2;
+    padding: 0;
+  }
+  :root:root:root[data-skin][data-look='b']
+    .app:is([data-view='contacts'], [data-view='aliases'])[data-depth='list']
+    .pane {
+    display: none;
+  }
+  :root:root:root[data-skin][data-look='b']
+    .app:is([data-view='contacts'], [data-view='aliases'])[data-depth='pane']
+    .list {
+    background: none;
+  }
+  :root:root:root[data-skin][data-look='b']
+    .app:is([data-view='contacts'], [data-view='aliases'])[data-depth='pane']
+    .list
+    > :not(.search) {
+    visibility: hidden;
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='contacts'] .ct-q {
+    position: absolute;
+    margin: 0;
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='contacts'] .ct-q > .i {
+    color: var(--sk-soft);
+  }
+  :root:root:root[data-skin][data-look='b']
+    .app:is([data-view='contacts'], [data-view='aliases'])
+    .list
+    > .lh {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    height: 48px;
+    min-height: 48px;
+    padding: 0 16px 0 20px;
+    border-radius: 12px 12px 0 0;
+    background: var(--k-band);
+    box-shadow: inset 0 -1px 0 var(--sk-rule);
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='contacts'] .list > .lh .vh {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  :root:root:root[data-skin][data-look='b'] .ct-tabs {
+    align-self: stretch;
+    gap: 22px;
+    margin: 0;
+    border: 0;
+    font-size: 14px;
+  }
+  :root:root:root[data-skin][data-look='b'] .ct-tabs a {
+    align-self: stretch;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-weight: 500;
+    color: var(--sk-soft);
+  }
+  :root:root:root[data-skin][data-look='b'] .ct-tabs a:hover {
+    color: var(--ink);
+  }
+  :root:root:root[data-skin][data-look='b'] .ct-tabs a[aria-current='page'] {
+    font-weight: 650;
+    color: var(--ink);
+    box-shadow: inset 0 -2px 0 var(--ink);
+  }
+  :root:root:root[data-skin][data-look='b'] .ct-tabs .n {
+    font-weight: 400;
+    color: var(--sk-soft);
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='contacts'] .lh .linkbtn {
+    padding: 0;
+    background: none;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--sk-soft);
+  }
+  :root:root:root[data-skin][data-look='b']
+    .app[data-view='contacts']
+    .lh
+    .linkbtn:hover:not(:disabled) {
+    color: var(--ink);
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='contacts'] .lh .linkbtn:disabled {
+    opacity: 0.45;
+  }
+  :root:root:root[data-skin][data-look='b']
+    .app:is([data-view='contacts'], [data-view='aliases'])
+    .lh
+    .pill {
+    height: 32px;
+    padding: 0 12px 0 9px;
+    border-radius: 8px;
+    font-size: 13px;
+    background: var(--k-field);
+    box-shadow: none;
+    color: var(--ink);
+  }
+  :root:root:root[data-skin][data-look='b']
+    .app:is([data-view='contacts'], [data-view='aliases'])
+    .lh
+    .pill:hover {
+    background: var(--k-field-hi);
+  }
+  :root:root:root[data-skin][data-look='b'][data-theme='light']
+    .app:is([data-view='contacts'], [data-view='aliases'])
+    .lh
+    .pill {
+    background: #ededf0;
+  }
+  :root:root:root[data-skin][data-look='b'][data-theme='light']
+    .app:is([data-view='contacts'], [data-view='aliases'])
+    .lh
+    .pill:hover {
+    background: #e4e4e8;
+  }
+  :root:root:root[data-skin][data-look='b']
+    .app:is([data-view='contacts'], [data-view='aliases'])
+    .list
+    > .rows {
+    margin: 0;
+    padding: 0;
+    border-radius: 0;
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='contacts'] .row.ctrow {
+    display: grid;
+    grid-template-columns: 26px 226px minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-rows: 40px;
+    align-items: center;
+    column-gap: 14px;
+    height: 40px;
+    min-height: 40px;
+    margin: 0;
+    padding: 0 24px 0 20px;
+    border-radius: 0;
+    background: none;
+    box-shadow: inset 0 -1px 0 var(--sk-rule);
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='contacts'] .row.ctrow:hover,
+  :root:root:root[data-skin][data-look='b'] .row.alrow:hover {
+    background: var(--k-cur);
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='contacts'] .row.ctrow:focus-visible,
+  :root:root:root[data-skin][data-look='b'] .row.alrow:focus-visible {
+    outline: none;
+    background: var(--k-cur);
+    box-shadow:
+      inset 3px 0 0 var(--accent),
+      inset 0 -1px 0 var(--sk-rule);
+  }
+  :root:root:root[data-skin][data-look='b'] .ctrow > :is(.av, .r1, .r2, .r3) {
+    grid-row: 1;
+    grid-column: auto;
+    margin: 0;
+  }
+  :root:root:root[data-skin][data-look='b'] .ctrow > .av {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    font-size: 12px;
+  }
+  :root:root:root[data-skin][data-look='b'] .ctrow > .av.ctg .i {
+    width: 15px;
+    height: 15px;
+  }
+  :root:root:root[data-skin][data-look='b'] .ctrow .addr {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+  :root:root:root[data-skin][data-look='b'] .ctrow .note2 {
+    margin: 0;
+    font-size: 14px;
+    color: var(--sk-read);
+  }
+  :root:root:root[data-skin][data-look='b'] .ctrow .r3 {
+    overflow: hidden;
+    font-size: 14px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--sk-soft);
+  }
+  :root:root:root[data-skin][data-look='b'] .av.ctg {
+    background: var(--k-field);
+    box-shadow: none;
+    color: var(--sk-nico);
+  }
+
+  :root:root:root[data-skin][data-look='b'] .ct-bar {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    height: 48px;
+    padding: 0 16px;
+    background: var(--k-panel);
+    box-shadow: inset 0 -1px 0 var(--sk-rule);
+  }
+  :root:root:root[data-skin][data-look='b'] .ct-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 10px 0 6px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  :root:root:root[data-skin][data-look='b'] .ct-back:hover {
+    background: var(--k-cur);
+  }
+  :root:root:root[data-skin][data-look='b'] .ct-back .i {
+    width: 18px;
+    height: 18px;
+  }
+  :root:root:root[data-skin][data-look='b']
+    .app:is([data-view='contacts'], [data-view='aliases'])
+    .pane
+    > .in {
+    --col: 760px;
+    width: min(760px, calc(100% - 48px));
+    max-width: none;
+    margin: 0 auto;
+    padding: 0 0 72px;
+  }
+  :root:root:root[data-skin][data-look='b'] .ct-id {
+    margin-top: 32px;
+  }
+  :root:root:root[data-skin][data-look='b'] .ct-id .ct-av {
+    border-radius: 14px;
+    font-size: 22px;
+    font-weight: 600;
+  }
+  :root:root:root[data-skin][data-look='b'] .ct-who h2,
+  :root:root:root[data-skin][data-look='b'] .ct-h {
+    font-size: 22px;
+    line-height: 28px;
+    font-weight: 650;
+    letter-spacing: -0.012em;
+  }
+  :root:root:root[data-skin][data-look='b'] .ct-h {
+    margin-top: 32px;
+  }
+  :root:root:root[data-skin][data-look='b'] .ct-who p {
+    font-size: 14px;
+    color: var(--sk-soft);
+  }
+  :root:root:root[data-skin][data-look='b']
+    .app:is([data-view='contacts'], [data-view='aliases'])
+    .pane
+    .pill {
+    border-radius: 8px;
+  }
+  :root:root:root[data-skin][data-look='b']
+    .app:is([data-view='contacts'], [data-view='aliases'])
+    .pane
+    .pill:is(.line, .danger) {
+    background: var(--k-field);
+    box-shadow: none;
+  }
+  :root:root:root[data-skin][data-look='b']
+    .app:is([data-view='contacts'], [data-view='aliases'])
+    .pane
+    .pill.line:hover {
+    background: var(--k-field-hi);
+  }
+  :root:root:root[data-skin][data-look='b'][data-theme='light']
+    .app:is([data-view='contacts'], [data-view='aliases'])
+    .pane
+    .pill:is(.line, .danger) {
+    background: #ededf0;
+  }
+  :root:root:root[data-skin][data-look='b'] .ct-box {
+    margin-top: 24px;
+    padding: 0 16px;
+    border-radius: 12px;
+    background: var(--sk-box);
+    box-shadow: inset 0 0 0 1px var(--sk-box-edge);
+  }
+  :root:root:root[data-skin][data-look='b'] .ct-box > section {
+    display: grid;
+    grid-template-columns: 116px minmax(0, 1fr);
+    padding: 6px 0;
+  }
+  :root:root:root[data-skin][data-look='b'] .ct-box > section + section {
+    box-shadow: inset 0 1px 0 var(--sk-rule);
+  }
+  :root:root:root[data-skin][data-look='b'] .ct-box .h3 {
+    margin: 0;
+    font-size: 14px;
+    line-height: 36px;
+    font-weight: 400;
+    color: var(--sk-soft);
+  }
+  :root:root:root[data-skin][data-look='b'] .ct-box .ct-mails {
+    margin: 0;
+  }
+  :root:root:root[data-skin][data-look='b'] .ct-box .ct-mails li {
+    min-height: 36px;
+    border: 0;
+  }
+  :root:root:root[data-skin][data-look='b'] .ct-box .ct-mails .iconbtn {
+    width: 32px;
+    height: 32px;
+    color: var(--sk-soft);
+  }
+  :root:root:root[data-skin][data-look='b'] .ct-box .ct-mails .iconbtn:hover {
+    color: var(--ink);
+  }
+  :root:root:root[data-skin][data-look='b'] .ct-box .ct-note {
+    margin: 0;
+    padding: 8px 0;
+    font-size: 14px;
+    line-height: 20px;
+  }
+  :root:root:root[data-skin][data-look='b'] .ct-box .ct-gl {
+    align-items: center;
+    margin: 0;
+  }
+
+  :root:root:root[data-skin][data-look='b'] .ctedit .a-note {
+    display: grid;
+    grid-template-columns: 116px minmax(0, 1fr);
+    margin: 16px 0 0;
+  }
+  :root:root:root[data-skin][data-look='b'] .ctedit .ct-h + .a-note {
+    margin-top: 24px;
+  }
+  :root:root:root[data-skin][data-look='b'] .ctedit .a-note > .label {
+    margin: 0;
+    font-size: 14px;
+    line-height: 40px;
+    font-weight: 400;
+    color: var(--sk-soft);
+  }
+  :root:root:root[data-skin][data-look='b'] .ctedit .a-note > .label span {
+    display: none;
+  }
+  :root:root:root[data-skin][data-look='b'] .ctedit .a-note > :not(.label) {
+    grid-column: 2;
+  }
+  :root:root:root[data-skin][data-look='b'] .ctedit .field {
+    height: 40px;
+  }
+  :root:root:root[data-skin][data-look='b'][data-theme='light'] .ctedit :is(.field, .sigta) {
+    box-shadow: inset 0 0 0 1px var(--sk-sheet-ring);
+  }
+  :root:root:root[data-skin][data-look='b'] .ctedit .ct-more {
+    justify-self: start;
+    padding: 4px 0;
+    background: none;
+    font-weight: 500;
+    color: var(--accent);
+  }
+  :root:root:root[data-skin][data-look='b'] .ctedit .ct-more:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  :root:root:root[data-skin][data-look='b'] .ctedit .ct-gs {
+    display: grid;
+  }
+  :root:root:root[data-skin][data-look='b'] .ctedit .ct-gs legend {
+    float: left;
+    width: 116px;
+  }
+  :root:root:root[data-skin][data-look='b'] .ctedit :is(.a-acts, .ct-say) {
+    margin-left: 116px;
+  }
+
+  :root:root:root[data-skin][data-look='b'] .ct-members {
+    margin-top: 12px;
+    padding: 4px 16px;
+    border-radius: 12px;
+    background: var(--sk-box);
+    box-shadow: inset 0 0 0 1px var(--sk-box-edge);
+  }
+  :root:root:root[data-skin][data-look='b'] .ct-members:empty {
+    display: none;
+  }
+  :root:root:root[data-skin][data-look='b'] .ct-members li {
+    border-color: var(--sk-rule);
+  }
+  :root:root:root[data-skin][data-look='b'] .ct-members .av {
+    border-radius: 9px;
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='contacts'] .ct-blank {
+    width: auto;
+    text-align: center;
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='contacts'] .ct-blank .acts {
+    justify-content: center;
+  }
+
+  :root:root:root[data-skin][data-look='b'] .app[data-view='aliases'] .list > .lh h1 {
+    flex: none;
+    font-size: 14px;
+    font-weight: 650;
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='aliases'] .lh .lsub {
+    flex: 1;
+    min-width: 0;
+    margin: 0 0 0 -4px;
+    overflow: hidden;
+    font-size: 13px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--sk-soft);
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='aliases'] .lh .lsub b {
+    font-weight: 400;
+    color: inherit;
+  }
+  :root:root:root[data-skin][data-look='b'] .lh .pill[aria-disabled='true'] {
+    opacity: 0.45;
+  }
+  :root:root:root[data-skin][data-look='b'] .row.alrow {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr) auto 96px;
+    align-items: center;
+    column-gap: 16px;
+    height: 40px;
+    min-height: 40px;
+    margin: 0;
+    padding: 0 24px 0 20px;
+    border-radius: 0;
+    background: none;
+    box-shadow: inset 0 -1px 0 var(--sk-rule);
+  }
+  :root:root:root[data-skin][data-look='b'] .alrow > * {
+    grid-row: 1;
+    grid-column: auto;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 20px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  :root:root:root[data-skin][data-look='b'] .alrow > .addr {
+    font-weight: 500;
+    color: var(--ink);
+  }
+  :root:root:root[data-skin][data-look='b'] .alrow > :is(.note2, .al-st) {
+    color: var(--sk-read);
+  }
+  :root:root:root[data-skin][data-look='b'] .alrow > .al-st {
+    font-size: 13px;
+    color: var(--sk-soft);
+  }
+  :root:root:root[data-skin][data-look='b'] .alrow > time {
+    position: static;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    color: var(--sk-soft);
+  }
+  :root:root:root[data-skin][data-look='b'] .alrow.dead > :is(.addr, .note2) {
+    color: var(--sk-soft);
+  }
+  :root:root:root[data-skin][data-look='b'] .alrow.dead > .addr {
+    text-decoration: line-through;
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='aliases'] .pane .tools {
+    display: none;
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='aliases'] .blank .art {
+    display: none;
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='aliases'] .blank .state {
+    text-align: center;
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='aliases'] .blank .state .acts {
+    justify-content: center;
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='aliases'] .pane .a-h {
+    margin-top: 32px;
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='aliases'] .pane .a-h h2 {
+    font-size: 22px;
+    line-height: 28px;
+    font-weight: 650;
+    letter-spacing: -0.012em;
+  }
+  :root:root:root[data-skin][data-look='b'] .adet .a-facts {
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--sk-soft);
+  }
+  :root:root:root[data-skin][data-look='b'] .adet .a-note {
+    display: grid;
+    grid-template-columns: 232px minmax(0, 1fr);
+    align-items: center;
+    margin-top: 12px;
+  }
+  :root:root:root[data-skin][data-look='b'] .adet .a-facts + .a-note {
+    margin-top: 24px;
+  }
+  :root:root:root[data-skin][data-look='b'] .adet .a-note > .label {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--sk-soft);
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='aliases'] .pane .field {
+    height: 40px;
+    border-radius: 8px;
+  }
+  :root:root:root[data-skin][data-look='b'][data-theme='light']
+    .app[data-view='aliases']
+    .pane
+    .field {
+    box-shadow: inset 0 0 0 1px var(--sk-sheet-ring);
+  }
+  :root:root:root[data-skin][data-look='b'] .adet .a-acts {
+    margin-top: 20px;
+  }
+  :root:root:root[data-skin][data-look='b'] .adet .h3 {
+    margin-top: 32px;
+    font-size: 15px;
+  }
+  :root:root:root[data-skin][data-look='b'] .adet .recv {
+    padding: 0 16px;
+    border-radius: 12px;
+    background: var(--sk-box);
+    box-shadow: inset 0 0 0 1px var(--sk-box-edge);
+  }
+  :root:root:root[data-skin][data-look='b'] .adet .recv:empty {
+    display: none;
+  }
+  :root:root:root[data-skin][data-look='b'] .adet .recv .listnote {
+    margin: 0;
+    padding: 12px 0;
+    color: var(--sk-soft);
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='aliases'] .pane > .in.newa {
+    width: min(560px, calc(100% - 48px));
+  }
+}
+
+@media (max-width: 900px) and (hover: hover) {
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row.row,
+  :root:root:root[data-skin][data-look='b'] .rows.sk-rows .skr.skr {
+    grid-template-columns: 26px 20px 132px minmax(0, 1fr);
+  }
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row.row .r2 > .pv {
+    display: none;
+  }
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row.row .r2 > .subj {
+    flex: 1;
+    max-width: none;
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='contacts'] .row.ctrow {
+    grid-template-columns: 26px 160px minmax(0, 1fr);
+  }
+  :root:root:root[data-skin][data-look='b'] .row.alrow {
+    grid-template-columns: 240px minmax(0, 1fr) auto;
+  }
+  :root:root:root[data-skin][data-look='b'] .alrow > time {
+    display: none;
+  }
+  :root:root:root[data-skin][data-look='b'] .app[data-view='aliases'] .lh .lsub {
+    white-space: normal;
+    line-height: 16px;
+  }
+  :root:root:root[data-skin][data-look='b'] .ctrow .r3 {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) and (hover: none) {
+  :root:root[data-skin] .rail-top .rail-fold {
+    display: grid;
+  }
+}
