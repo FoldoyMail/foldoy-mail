@@ -1722,7 +1722,7 @@ function renderRail() {
   else {
     $('#nav3').innerHTML = standing
       ? `${
-          standing.manage
+          standing.manage && (!SKIN || phone() || /^(ends|payment due)/.test(standing.hint || ''))
             ? `
     <a class="two" href="#/settings/plan">${icon('plans')}<span class="two-t">Manage subscription${standing.hint ? `<small>${esc(standing.hint)}</small>` : ''}</span></a>`
             : ''
@@ -1741,7 +1741,7 @@ ${
     : ''
 }
     <a title="Contacts" href="#/contacts" ${h.startsWith('#/contacts') ? 'aria-current="page"' : ''}>${icon('contacts')}<span>Contacts</span></a>
-    <a title="Aliases" href="#/aliases" ${h.startsWith('#/aliases') ? 'aria-current="page"' : ''}>${icon('at')}<span>Aliases</span><span class="n">${ofLim(S.me.alias_count, S.me.alias_limit, 'aliases')}</span></a>
+    <a title="Aliases" href="#/aliases" ${h.startsWith('#/aliases') ? 'aria-current="page"' : ''}>${icon('at')}<span>Aliases</span>${SKIN && !phone() ? '' : `<span class="n">${ofLim(S.me.alias_count, S.me.alias_limit, 'aliases')}</span>`}</a>
     ${S.me.write_page ? `<a title="Your page" href="#/page" ${h.startsWith('#/page') ? 'aria-current="page"' : ''}>${icon('page')}<span>Your page</span></a>` : ''}
     <a title="Settings" href="#/settings" ${h.startsWith('#/settings') && !h.startsWith('#/settings/invite') ? 'aria-current="page"' : ''}>${icon('gear')}<span>Settings</span></a>`;
   }
@@ -1753,7 +1753,7 @@ ${
     <button class="me-a" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="memenu" title="${esc(S.me.address)}">${avatar({ addr: S.me.address }, ' me-av')}<span>${esc(S.me.address)}</span><svg class="i chev-d" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8l4 4 4-4"/></svg></button>
     <div class="memenu acard" id="memenu" role="menu" hidden>${acctCard()}</div>
     </div>
-    <span class="me-p${S.me.plan === 'early' ? ' flair' : ''}">${planName()}</span>
+    ${SKIN && !phone() ? `<a class="me-p${S.me.plan === 'early' ? ' flair' : ''}" href="#/settings/plan" title="Manage subscription">${planName()}</a>` : `<span class="me-p${S.me.plan === 'early' ? ' flair' : ''}">${planName()}</span>`}
     ${meter()}
 `;
   const acct = $('#me .acct');

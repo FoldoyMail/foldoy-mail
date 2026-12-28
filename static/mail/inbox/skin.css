@@ -4,11 +4,12 @@
 
 @media (min-width: 1024px), (hover: hover) {
   :root:root:root[data-skin][data-look='b'] {
-    --k-ground: #1c1c1e;
-    --k-panel: #121213;
-    --k-band: #121213;
-    --k-unread: #262629;
-    --k-cur: #2f2f33;
+    --rh: 48px;
+    --k-ground: #1b1b1d;
+    --k-panel: #131314;
+    --k-band: #131314;
+    --k-unread: #1e1e20;
+    --k-cur: #28282b;
     --k-line: #242426;
     --k-field: #2d2d30;
     --k-field-hi: #36363a;
@@ -18,11 +19,11 @@
     --sk-nico: #94949c;
     --sk-star: #f2b73f;
     --sk-plain: #f0a48c;
-    --sk-on: #31528c;
+    --sk-on: #343438;
     --sk-on-ink: #ffffff;
     --sk-pick: #3d3d42;
-    --sk-read: #d0d0d5;
-    --sk-soft: #92929a;
+    --sk-read: #a9a9b1;
+    --sk-soft: #8b8b93;
     --sk-faint: #5c5c64;
     --sk-rule: rgba(255, 255, 255, 0.075);
     --sk-sheet-ring: transparent;
@@ -70,10 +71,10 @@
     --sk-nico: #63636b;
     --sk-star: #e39a12;
     --sk-plain: #a8432a;
-    --sk-on: #d0dffb;
-    --sk-on-ink: #12305f;
+    --sk-on: #dcdce1;
+    --sk-on-ink: #0b0b0c;
     --sk-pick: #dfdfe4;
-    --sk-read: #33333a;
+    --sk-read: #5b5b64;
     --sk-soft: #6a6a73;
     --sk-faint: #a4a4ac;
     --sk-rule: rgba(0, 0, 0, 0.065);
@@ -92,16 +93,6 @@
     --f6: #b54688;
     --f7: #6f7d2f;
   }
-  :root:root:root[data-skin][data-look='b'][data-accent]:not([data-accent='blue']) {
-    --sk-on: #45454a;
-  }
-  :root:root:root[data-skin][data-look='b'][data-theme='light'][data-accent]:not(
-      [data-accent='blue']
-    ) {
-    --sk-on: #d5d5da;
-    --sk-on-ink: #1b1b1e;
-  }
-
   :root:root:root[data-skin][data-look='b'] .app {
     --top: 60px;
   }
@@ -112,8 +103,9 @@
     --rail: 64px;
   }
   :root:root:root[data-skin][data-look='b'] .app[data-view='mail'] :is(.list, .pane) {
-    margin: 0 16px 0 0;
-    border-radius: 12px 12px 0 0;
+    margin: 0 12px 12px 0;
+    border-radius: 12px;
+    box-shadow: 0 0 0 1px var(--sk-rule);
   }
   :root:root:root[data-skin][data-look='b'] .app[data-view='mail'] .pane {
     background: var(--k-panel);
@@ -389,9 +381,9 @@
   }
 
   :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row {
-    grid-template-columns: 26px 20px 192px minmax(0, 1fr);
+    grid-template-columns: 28px 20px 208px minmax(0, 1fr);
     column-gap: 14px;
-    height: 40px;
+    height: var(--rh);
     padding: 0 88px 0 20px;
     background: var(--k-panel);
     box-shadow: inset 0 -1px 0 var(--sk-rule);
@@ -424,16 +416,16 @@
     box-shadow: none;
   }
   :root:root:root[data-skin][data-look='b'] .rows.sk-rows .skr {
-    grid-template-columns: 26px 20px 192px minmax(0, 1fr);
+    grid-template-columns: 28px 20px 208px minmax(0, 1fr);
     column-gap: 14px;
-    height: 40px;
+    height: var(--rh);
     padding: 0 88px 0 20px;
   }
   :root:root:root[data-skin][data-look='b'] .rows:is(.sk-rows, [data-k]):not(.scrl) .skr > .av {
-    width: 26px;
-    height: 26px;
+    width: 28px;
+    height: 28px;
     margin: 0;
-    border-radius: 7px;
+    border-radius: 8px;
   }
   :root:root:root[data-skin][data-look='b'] .rows.sk-rows .skr > .r1 {
     grid-column: 3;
@@ -470,7 +462,7 @@
   :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row time {
     right: 24px;
     font-size: 12px;
-    line-height: 40px;
+    line-height: var(--rh);
     font-variant-numeric: tabular-nums;
   }
   :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row:not(.unread) time {
@@ -545,10 +537,10 @@
 
   :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row .star {
     position: absolute;
-    left: 57px;
+    left: 59px;
     top: 0;
     width: 26px;
-    height: 40px;
+    height: var(--rh);
     margin: 0;
     display: grid;
     place-items: center;
@@ -573,7 +565,7 @@
   }
 
   :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row.row:hover .hacts.hacts {
-    height: 39px;
+    height: calc(var(--rh) - 1px);
     background: var(--k-cur);
   }
   :root:root:root[data-skin][data-look='b']
@@ -901,8 +893,9 @@
     --ctl-press: #dadade;
   }
   :root:root:root[data-skin][data-look='b'] .app[data-view='settings'] .pane {
-    margin: 0 16px 0 0;
-    border-radius: 12px 12px 0 0;
+    margin: 0 12px 12px 0;
+    border-radius: 12px;
+    box-shadow: 0 0 0 1px var(--sk-rule);
     background: var(--k-panel);
     scrollbar-gutter: stable both-edges;
   }
@@ -965,10 +958,10 @@
     :is(.list, .pane) {
     grid-column: 2 / -1;
     grid-row: 2;
-    margin: 0 16px 0 0;
-    border-radius: 12px 12px 0 0;
+    margin: 0 12px 12px 0;
+    border-radius: 12px;
     background: var(--k-panel);
-    box-shadow: none;
+    box-shadow: 0 0 0 1px var(--sk-rule);
   }
   :root:root:root[data-skin][data-look='b']
     .app:is([data-view='contacts'], [data-view='aliases'])
@@ -1108,8 +1101,8 @@
     grid-template-rows: 40px;
     align-items: center;
     column-gap: 14px;
-    height: 40px;
-    min-height: 40px;
+    height: var(--rh);
+    min-height: var(--rh);
     margin: 0;
     padding: 0 24px 0 20px;
     border-radius: 0;
@@ -1404,8 +1397,8 @@
     grid-template-columns: 300px minmax(0, 1fr) auto 96px;
     align-items: center;
     column-gap: 16px;
-    height: 40px;
-    min-height: 40px;
+    height: var(--rh);
+    min-height: var(--rh);
     margin: 0;
     padding: 0 24px 0 20px;
     border-radius: 0;
@@ -1522,12 +1515,93 @@
   :root:root:root[data-skin][data-look='b'] .app[data-view='aliases'] .pane > .in.newa {
     width: min(560px, calc(100% - 48px));
   }
+
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row.row .pick > .av {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+  }
+  :root:root:root[data-skin][data-look='b']
+    .list:not(:has(> .lh .cnt.sc))
+    > .rows[data-k]:not(.scrl)
+    .row.row
+    .r2
+    > .pv {
+    flex: 1;
+    font-size: 0;
+  }
+  :root:root:root[data-skin][data-look='b']
+    .list:not(:has(> .lh .cnt.sc))
+    > .rows[data-k]:not(.scrl)
+    .row.row
+    .r2
+    > .pv
+    .via {
+    margin: 0;
+    font-size: 13px;
+    line-height: 20px;
+    vertical-align: middle;
+  }
+  :root:root:root[data-skin][data-look='b'] .rows.sk-rows .skr > .r2 > :nth-child(n + 2) {
+    display: none;
+  }
+  :root:root:root[data-skin][data-look='b']
+    .rows[data-k]:not(.scrl)
+    .row.unread
+    :is(.from, .subj, time) {
+    font-weight: 600;
+  }
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row:not(.unread) .from {
+    font-weight: 400;
+  }
+  :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row time {
+    font-size: 13px;
+  }
+  :root:root:root[data-skin][data-look='b']
+    .rows[data-k]:not(.scrl)
+    .row:not(:hover, :focus-visible, .picked)
+    .star:not(.fl) {
+    opacity: 0.75;
+  }
+
+  :root:root:root[data-skin][data-look='b'] .app[data-view='mail'] .list > .rows {
+    border-radius: 0 0 12px 12px;
+  }
+
+  :root:root:root[data-skin][data-look='b'] .app[data-view='contacts'] .row.ctrow {
+    grid-template-rows: 100%;
+    align-items: center;
+  }
+  :root:root:root[data-skin][data-look='b'] .ctrow > .av {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+  }
+
+  :root:root:root[data-skin][data-look='b'][data-rail='full'] .rail .nav a:not(.two),
+  :root:root:root[data-skin][data-look='b'][data-rail='full'] #folders .more {
+    height: 36px;
+  }
+  :root:root:root[data-skin][data-look='b'][data-rail='full'] .rail #nav2 {
+    padding-top: 12px;
+  }
+  :root:root:root[data-skin][data-look='b'] .rail-foot a.me-p {
+    color: var(--sk-nav);
+    text-decoration: none;
+  }
+  :root:root:root[data-skin][data-look='b'] .rail-foot a.me-p:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  :root:root:root[data-skin][data-look='b'][data-rail='full'] .list > .lh .cnt.fc {
+    display: none;
+  }
 }
 
 @media (max-width: 900px) and (hover: hover) {
   :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row.row,
   :root:root:root[data-skin][data-look='b'] .rows.sk-rows .skr.skr {
-    grid-template-columns: 26px 20px 132px minmax(0, 1fr);
+    grid-template-columns: 28px 20px 132px minmax(0, 1fr);
   }
   :root:root:root[data-skin][data-look='b'] .rows[data-k]:not(.scrl) .row.row .r2 > .pv {
     display: none;
