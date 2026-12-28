@@ -647,75 +647,16 @@
   }
 
   :root:root:root[data-skin][data-look='b'] .av:where(.t0, .t1, .t2, .t3, .t4, .t5, .t6, .t7) {
-    background: var(--sk-av);
+    background: #3a3a3d;
     box-shadow: none;
-    color: var(--sk-avi);
+    color: #f0f0f2;
     text-shadow: none;
-    font-weight: 600;
+    font-weight: 500;
   }
-  :root:root:root[data-skin][data-look='b'] .av.t0 {
-    --sk-av: #503937;
-    --sk-avi: #e4cac7;
-  }
-  :root:root:root[data-skin][data-look='b'] .av.t1 {
-    --sk-av: #4d3c2f;
-    --sk-avi: #e0cdbe;
-  }
-  :root:root:root[data-skin][data-look='b'] .av.t2 {
-    --sk-av: #45402c;
-    --sk-avi: #d7d1bb;
-  }
-  :root:root:root[data-skin][data-look='b'] .av.t3 {
-    --sk-av: #344537;
-    --sk-avi: #c4d7c7;
-  }
-  :root:root:root[data-skin][data-look='b'] .av.t4 {
-    --sk-av: #2b4545;
-    --sk-avi: #bbd8d7;
-  }
-  :root:root:root[data-skin][data-look='b'] .av.t5 {
-    --sk-av: #30424f;
-    --sk-avi: #c0d4e3;
-  }
-  :root:root:root[data-skin][data-look='b'] .av.t6 {
-    --sk-av: #3e3e50;
-    --sk-avi: #cecfe4;
-  }
-  :root:root:root[data-skin][data-look='b'] .av.t7 {
-    --sk-av: #4c3945;
-    --sk-avi: #dfcad7;
-  }
-  :root:root:root[data-skin][data-look='b'][data-theme='light'] .av.t0 {
-    --sk-av: #efd8d5;
-    --sk-avi: #644441;
-  }
-  :root:root:root[data-skin][data-look='b'][data-theme='light'] .av.t1 {
-    --sk-av: #ecdacd;
-    --sk-avi: #604734;
-  }
-  :root:root:root[data-skin][data-look='b'][data-theme='light'] .av.t2 {
-    --sk-av: #e3decb;
-    --sk-avi: #554d30;
-  }
-  :root:root:root[data-skin][data-look='b'][data-theme='light'] .av.t3 {
-    --sk-av: #d3e3d5;
-    --sk-avi: #3b5440;
-  }
-  :root:root:root[data-skin][data-look='b'][data-theme='light'] .av.t4 {
-    --sk-av: #cbe4e3;
-    --sk-avi: #2d5555;
-  }
-  :root:root:root[data-skin][data-look='b'][data-theme='light'] .av.t5 {
-    --sk-av: #cfe1ee;
-    --sk-avi: #365163;
-  }
-  :root:root:root[data-skin][data-look='b'][data-theme='light'] .av.t6 {
-    --sk-av: #dcdcef;
-    --sk-avi: #4a4a65;
-  }
-  :root:root:root[data-skin][data-look='b'][data-theme='light'] .av.t7 {
-    --sk-av: #ebd8e3;
-    --sk-avi: #5e4455;
+  :root:root:root[data-skin][data-look='b']:where([data-theme='light'])
+    .av:where(.t0, .t1, .t2, .t3, .t4, .t5, .t6, .t7) {
+    background: #e4e4e7;
+    color: #3a3a3d;
   }
 
   :root:root:root[data-skin][data-look='b'] .reader .r-subj + .tm-w {
