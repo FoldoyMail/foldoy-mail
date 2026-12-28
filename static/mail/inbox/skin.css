@@ -1526,8 +1526,18 @@
     > .rows[data-k]:not(.scrl)
     .row.row
     .r2
+    > .subj {
+    flex: 0 1 auto;
+    max-width: none;
+  }
+  :root:root:root[data-skin][data-look='b']
+    .list:not(:has(> .lh .cnt.sc))
+    > .rows[data-k]:not(.scrl)
+    .row.row
+    .r2
     > .pv {
-    flex: 1;
+    flex: 1 0 auto;
+    max-width: 40%;
     font-size: 0;
   }
   :root:root:root[data-skin][data-look='b']
