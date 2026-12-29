@@ -1,5 +1,5 @@
 import { api, pgp, account, FOLDOY, DEMO, siteUrl } from '../shared/api.js';
-import { $, $$, esc, picker, icon, DOMAINS, FREE_DOMAIN, copy } from '../shared/ui.js';
+import { $, $$, esc, picker, icon, DOMAINS, FREE_DOMAIN, copy, rmLater } from '../shared/ui.js';
 import { solve } from '../shared/pow.js';
 
 const pathMode = () => (/\/signup\/?$/.test(location.pathname) ? 'signup' : 'login');
@@ -450,8 +450,10 @@ async function signUp() {
       sessionStorage.setItem('foldoy-new', s.address);
     } catch {}
     pw.value = '';
+    confirmFor =
+      s.recovery_email?.address && !s.recovery_email.confirmed ? s.recovery_email.address : '';
     if (s.recovery?.set && $('#rc')) return showCode(k.code, s.address);
-    location.replace(afterSignup());
+    leaveSignup(s.address);
   } catch (x) {
     err.textContent = x.message;
     if (sent && human.dataset.state === 'done') verify();
@@ -471,6 +473,47 @@ form.addEventListener('submit', e => {
   }
   logIn($('#go'), err);
 });
+
+let confirmFor = '';
+function leaveSignup(address) {
+  if (!confirmFor || !EMAIL_RESET || !$('#rm')) return location.replace(afterSignup());
+  $('#rmto').textContent = confirmFor;
+  const say = (t, bad) => {
+    $('#rmsay').className = bad ? 'say bad' : 'say';
+    $('#rmsay').textContent = t;
+  };
+  $('#rmskip').onclick = () => {
+    rmLater.set(address);
+    location.replace(afterSignup());
+  };
+  $('#rmnew').onclick = async () => {
+    say('');
+    try {
+      const r = await api.resendRecovery();
+      say(r.message, r.sent === false);
+    } catch (x) {
+      say(x.message, true);
+    }
+  };
+  $('#rm').onsubmit = async e => {
+    e.preventDefault();
+    const code = $('#rmcode').value.replace(/\D/g, '');
+    if (code.length !== 6) return say('Type the 6-digit code.', true);
+    $('#rmgo').setAttribute('aria-busy', 'true');
+    try {
+      await api.confirmRecovery(code);
+      location.replace(afterSignup());
+    } catch (x) {
+      say(x.message, true);
+      $('#rmcode').select();
+    } finally {
+      $('#rmgo').removeAttribute('aria-busy');
+    }
+  };
+  history.replaceState(null, '', '/signup/#recovery-email');
+  for (const a of document.querySelectorAll('.sh a[data-mode]')) a.hidden = true;
+  show('rm');
+}
 
 function showCode(code, address) {
   $('#rcv').textContent = code.replace(/^((?:.{4}-){3}.{4})-/, '$1\n');
@@ -499,7 +542,7 @@ function showCode(code, address) {
   };
   $('#rcdone').onclick = () => {
     $('#rcv').textContent = '';
-    location.replace(afterSignup());
+    leaveSignup(address);
   };
   history.replaceState(null, '', '/signup/#recovery-code');
   for (const a of document.querySelectorAll('.sh a[data-mode]')) a.hidden = true;

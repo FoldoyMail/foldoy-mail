@@ -46,6 +46,7 @@
         {% endfor %}
       </div>
       <div class="acts"><button class="pill light" type="submit">Continue</button></div>
+      {% if list_button %}<a class="listbtn" href="/more-sending/">Business or mail list? Click here for increased sending limits</a>{% endif %}
       <p class="switch">Have an account? <a href="{% url 'login' %}" data-mode="login">Log in</a></p>
     </form>
 
@@ -158,6 +159,18 @@
       <div class="acts"><button class="pill light" type="button" id="rcdone" disabled>I've saved it</button></div>
       <p class="say" id="rcsay">Save it or copy it first.</p>
     </section>
+
+    <form class="step" id="rm" novalidate hidden>
+      <h1 class="hl" tabindex="-1">Confirm your recovery email</h1>
+      <p class="lead">We sent a 6-digit code to <b id="rmto"></b>.</p>
+      <div class="fields">
+        <label class="label" for="rmcode">Code</label>
+        <div class="field"><input id="rmcode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 digits"></div>
+        <p class="say" id="rmsay" aria-live="polite"></p>
+      </div>
+      <div class="acts"><button class="pill line" type="button" id="rmskip">Skip</button><button class="pill light" type="submit" id="rmgo">Confirm</button></div>
+      <div class="links"><button type="button" id="rmnew">Send a new code</button></div>
+    </form>
 
     <section class="step" id="rq" hidden>
       <h1 class="hl" tabindex="-1">Reset your password</h1>

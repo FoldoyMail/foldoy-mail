@@ -1,5 +1,24 @@
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const rmMark = a =>
+  'foldoy-rm-' +
+  ([...a].reduce((h, c) => Math.imul(h ^ c.codePointAt(0), 16777619), 2166136261) >>> 0).toString(
+    36,
+  );
+export const rmLater = {
+  set(a) {
+    try {
+      localStorage.setItem(rmMark(a), '1');
+    } catch {}
+  },
+  has(a) {
+    try {
+      return !!localStorage.getItem(rmMark(a));
+    } catch {
+      return false;
+    }
+  },
+};
 export const esc = s =>
   String(s ?? '').replace(
     /[&<>"']/g,

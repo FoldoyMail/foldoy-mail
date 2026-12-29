@@ -25,6 +25,7 @@ import {
   CLOSED_DOMAINS,
   PLUS_DOMAINS,
   PLAN_DOMAINS,
+  rmLater,
 } from '../shared/ui.js';
 import { cleanHtml, htmlWords, untag } from '../shared/clean.js';
 import { hold, loadPictures } from '../shared/pictures.js';
@@ -2518,7 +2519,7 @@ function renderList() {
     </form>
     ${chipsHtml(f)}
     ${locked ? `<div class="lockbar"><span>${icon('key')}Your own key isn't loaded</span><button class="pill soft sm" type="button" data-act="unlock">Load</button></div>` : ''}
-    <div class="rows" data-k="${esc(S.key)}" role="list" ${S.picked.size ? 'data-picking="1"' : ''}>${S.q ? '' : bigTitle(f) + freshNoticeHtml() + rcNoticeHtml()}${rowsInner()}</div>`;
+    <div class="rows" data-k="${esc(S.key)}" role="list" ${S.picked.size ? 'data-picking="1"' : ''}>${S.q ? '' : bigTitle(f) + freshNoticeHtml() + rcNoticeHtml() + rmNoticeHtml()}${rowsInner()}</div>`;
   if (top) list.querySelector('.rows').scrollTop = top;
   if (
     !S.sel &&
@@ -5322,8 +5323,40 @@ function rcNoticeHtml() {
     <span class="rc-t"><strong>Make a recovery code</strong><span>With it you can reset your password and keep all your mail.</span></span></a>
     <button class="iconbtn rc-x" type="button" data-act="rc-later" aria-label="Not now">${icon('close')}</button></div>`;
 }
+function rmNoticeHtml() {
+  const r = S.me.recovery_email;
+  if (
+    !r?.address ||
+    r.confirmed ||
+    S.folder !== 'inbox' ||
+    rcNoticeHtml() ||
+    rmLater.has(S.me.address)
+  )
+    return '';
+  return `<div class="rcnote" id="rcnote"><a class="rc-go" href="#/settings/security" data-act="rmnew"><span class="rc-ic" aria-hidden="true">${icon('mailclosed')}</span>
+    <span class="rc-t"><strong>Confirm your recovery email</strong><span>You need it to reset your password by email.</span></span></a>
+    <button class="iconbtn rc-x" type="button" data-act="rm-later" aria-label="Not now">${icon('close')}</button></div>`;
+}
+async function recCode() {
+  recNote = '';
+  try {
+    const r = await api.resendRecovery();
+    recNote =
+      r?.sent === false && !/^Wait /.test(r.message || '')
+        ? r.message || "The code couldn't be sent. Try again in a few minutes."
+        : '';
+  } catch (x) {
+    recNote = x.message;
+  }
+}
 function pagePop() {
-  const on = S.me.page_card && !S.cardGone && S.folder === 'inbox' && !S.q && !rcNoticeHtml(),
+  const on =
+      S.me.page_card &&
+      !S.cardGone &&
+      S.folder === 'inbox' &&
+      !S.q &&
+      !rcNoticeHtml() &&
+      !rmNoticeHtml(),
     el = $('#pgpop');
   if (!on) return el?.remove();
   if (el) return;
@@ -10215,7 +10248,7 @@ function drawSettings(key) {
                 ? 'Without one, a forgotten password can be reset only with your recovery code.'
                 : "Without one, a forgotten password can't be reset.",
           )}
-          ${rec.address && setMode !== 'rec' && setMode !== 'rec-rm' ? row('Password reset', rec.confirmed ? 'Available' : 'Waiting for the code', rec.confirmed || setMode === 'rec-code' ? '' : btn('rec-code', 'Enter code')) : ''}`)}
+          ${rec.address && setMode !== 'rec' && setMode !== 'rec-rm' ? row('Password reset', rec.confirmed ? 'Available' : 'Waiting for the code', rec.confirmed || setMode === 'rec-code' ? '' : btn('rec-code', 'Confirm')) : ''}`)}
       ${recoveryForm()}`,
     );
   const privacyGroup = () =>
@@ -11688,7 +11721,8 @@ function drawSettings(key) {
           return showSettings();
         }
         if (setMode === 'rec-code') {
-          await api.confirmRecovery($('#reccode').value.trim());
+          const r = await api.confirmRecovery($('#reccode').value.trim());
+          S.me.recovery_email = { address: r.address, confirmed: r.confirmed };
           toast('Confirmed. Password reset is available.');
         } else {
           await api.clearRecovery(await au('recpw'), tfa());
@@ -12572,6 +12606,7 @@ document.addEventListener('click', async e => {
       }
       return;
     }
+    if (t.dataset.set === 'rec-code') await recCode();
     if (['plan-cancel-ok', 'plan-resume', 'plan-drop'].includes(t.dataset.set)) {
       try {
         const what = t.dataset.set;
@@ -12896,6 +12931,13 @@ document.addEventListener('click', async e => {
     openSet('security', 'rc');
     return;
   }
+  if (a === 'rmnew') {
+    e.preventDefault();
+    await recCode();
+    openSet('security', 'rec-code');
+    location.hash = '#/settings/security';
+    return;
+  }
   if (a === 'rcunlock') {
     openSet('security', 'rc-unlock');
     return;
@@ -12907,9 +12949,10 @@ document.addEventListener('click', async e => {
     if (a === 'pgpop-go') location.hash = '#/page';
     return;
   }
-  if (a === 'rc-later') {
+  if (a === 'rc-later' || a === 'rm-later') {
+    if (a === 'rm-later') rmLater.set(S.me.address);
     try {
-      sessionStorage.setItem('foldoy-rc-later', S.me.address);
+      if (a === 'rc-later') sessionStorage.setItem('foldoy-rc-later', S.me.address);
     } catch {}
     const n = $('#rcnote');
     if (!n) return;

@@ -312,6 +312,7 @@ export const api = {
   ownKey: (auth, code, public_key, pauth) =>
     call('PUT', 'key', { auth, code, public_key, own: true, pauth }),
   setRecovery: (email, auth, code) => call('PUT', 'recovery-email', { email, auth, code }),
+  resendRecovery: () => call('POST', 'recovery-email', {}),
   confirmRecovery: code => call('POST', 'recovery-email/confirm', { code }),
   clearRecovery: (auth, code) => call('DELETE', 'recovery-email', { auth, code }),
   twoFactor: () => call('GET', 'two-factor'),
@@ -3064,7 +3065,13 @@ async function standIn(method, path, body) {
     save();
     return { ...s.recovery_email, sent: true, message: `We sent a 6-digit code to ${body.email}.` };
   }
-  if (r === 'POST recovery-email') {
+  if (r === 'POST recovery-email')
+    return {
+      ...s.recovery_email,
+      sent: true,
+      message: `We sent a 6-digit code to ${s.recovery_email?.address}.`,
+    };
+  if (r === 'POST recovery-email/confirm') {
     if (!s.recovery_email) err('Add a recovery email first.');
     if (body.code !== DEMO_CODE) err("That code doesn't match. Check the latest email.");
     s.recovery_email.confirmed = true;
