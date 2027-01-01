@@ -663,6 +663,7 @@ function bannedPane(e) {
   </div></div>`;
 }
 let lockTimer = 0;
+const noSend = me => !!(me.sending?.hold || me.sending?.reads);
 function lockWatch(on) {
   clearInterval(lockTimer);
   lockTimer = 0;
@@ -675,7 +676,7 @@ function lockWatch(on) {
     } catch {
       return;
     }
-    if (!me.sending?.hold) return location.reload();
+    if (!noSend(me)) return location.reload();
     if (me.sending.applied) return;
     S.me = me;
     lockedPane();
@@ -787,7 +788,7 @@ function unholdCard(T) {
     cls: 'uhway',
     lang: T ? 'en' : '',
     name: T ? T.v : 'Verify',
-    line: 'Get a code by email. Opens at once.',
+    line: `Get a code by email. Opens at once${S.me.sending.code_reads ? ', for receiving only' : ''}.`,
     lineLang: T ? 'en' : '',
     body: `<form class="wayf" id="uhmailf" novalidate${code ? ' hidden' : ''}>
       <p class="wayp">Use an address at Gmail, Outlook, Proton, iCloud, Yahoo or another big provider.</p>
@@ -799,7 +800,7 @@ function unholdCard(T) {
       <p class="uhsent" id="uhsent" role="status">${esc(UH.sent || 'Type the code we sent you.')}</p>
       <div class="field uhcode"><input id="uhcode" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="6-digit code" aria-label="Code" value="${esc(UH.code)}"></div>
       <p class="uhkeep"><button class="linkbtn" type="button" id="uhagain">Use another address</button></p>
-      <div class="acts"><button class="pill light md" type="submit">Open my account</button></div>
+      <div class="acts"><button class="pill light md" type="submit">Open my mailbox</button></div>
     </form>
     <p class="say bad" id="uherr" aria-live="assertive"></p>`,
   };
@@ -813,7 +814,7 @@ function askCard(s, T, cz) {
       name,
       line: T ? '' : 'Usually within minutes.',
       mark: `<span class="wo-mark" role="status">${SENT}${T ? '' : 'Request sent'}</span>`,
-      body: `<p class="wayp">${T ? T.sent : 'We read every request. This page opens by itself once you’re approved.'}</p>`,
+      body: `<p class="wayp">${s.reads ? 'We read every request. You can send as soon as you’re approved.' : T ? T.sent : 'We read every request. This page opens by itself once you’re approved.'}</p>`,
     };
   const back = s.rejected;
   const p = back
@@ -844,9 +845,9 @@ function payCard(s, T, usd) {
     line: T
       ? `${usd}${T.payP ? ` ${T.payP}` : ''}`
       : y
-        ? `$${esc(y.usd)} for a year of ${esc(y.name)}, by card or crypto. Opens once paid.`
-        : `${usd} or more by card or crypto. Opens once paid.`,
-    body: `<div class="acts"><a class="pill light md" href="${siteUrl(`/pricing/${encodeURIComponent(y ? y.id : 'plus')}/`)}">${T ? T.fund : y ? `Get ${esc(y.name)}` : 'Pay to open'}</a></div>`,
+        ? `$${esc(y.usd)} for a year of ${esc(y.name)}, by card or crypto. ${s.reads ? 'Sending opens' : 'Opens'} once paid.`
+        : `${usd} or more by card or crypto. ${s.reads ? 'Sending opens' : 'Opens'} once paid.`,
+    body: `<div class="acts"><a class="pill light md" href="${siteUrl(`/pricing/${encodeURIComponent(y ? y.id : 'plus')}/`)}">${T ? T.fund : y ? `Get ${esc(y.name)}` : s.reads ? 'Pay to send' : 'Pay to open'}</a></div>`,
   };
 }
 function unholdWire(s) {
@@ -889,7 +890,7 @@ function unholdWire(s) {
       Object.assign(UH, { step: '', mail: '', code: '', sent: '' });
       S.me = me;
       if (me.sending?.hold) return lockedPane();
-      $('#uhsent').textContent = 'Your account is open.';
+      $('#uhsent').textContent = me.message || 'Your account is open.';
       location.reload();
     } catch (x) {
       busy(b, false);
@@ -954,7 +955,7 @@ function lockedPane() {
               : 'No reason was given. You can ask again.',
           ]
         : s.can_apply
-          ? [T ? T.h : 'Open your account.', why]
+          ? [s.reads ? 'Turn on sending.' : T ? T.h : 'Open your account.', why]
           : [
               'Your account is locked for now.',
               `${s.hold_kind === 'repeat' ? why : 'Spammers use VPNs and Tor, and spam harms our domains’ reputation.'} You can ask for approval from ${esc(at)}.`,
@@ -1000,13 +1001,13 @@ function lockedPane() {
     ${p ? `<p class="lockwhy">${p}</p>` : ''}
     ${
       ways.length
-        ? `${ways.length > 1 && !T ? '<p class="waysq">Choose a method to unlock your account.</p>' : ''}<div class="ways n${ways.length}">${
+        ? `${ways.length > 1 && !T && !s.reads ? '<p class="waysq">Choose a method to unlock your account.</p>' : ''}<div class="ways n${ways.length}">${
             ways.length > 1 ? wayPick(ways) : ''
           }${ways.map(w => wayItem(card[w](), ways.length < 2)).join('')}</div>`
         : `<div class="acts"><a class="pill light md" href="${siteUrl(`/pricing/${encodeURIComponent(s.hold_plan_id || 'polar')}/`)}">Get ${esc(hp)}</a></div>`
     }
     ${censQ}
-    <p class="lockmore"><button class="linkbtn" type="button" data-act="logout">${T ? T.out : 'Log out'}</button><a href="mailto:support@foldoy.com">support@foldoy.com</a><button class="linkbtn" type="button" id="lockdel">Delete account</button></p>
+    <p class="lockmore">${s.reads ? '<a href="#/f/inbox">Back to Inbox</a>' : ''}<button class="linkbtn" type="button" data-act="logout">${T ? T.out : 'Log out'}</button><a href="mailto:support@foldoy.com">support@foldoy.com</a><button class="linkbtn" type="button" id="lockdel">Delete account</button></p>
     <form class="lockdelf" id="lockdelf" hidden novalidate>
       <p>Your mail and keys are deleted, and your address is retired. Backups hold them for up to 30 days more.</p>
       <label class="label" for="lockdelpw">Your login password</label><div class="field"><input id="lockdelpw" type="password" autocomplete="current-password"></div>
@@ -1045,7 +1046,7 @@ function lockedPane() {
       b.setAttribute('aria-busy', 'true');
       try {
         S.me = await api.applyToSend(why, true);
-        if (S.me.sending?.hold) lockedPane();
+        if (noSend(S.me)) lockedPane();
         else location.reload();
       } catch (x) {
         $('#askerr').textContent = x.message;
@@ -1960,6 +1961,15 @@ async function route() {
       S.painted = true;
       settle();
     }, 1200);
+  document.body.classList.remove('locked');
+  lockWatch(false);
+  if (S.me.sending?.reads && ['sending', 'compose', 'f', ''].includes(h[0]))
+    S.me = await api.session().catch(() => S.me);
+  if (h[0] === 'sending') {
+    if (S.me.sending?.reads) return lockedPane();
+    history.replaceState(null, '', '#/f/inbox');
+    h.splice(0, 2, 'f', 'inbox');
+  }
   if (h[0] === 'settings' && /^page\b/.test(h[1] || '') && S.me.write_page)
     history.replaceState(null, '', '#/page');
   if (location.hash === '#/page') {
@@ -2519,7 +2529,7 @@ function renderList() {
     </form>
     ${chipsHtml(f)}
     ${locked ? `<div class="lockbar"><span>${icon('key')}Your own key isn't loaded</span><button class="pill soft sm" type="button" data-act="unlock">Load</button></div>` : ''}
-    <div class="rows" data-k="${esc(S.key)}" role="list" ${S.picked.size ? 'data-picking="1"' : ''}>${S.q ? '' : bigTitle(f) + freshNoticeHtml() + rcNoticeHtml() + rmNoticeHtml()}${rowsInner()}</div>`;
+    <div class="rows" data-k="${esc(S.key)}" role="list" ${S.picked.size ? 'data-picking="1"' : ''}>${S.q ? '' : bigTitle(f) + freshNoticeHtml() + sendNoticeHtml() + rcNoticeHtml() + rmNoticeHtml()}${rowsInner()}</div>`;
   if (top) list.querySelector('.rows').scrollTop = top;
   if (
     !S.sel &&
@@ -5300,17 +5310,27 @@ const isNew = () => {
 const dayMonth = iso =>
   new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const sendWait = () =>
-  S.me.sending?.hold
+  noSend(S.me)
     ? S.me.sending.applied
-      ? 'Your application to send is waiting for review.'
-      : 'New accounts made over a VPN or Tor are reviewed before they can send.'
+      ? 'Your request to send is waiting for an answer.'
+      : 'Sending is off on this account.'
     : `Sending opens on ${dayMonth(S.me.send_opens)}, or now with the $${Number(S.me.sending?.unlock_price || 5).toFixed(0)} unlock.`;
-const cantSend = () => !!(S.me.send_opens || S.me.sending?.hold || S.me.sending?.suspended);
+const cantSend = () => !!(S.me.send_opens || noSend(S.me) || S.me.sending?.suspended);
 const sendShut = () => cantSend() && !S.me.sending?.suspended;
 function freshNoticeHtml() {
   if (!S.me.fresh_start || S.folder !== 'inbox') return '';
   return `<div class="rcnote"><a class="rc-go" href="#/settings/security"><span class="rc-ic" aria-hidden="true">${icon('key')}</span>
     <span class="rc-t"><strong>${S.me.fresh_start.ready ? 'A fresh start is ready' : 'A fresh start is waiting'}</strong><span>${freshSays()} If you didn't ask for it, cancel it.</span></span></a></div>`;
+}
+function sendNoticeHtml() {
+  const s = S.me.sending;
+  if (!s?.reads || S.folder !== 'inbox') return '';
+  return `<div class="rcnote"><a class="rc-go" href="#/sending"><span class="rc-ic" aria-hidden="true">${icon('sent')}</span>
+    <span class="rc-t"><strong>${s.applied ? 'Your request to send is waiting' : 'Turn on sending'}</strong><span>${
+      s.applied
+        ? 'You can read and receive mail meanwhile.'
+        : `You can receive mail now. To send, write one sentence or pay $${esc(s.open_usd || 10)}.`
+    }</span></span></a></div>`;
 }
 function rcNoticeHtml() {
   const rc = S.me.recovery;
@@ -5329,6 +5349,7 @@ function rmNoticeHtml() {
     !r?.address ||
     r.confirmed ||
     S.folder !== 'inbox' ||
+    S.me.sending?.reads ||
     rcNoticeHtml() ||
     rmLater.has(S.me.address)
   )
@@ -5710,7 +5731,7 @@ async function showCompose() {
         }
         <div id="laterbox"></div>
         <div id="cwall">${c.wall || ''}</div>
-        ${cantSend() ? `<p class="cwait">${S.me.sending?.suspended ? (S.me.sending.bounced ? 'Sending is paused because messages bounced. Write to support@foldoy.com to ask for a review.' : 'Sending is paused on this account while we look at unusual activity. You can still write to support@foldoy.com.') : `${sendWait()} <a href="#/settings/plan">Unlock sending</a>`}</p>` : ''}
+        ${cantSend() ? `<p class="cwait">${S.me.sending?.suspended ? (S.me.sending.bounced ? 'Sending is paused because messages bounced. Write to support@foldoy.com to ask for a review.' : 'Sending is paused on this account while we look at unusual activity. You can still write to support@foldoy.com.') : `${sendWait()} ${S.me.sending?.reads ? `<a href="#/sending">${S.me.sending.applied ? 'See your request' : 'Turn on sending'}</a>` : '<a href="#/settings/plan">Unlock sending</a>'}`}</p>` : ''}
         <div class="cfoot">
           <button class="pill light md" type="submit" id="csend" title="Send (Ctrl+Enter)" ${sendShut() ? 'disabled' : ''}>Send</button>
           <button class="pill soft md" type="button" data-act="later" title="${S.me.sending?.later === false ? `Send later opens when your account is ${S.me.sending.first_days} days old` : 'Send later'}" aria-haspopup="menu" ${cantSend() || S.me.sending?.later === false ? 'disabled' : ''}>${icon('clock')}<span class="desk">Send later</span></button>
@@ -10410,9 +10431,9 @@ function drawSettings(key) {
         hold: s.rejected
           ? "Sending isn't available for this account."
           : s.applied
-            ? 'Your application is waiting for review.'
+            ? 'Your request to send is waiting for an answer.'
             : s.can_apply
-              ? 'Accounts made over a VPN or Tor are reviewed before they can send. You can apply now.'
+              ? 'You can receive mail. Sending is off until you turn it on.'
               : `Accounts made over a VPN or Tor are reviewed before they can send. You can apply from ${s.opens ? dayMonth(s.opens) : 'two days after signing up'}.`,
       }[s.tier] || '';
     const price = Number(s.unlock_price).toFixed(0);
@@ -10429,11 +10450,11 @@ function drawSettings(key) {
         ${
           S.me.sending
             ? row(
-                s.suspended ? 'Sending is paused' : 'Sent today',
+                s.suspended ? 'Sending is paused' : s.reads ? 'Sending is off' : 'Sent today',
                 s.recipients
                   ? `${Math.round(s.recipients_used)} of ${s.recipients} recipients`
                   : '',
-                s.can_apply ? '<a class="pill line sm" href="#/f/inbox">Apply</a>' : '',
+                s.can_apply ? '<a class="pill line sm" href="#/sending">Turn on</a>' : '',
                 esc(
                   s.suspended
                     ? s.bounced
@@ -10446,7 +10467,7 @@ function drawSettings(key) {
         }
         ${sentToday && s.tier !== 'hold' ? `<li class="r note">${wall('sending', `That's the most mail for a day (${s.messages}). Try again tomorrow.`, again)}</li>` : ''}
         ${
-          S.me.sending && !s.unlocked && s.tier !== 'plan'
+          S.me.sending && !s.unlocked && s.tier !== 'plan' && s.tier !== 'hold'
             ? row(
                 'Unlock sending',
                 '',
