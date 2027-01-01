@@ -168,6 +168,7 @@ async function open(wrap, k) {
 async function gen(address) {
   const o = await load();
   return o.generateKey({
+    date: new Date(Date.now() - 864e5),
     type: 'ecc',
     curve: 'curve25519Legacy',
     userIDs: address ? [{ email: address }] : [{ name: 'foldoy mail' }],
