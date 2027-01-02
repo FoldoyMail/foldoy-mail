@@ -1090,6 +1090,16 @@ const alertsReg = async () => {
   await navigator.serviceWorker.register('/mail/alerts.js', { scope: location.pathname });
   return navigator.serviceWorker.ready;
 };
+const alertsMark = async () =>
+  Array.from(
+    new Uint8Array(
+      await crypto.subtle.digest(
+        'SHA-256',
+        new TextEncoder().encode('foldoy-alerts:' + S.me.address),
+      ),
+    ).slice(0, 8),
+    b => b.toString(16).padStart(2, '0'),
+  ).join('');
 async function alertsSubscribe() {
   const reg = await alertsReg(),
     key = alertsKey();
@@ -1102,7 +1112,7 @@ async function alertsSubscribe() {
   }
   sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
   S.me.alerts = await api.alertsOn(sub.endpoint);
-  remember('foldoy-alerts', S.me.address);
+  remember('foldoy-alerts', await alertsMark());
 }
 async function alertsStart() {
   if ((await Notification.requestPermission()) !== 'granted') return false;
@@ -1113,24 +1123,31 @@ async function alertsStart() {
 async function alertsStop() {
   S.me.alerts = await api.alertsOff();
   remember('foldoy-alerts', '');
-  const reg = await navigator.serviceWorker.getRegistration('/').catch(() => null);
+  const reg = await navigator.serviceWorker.getRegistration().catch(() => null);
   const sub = await reg?.pushManager.getSubscription().catch(() => null);
   await sub?.unsubscribe().catch(() => {});
 }
-function alertsBegin() {
+const alertsDue = () =>
+  ['yes', 'install'].includes(alertsCan()) &&
+  !alertsOn() &&
+  !recall('foldoy-alerts-asked') &&
+  !!S.folders?.find(f => f.role === 'inbox')?.total;
+async function alertsBegin() {
   const can = alertsCan();
   if (!can || alertsOn()) return;
+  const had = recall('foldoy-alerts');
   if (
     can === 'yes' &&
     Notification.permission === 'granted' &&
-    recall('foldoy-alerts') === S.me.address
+    had &&
+    had === (await alertsMark())
   ) {
     alertsSubscribe().catch(() => {});
     return;
   }
-  const inbox = S.folders?.find(f => f.role === 'inbox');
-  if (!inbox?.total || recall('foldoy-alerts-asked') || can === 'blocked') return;
-  if (document.querySelector('.toast.on') || document.hidden) return;
+  if (!alertsDue()) return;
+  if (document.querySelector('.toast.on') || document.hidden) return setTimeout(alertsBegin, 5000);
+  S.alertsAsked = true;
   remember('foldoy-alerts-asked', '1');
   if (can === 'install')
     toast(
@@ -5377,7 +5394,9 @@ function pagePop() {
       S.folder === 'inbox' &&
       !S.q &&
       !rcNoticeHtml() &&
-      !rmNoticeHtml(),
+      !rmNoticeHtml() &&
+      !S.alertsAsked &&
+      !alertsDue(),
     el = $('#pgpop');
   if (!on) return el?.remove();
   if (el) return;
